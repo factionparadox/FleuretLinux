@@ -1,0 +1,18 @@
+#!/bin/sh
+# PROVIDE: hostname
+# REQUIRE: FILESYSTEMS
+
+. /etc/rc.subr
+name=hostname
+start_cmd=hostname_start
+stop_cmd=:
+
+hostname_start() {
+	[ -n "$hostname" ] || hostname=$(cat /etc/hostname 2>/dev/null)
+	command hostname "${hostname:-fleuret}"
+	ip link set lo up 2>/dev/null
+	return 0
+}
+
+load_rc_config $name
+run_rc_command "$1"

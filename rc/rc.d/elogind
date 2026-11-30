@@ -1,35 +1,26 @@
-#!/bin/bash
-# SPDX-License-Identifier: GPL-3.0-or-later
-# /etc/rc.d/elogind — seats, sessions, XDG_RUNTIME_DIR and power keys.
-# It answers on org.freedesktop.login1 and keeps the same /run/systemd
-# files that libsystemd's sd-login reads, so logind clients just work.
+#!/bin/sh
+# PROVIDE: elogind
+# REQUIRE: dbus
+# KEYWORD: shutdown
+#
+# Seats, sessions, XDG_RUNTIME_DIR and the power keys. It answers on
+# org.freedesktop.login1 and keeps the same /run/systemd files that
+# libsystemd's sd-login reads, so logind clients just work.
 
-. /etc/rc.functions
-PIDFILE=/run/elogind.pid
-ELOGIND=/usr/lib/elogind/elogind
+. /etc/rc.subr
+name=elogind
+desc="Login and seat manager"
+rcvar=elogind_enable
+command=/usr/lib/elogind/elogind
+command_args="--daemon"
+procname=elogind
+start_postcmd=elogind_poststart
 
-case $1 in
-start)
-	pid_alive $PIDFILE && exit 0
-	[ -x $ELOGIND ] || { warn "elogind is not installed"; exit 1; }
-	mkdir -p /run/systemd
-	$ELOGIND --daemon
+elogind_poststart() {
 	n=0
-	while [ ! -d /run/systemd/seats ] && [ $n -lt 50 ]; do
-		sleep 0.1; n=$((n + 1))
-	done
-	pgrep -o -x elogind > $PIDFILE
-	;;
-stop)
-	stop_pidfile $PIDFILE
-	;;
-restart)
-	$0 stop; sleep 1; $0 start
-	;;
-status)
-	if pid_alive $PIDFILE; then echo "elogind is running"; else echo "elogind is stopped"; exit 3; fi
-	;;
-*)
-	echo "usage: $0 start|stop|restart|status"; exit 2
-	;;
-esac
+	while [ ! -d /run/systemd/seats ] && [ $n -lt 50 ]; do sleep 0.1; n=$((n + 1)); done
+	return 0
+}
+
+load_rc_config $name
+run_rc_command "$1"

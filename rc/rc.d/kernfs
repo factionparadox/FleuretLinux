@@ -1,0 +1,41 @@
+#!/bin/sh
+# PROVIDE: kernfs
+# KEYWORD: nojail
+#
+# The kernel's file systems, the cgroup2 tree and the /dev links.
+
+. /etc/rc.subr
+name=kernfs
+desc="Kernel file systems"
+start_cmd=kernfs_start
+stop_cmd=:
+
+kernfs_start() {
+	mountpoint -q /proc    || mount -n -t proc     proc     /proc -o nosuid,noexec,nodev
+	mountpoint -q /sys     || mount -n -t sysfs    sysfs    /sys  -o nosuid,noexec,nodev
+	mountpoint -q /run     || mount -n -t tmpfs    run      /run  -o mode=0755,nosuid,nodev
+	mountpoint -q /dev     || mount -n -t devtmpfs devtmpfs /dev  -o mode=0755,nosuid
+	mkdir -p /dev/pts /dev/shm /run/lock /run/fleuret
+	mountpoint -q /dev/pts || mount -n -t devpts devpts /dev/pts -o mode=0620,gid=5,nosuid,noexec
+	mountpoint -q /dev/shm || mount -n -t tmpfs  shm    /dev/shm -o mode=1777,nosuid,nodev
+	chmod 1777 /run/lock
+	# one cgroup2 tree: elogind and piquet each keep their own branch
+	mountpoint -q /sys/fs/cgroup ||
+		mount -n -t cgroup2 cgroup2 /sys/fs/cgroup -o nsdelegate,nosuid,noexec,nodev
+	if [ -d /sys/firmware/efi/efivars ] && ! mountpoint -q /sys/firmware/efi/efivars; then
+		mount -n -t efivarfs efivarfs /sys/firmware/efi/efivars -o nosuid,noexec,nodev
+	fi
+	for fs in /sys/kernel/security:securityfs /sys/kernel/debug:debugfs \
+	          /sys/fs/pstore:pstore /sys/kernel/config:configfs /sys/fs/fuse/connections:fusectl; do
+		dir=${fs%%:*}; type=${fs##*:}
+		[ -d "$dir" ] && ! mountpoint -q "$dir" && mount -n -t "$type" "$type" "$dir" 2>/dev/null
+	done
+	ln -sfn /proc/self/fd /dev/fd
+	ln -sfn /proc/self/fd/0 /dev/stdin
+	ln -sfn /proc/self/fd/1 /dev/stdout
+	ln -sfn /proc/self/fd/2 /dev/stderr
+	info "Fleuret Linux — la beauté est une force"
+}
+
+load_rc_config $name
+run_rc_command "$1"

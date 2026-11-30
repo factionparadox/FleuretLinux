@@ -1,0 +1,6 @@
+#!/bin/sh
+# PROVIDE: LOGIN
+# REQUIRE: DAEMON elogind piquet
+#
+# A placeholder: everything before this is in place when FleurInit starts
+# the logins in /etc/ttys.

@@ -1,0 +1,47 @@
+#!/bin/sh
+# PROVIDE: sysprep
+# REQUIRE: FILESYSTEMS hostname clock modules
+#
+# What packages expect from systemd at boot, done with systemd's own
+# stand-alone tools: users, runtime files, machine id, sysctl. Then the
+# login records and a clean /tmp.
+
+. /etc/rc.subr
+name=sysprep
+desc="Users, runtime files and machine identity"
+start_cmd=sysprep_start
+stop_cmd=:
+
+sysprep_start() {
+	command -v systemd-sysusers >/dev/null && systemd-sysusers 2>/dev/null
+	command -v systemd-tmpfiles >/dev/null && systemd-tmpfiles --create --remove --boot 2>/dev/null
+	if command -v systemd-machine-id-setup >/dev/null; then
+		systemd-machine-id-setup >/dev/null 2>&1
+	elif command -v dbus-uuidgen >/dev/null; then
+		dbus-uuidgen --ensure=/etc/machine-id
+	fi
+	sysctl -q --system 2>/dev/null
+
+	# FleurInit keeps the familiar names; mend them if a package trod on one
+	for _t in halt poweroff reboot shutdown; do
+		[ "$(readlink /usr/bin/$_t 2>/dev/null)" = /usr/lib/fleurinit/$_t ] ||
+			ln -sfn /usr/lib/fleurinit/$_t /usr/bin/$_t 2>/dev/null
+	done
+	[ "$(readlink /usr/bin/init 2>/dev/null)" = /usr/lib/fleurinit/fleurinit ] ||
+		ln -sfn /usr/lib/fleurinit/fleurinit /usr/bin/init 2>/dev/null
+
+	: > /run/utmp
+	chgrp utmp /run/utmp 2>/dev/null && chmod 0664 /run/utmp
+	[ -f /var/log/wtmp ] || { : > /var/log/wtmp; chgrp utmp /var/log/wtmp 2>/dev/null; chmod 0664 /var/log/wtmp; }
+	[ -f /var/log/btmp ] || { : > /var/log/btmp; chmod 0600 /var/log/btmp; }
+
+	find /tmp -mindepth 1 -maxdepth 1 ! -name lost+found -exec rm -rf {} + 2>/dev/null
+	mkdir -p /tmp/.X11-unix /tmp/.ICE-unix
+	chmod 1777 /tmp /tmp/.X11-unix /tmp/.ICE-unix
+
+	dmesg > /var/log/dmesg.log 2>/dev/null
+	return 0
+}
+
+load_rc_config $name
+run_rc_command "$1"

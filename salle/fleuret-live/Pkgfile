@@ -11,6 +11,6 @@ run=(fleuret-rc salut)
 
 build() {
 	F=${FLEURET:-/fleuret}/live
-	install -Dm755 $F/rc.live $PKG/etc/rc.live
+	install -Dm755 $F/rc.d-live $PKG/etc/rc.d/live
 	install -Dm755 $F/50-salut.sh $PKG/etc/xdg/fleuret/autostart.d/50-salut.sh
 }

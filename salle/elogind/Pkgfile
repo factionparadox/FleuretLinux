@@ -20,9 +20,9 @@ build() {
 		-Dmode=release \
 		-Dcgroup-controller=elogind \
 		-Ddefault-hierarchy=unified \
-		-Dhalt-path=/usr/lib/sysvinit/halt \
-		-Dpoweroff-path=/usr/lib/sysvinit/poweroff \
-		-Dreboot-path=/usr/lib/sysvinit/reboot \
+		-Dhalt-path=/usr/lib/fleurinit/halt \
+		-Dpoweroff-path=/usr/lib/fleurinit/poweroff \
+		-Dreboot-path=/usr/lib/fleurinit/reboot \
 		-Dnologin-path=/usr/bin/nologin \
 		-Dpamlibdir=/usr/lib/security \
 		-Dpamconfdir=/etc/pam.d \

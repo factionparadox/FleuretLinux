@@ -9,7 +9,8 @@ It dresses NuTyX in Louis XV rocaille, brocade and marquetry, with a
 French military second theme for pomp. Its emblem is a dagger balanced
 point-down on a fleur-de-lis.
 
-Underneath, it is a NuTyX system with **sysvinit as PID 1**. NuTyX's
+Underneath, it is a NuTyX system whose PID 1 is **FleurInit**, Fleuret's
+own init in the BSD manner, with FreeBSD-style rc scripts. NuTyX's
 binaries and its `cards` package manager do the heavy lifting, and
 `piquet` runs the systemd unit files that NuTyX packages ship, without
 systemd ever booting.
@@ -17,7 +18,7 @@ systemd ever booting.
 | | |
 |---|---|
 | Base | NuTyX binaries via `cards`, plus Fleuret's own `salle` collection |
-| PID 1 | sysvinit 3.15 with CRUX-style `rc` scripts |
+| PID 1 | FleurInit: `/etc/rc`, `/etc/ttys`, `rc.d` ordered by `rcorder`, `rc.conf` |
 | Services | `piquet`: runs `.service` and `.socket` units directly |
 | Sessions | elogind; systemd stays installed only as libsystemd, udevd, tmpfiles and sysusers |
 | Desktop | MangoWM, Quickshell, GTK 3 and 4 themes Fleuret-Cour and Fleuret-Garde |
@@ -45,7 +46,35 @@ for example:
 `sudo ./forge chroot` gives you a shell inside the image, and
 `sudo ./forge status` shows which stages are done.
 
-## How sysvinit and systemd share the house
+## FleurInit
+
+FleurInit does what a BSD init does and nothing more: it runs `/etc/rc`,
+keeps the logins in `/etc/ttys` alive, reaps orphans, and stands the
+machine down when signalled. There are no runlevels and no `inittab`.
+
+| | |
+|---|---|
+| `/etc/rc` | runs every `/etc/rc.d` script in the order `rcorder` works out from their `PROVIDE:` and `REQUIRE:` lines |
+| `/etc/rc.conf` | your settings (`dbus_enable="YES"`); defaults are in `/etc/defaults/rc.conf` |
+| `service dbus restart` | run one script; `service -e` lists what is enabled |
+| `sysrc hostname=salon` | change `rc.conf` |
+| `/etc/ttys` | the logins; `kill -HUP 1` rereads it |
+| `halt`, `poweroff`, `reboot`, `shutdown` | signal PID 1 (`SIGUSR1`, `SIGUSR2`, `SIGINT`); `-f` goes straight to the kernel |
+| `kill -TERM 1` | single user; leaving the shell boots again |
+
+If `/etc/rc` fails (a root file system `fsck` cannot mend, say), you get
+a single-user shell instead of a dead machine. A shutdown runs
+`/etc/rc.shutdown` with a time limit, asks every process to leave, then
+unmounts. Adding `single` to the kernel line in GRUB boots to the shell.
+
+```sh
+sudo make -C fleurinit check
+```
+
+That runs FleurInit as PID 1 of a PID namespace, 19 tests in all. It has
+also been booted in QEMU under the NuTyX kernel with the real rc scripts.
+
+## How FleurInit and systemd share the house
 
 NuTyX dropped SysV at the end of 2026, so every NuTyX package now expects
 systemd. Fleuret keeps systemd installed for its libraries and tools but
@@ -56,8 +85,8 @@ takes away its PID-1 entry points:
   installed. systemd is then reinstalled once under those rules, so its
   package database no longer claims them and no upgrade brings them back.
   This has been tested against the real NuTyX repository.
-* sysvinit lives in `/usr/lib/sysvinit` and links the familiar names.
-  GRUB passes `init=/usr/lib/sysvinit/init`.
+* FleurInit lives in `/usr/lib/fleurinit` and links the familiar names.
+  GRUB passes `init=/usr/lib/fleurinit/fleurinit`.
 * `elogind` provides `org.freedesktop.login1`; PAM uses `pam_elogind`.
 * `piquet` reads unit files where packages put them: `Type=simple`,
   `exec`, `forking`, `oneshot`, `notify` and `dbus`, along with
@@ -98,7 +127,8 @@ See [docs/DESIGN.md](docs/DESIGN.md) for the full design.
 forge, forge.d/   the build
 salle/            Fleuret's cards ports (ORDER is the build order)
 piquet/           the unit runner and its tests
-rc/               inittab, rc, rc.d services, getty, fleuret-plate
+fleurinit/        PID 1, halt/reboot/poweroff/shutdown, rcorder, tests
+rc/               rc, rc.subr, rc.d scripts, rc.conf, ttys, service, sysrc
 initramfs/        live-init.sh: the patches to NuTyX's initramfs init
 desktop/          Mango config, session, fleuret-theme, skel
 salut/            the graphical installer and its root backend
@@ -111,7 +141,9 @@ art/              palette, generators, sources and renders
 
 Tested so far:
 * the NuTyX bootstrap
-* the systemd/sysvinit hand-over in `pkgadd`
+* the systemd hand-over in `pkgadd`
+* FleurInit: 19 tests as a real PID 1, and a QEMU boot to login and
+  power-off under the NuTyX kernel
 * piquet's 15 tests, plus real NuTyX unit files
 * the live-init patches against NuTyX's shipped `init.in`
 * both GTK themes rendered with GTK 3 and 4
@@ -129,11 +161,12 @@ next piece.
 ## Credits
 
 Built on [NuTyX](https://nutyx.org) and its `cards`, `install-nutyx` and
-initramfs (LGPL-2.1+), [sysvinit](https://github.com/slicer69/sysvinit),
-[elogind](https://github.com/elogind/elogind),
+initramfs (LGPL-2.1+), [elogind](https://github.com/elogind/elogind),
 [MangoWM](https://github.com/DreamMaoMao/mangowc),
 [Quickshell](https://quickshell.org) and
-[EB Garamond](https://github.com/octaviopardo/EBGaramond12) (OFL). The
+[EB Garamond](https://github.com/octaviopardo/EBGaramond12) (OFL).
+FleurInit's rc scripts follow FreeBSD's `rc.subr` and `rcorder` in
+design; the code is Fleuret's own. The
 ornament is drawn in the spirit of Meissonnier and Mondon, whose plates
 have been in the public domain for centuries.
 

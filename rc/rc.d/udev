@@ -1,0 +1,31 @@
+#!/bin/sh
+# PROVIDE: udev
+# REQUIRE: kernfs
+# KEYWORD: shutdown nojail
+#
+# systemd's udevd, run on its own: it needs no systemd to work.
+
+. /etc/rc.subr
+name=udev
+desc="Device manager"
+start_cmd=udev_start
+stop_cmd=udev_stop
+
+udev_start() {
+	_udevd=/usr/lib/systemd/systemd-udevd
+	[ -x "$_udevd" ] || _udevd=$(command -v udevd)
+	[ -n "$_udevd" ] || { warn "no udev daemon"; return 1; }
+	info "Waking the devices."
+	"$_udevd" --daemon --resolve-names=never
+	udevadm trigger --action=add --type=subsystems
+	udevadm trigger --action=add --type=devices
+	udevadm settle --timeout=30 || warn "some devices were slow to settle"
+}
+
+udev_stop() {
+	udevadm control --exit 2>/dev/null
+	return 0
+}
+
+load_rc_config $name
+run_rc_command "$1"

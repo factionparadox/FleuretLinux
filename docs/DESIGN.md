@@ -18,6 +18,7 @@ a Million Dalek in a single word.
 
 Fencing names the parts of the system:
 
+* **FleurInit**: PID 1, Fleuret's own
 * **salle**: the overlay repository (the fencing hall)
 * **piquet**: the unit runner (a picket guard, and the court card game,
   which suits a distribution run on *cards*)
@@ -103,8 +104,12 @@ engraved (with burin hatching), sanguine (red chalk) and Garde.
 
 * NuTyX binaries and cards for everything. NuTyX's `install-nutyx`
   lays the base, and forge pins NuTyX's stable `os` collection.
-* sysvinit as PID 1, with CRUX-style `rc`, `rc.multi`, `rc.shutdown` and
-  `rc.d`.
+* FleurInit as PID 1: a small BSD-style init written for Fleuret. No
+  runlevels and no `inittab`: `/etc/rc` at boot, `/etc/ttys` for the
+  logins, signals for halt, power-off, reboot and single user.
+* rc in FreeBSD's manner: `rc.subr`, `/etc/rc.d` scripts with `PROVIDE:`
+  and `REQUIRE:` lines ordered by `rcorder`, `rc.conf` switches, and the
+  `service` and `sysrc` commands.
 * systemd is kept only as a library and toolbox (libsystemd, libudev,
   udevd, tmpfiles, sysusers), in the Devuan way. Its PID-1 entry points
   are excluded by `pkgadd.conf`.

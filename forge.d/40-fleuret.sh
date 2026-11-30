@@ -12,7 +12,7 @@ stage_fleuret() {
 		-e "s|^PRETTY_NAME=.*|PRETTY_NAME=\"Fleuret Linux $FLEURET_VERSION ($FLEURET_CODENAME)\"|" \
 		-e "s|^HOME_URL=.*|HOME_URL=https://github.com/factionparadox/FleuretLinux|" \
 		-e "s|^LOGO=.*|LOGO=fleuret|" \
-		-e "s|^VERSION=.*|VERSION=\"$FLEURET_VERSION (sysvinit)\"|" \
+		-e "s|^VERSION=.*|VERSION=\"$FLEURET_VERSION (FleurInit)\"|" \
 		"$r/etc/os-release"
 	grep -q '^FLEURET_VERSION=' "$r/etc/os-release" ||
 		printf 'ID_LIKE=nutyx\nFLEURET_VERSION=%s\nFLEURET_CODENAME=%s\nBASED_ON=NuTyX\n' \
@@ -32,14 +32,14 @@ stage_fleuret() {
 	echo '%wheel ALL=(ALL:ALL) ALL' > "$r/etc/sudoers.d/10-wheel"
 	chmod 440 "$r/etc/sudoers.d/10-wheel"
 
-	# GRUB defaults: sysvinit is PID 1, the Fleuret theme, quiet boot
+	# GRUB defaults: FleurInit is PID 1, the Fleuret theme, quiet boot
 	mkdir -p "$r/etc/default"
 	cat > "$r/etc/default/grub" <<-'EOF'
 	# /etc/default/grub — Fleuret Linux
 	GRUB_DEFAULT=0
 	GRUB_TIMEOUT=4
 	GRUB_DISTRIBUTOR="Fleuret"
-	GRUB_CMDLINE_LINUX="init=/usr/lib/sysvinit/init"
+	GRUB_CMDLINE_LINUX="init=/usr/lib/fleurinit/fleurinit"
 	GRUB_CMDLINE_LINUX_DEFAULT="quiet loglevel=3"
 	GRUB_GFXMODE=auto
 	GRUB_GFXPAYLOAD_LINUX=keep
@@ -62,7 +62,7 @@ stage_fleuret() {
 
 	# The installed system's initramfs is NuTyX's own (the kernel package
 	# makes /boot/initrd-stable); init= on the command line is what hands
-	# PID 1 to sysvinit, so nothing here needs changing.
+	# PID 1 to FleurInit, so nothing here needs changing.
 
 	# Caches
 	in_chroot '

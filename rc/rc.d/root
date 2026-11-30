@@ -1,0 +1,36 @@
+#!/bin/sh
+# PROVIDE: root
+# REQUIRE: udev
+# KEYWORD: nojail
+#
+# Check the root file system and make it writable. On the live medium the
+# root is in memory and there is nothing to do.
+
+. /etc/rc.subr
+name=root
+desc="Root file system"
+start_cmd=root_start
+stop_cmd=:
+
+root_start() {
+	if is_live; then
+		touch /run/fleuret/live
+		info "Live session: the root lives in memory."
+		return 0
+	fi
+	if [ ! -f /fastboot ] && grep -qs '^[^#]*[[:space:]]/[[:space:]]' /etc/fstab; then
+		info "Checking the root file system."
+		mount -n -o remount,ro / 2>/dev/null
+		if checkyesno fsck_y_enable; then fsck -T -C -a -A -M; else fsck -T -C -A -M; fi
+		case $? in
+			0|1) ;;
+			2|3) warn "the file system was repaired; rebooting"; sleep 3; reboot -f ;;
+			*) stop_boot "the root file system needs a hand: run fsck, then exit" ;;
+		esac
+	fi
+	rm -f /fastboot /forcefsck
+	mount -n -o remount,rw /
+}
+
+load_rc_config $name
+run_rc_command "$1"

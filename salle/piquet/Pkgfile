@@ -1,4 +1,4 @@
-description="Runs systemd unit files under sysvinit: the guard on the gate"
+description="Runs systemd unit files without systemd as PID 1: the guard on the gate"
 url="https://github.com/factionparadox/FleuretLinux"
 packager="Fleuret Linux"
 maintainer="Fleuret Linux"

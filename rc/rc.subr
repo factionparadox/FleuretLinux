@@ -1,0 +1,274 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# /etc/rc.subr — the library every /etc/rc.d script uses, after FreeBSD's.
+#
+# A script sets a few variables and calls run_rc_command:
+#
+#   name=dbus
+#   desc="System message bus"
+#   rcvar=dbus_enable              # dbus_enable="YES" in /etc/rc.conf
+#   command=/usr/bin/dbus-daemon
+#   command_args="--system --fork"
+#   pidfile=/run/dbus/pid
+#   start_precmd=dbus_prestart     # optional hooks
+#   load_rc_config $name
+#   run_rc_command "$1"
+#
+# Commands: start stop restart status reload rcvar enabled describe,
+# prefixed with one (ignore rcvar), force (ignore failures), fast (no
+# "already running" checks; used at boot) or quiet (fewer words).
+# ${name}_flags in rc.conf replaces command_args.
+
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+
+if [ -t 1 ]; then
+	_rc_gold=$(printf '\033[38;5;179m'); _rc_red=$(printf '\033[38;5;124m'); _rc_off=$(printf '\033[0m')
+else
+	_rc_gold=; _rc_red=; _rc_off=
+fi
+
+case " $(cat /proc/cmdline 2>/dev/null) " in
+	*" quiet "*) rc_quiet=YES ;;
+esac
+
+# ------------------------------------------------------------------ output
+info() {
+	[ "$rc_quiet" = YES ] && return 0
+	printf '%s\342\232\234%s %s\n' "$_rc_gold" "$_rc_off" "$*"
+}
+warn() {
+	printf '%s\342\234\227%s %s\n' "$_rc_red" "$_rc_off" "$*" >&2
+}
+err() {
+	_code=$1; shift
+	warn "$*"
+	exit "$_code"
+}
+
+# stop_boot why — the boot cannot go on; /etc/rc exits and FleurInit
+# opens a single-user shell
+stop_boot() {
+	warn "$*"
+	mkdir -p /run/fleuret && : > /run/fleuret/stop_boot
+	exit 1
+}
+
+# ------------------------------------------------------------------ config
+load_rc_config() {
+	_name=$1
+	_etc=${RC_ETC:-/etc}     # RC_ETC is for the tests
+	[ -r "$_etc/defaults/rc.conf" ] && . "$_etc/defaults/rc.conf"
+	[ -r "$_etc/rc.conf" ] && . "$_etc/rc.conf"
+	if [ -n "$_name" ]; then
+		[ -r "$_etc/rc.conf.d/$_name" ] && . "$_etc/rc.conf.d/$_name"
+	fi
+	return 0
+}
+
+# checkyesno var — true if $var is YES/TRUE/ON/1 (any case)
+checkyesno() {
+	eval "_value=\${$1}"
+	case $_value in
+		[Yy][Ee][Ss]|[Tt][Rr][Uu][Ee]|[Oo][Nn]|1) return 0 ;;
+		[Nn][Oo]|[Ff][Aa][Ll][Ss][Ee]|[Oo][Ff][Ff]|0|"") return 1 ;;
+		*) warn "\$$1 is not set properly (\"$_value\"): treating it as NO"; return 1 ;;
+	esac
+}
+
+is_live() {
+	case " $(cat /proc/cmdline 2>/dev/null) " in *" live "*) return 0 ;; esac
+	[ -e /run/fleuret/live ]
+}
+
+# ------------------------------------------------------------------ processes
+# rc_pids — the pids of $name: from $pidfile if alive, else by $procname
+# (only when the script names one: guessing from $command would catch
+# other people's processes, such as every session's dbus-daemon)
+rc_pids() {
+	if [ -n "$pidfile" ] && [ -r "$pidfile" ]; then
+		read -r _pid _junk < "$pidfile"
+		if [ -n "$_pid" ] && kill -0 "$_pid" 2>/dev/null; then
+			echo "$_pid"
+			return 0
+		fi
+	fi
+	[ -n "$procname" ] || return 1
+	pgrep -x "$(basename "$procname")" 2>/dev/null
+}
+
+# wait_for_pids pid... — up to ${stop_timeout:-10} seconds
+wait_for_pids() {
+	_n=0
+	_limit=$(( ${stop_timeout:-10} * 10 ))
+	while [ $_n -lt $_limit ]; do
+		_alive=
+		for _p in "$@"; do kill -0 "$_p" 2>/dev/null && _alive="$_alive $_p"; done
+		[ -z "$_alive" ] && return 0
+		sleep 0.1
+		_n=$((_n + 1))
+	done
+	return 1
+}
+
+_rc_call() {   # run a hook variable if it names something
+	eval "_hook=\${$1}"
+	[ -n "$_hook" ] || return 0
+	$_hook
+}
+
+# ------------------------------------------------------------------ commands
+run_rc_command() {
+	rc_arg=$1
+	_rc_prefix=
+	case $rc_arg in
+		fast*)  _rc_prefix=fast;  rc_arg=${rc_arg#fast} ;;
+		force*) _rc_prefix=force; rc_arg=${rc_arg#force} ;;
+		one*)   _rc_prefix=one;   rc_arg=${rc_arg#one} ;;
+		quiet*) _rc_prefix=quiet; rc_arg=${rc_arg#quiet} ;;
+	esac
+	[ -n "$name" ] || err 3 "rc.subr: \$name is not set"
+	eval "_flags=\${${name}_flags-}"
+	[ -n "$_flags" ] && command_args=$_flags
+	: "${sig_stop:=TERM}" "${sig_reload:=HUP}"
+
+	case $rc_arg in
+		rcvar)
+			[ -n "$rcvar" ] && { eval "echo \"$rcvar=\${$rcvar}\""; }
+			return 0 ;;
+		describe)
+			echo "${desc:-$name}"
+			return 0 ;;
+		enabled)
+			[ -z "$rcvar" ] && return 0
+			checkyesno "$rcvar"
+			return $? ;;
+	esac
+
+	# Disabled services are skipped quietly at boot, and politely otherwise.
+	if [ -n "$rcvar" ] && [ "$_rc_prefix" != one ] && [ "$_rc_prefix" != force ]; then
+		if ! checkyesno "$rcvar"; then
+			case $rc_arg in
+				start|restart)
+					[ "$_rc_prefix" = fast ] || [ "$_rc_prefix" = quiet ] ||
+						warn "Cannot '$rc_arg' $name. Set $rcvar=\"YES\" in /etc/rc.conf, or use 'one$rc_arg'."
+					return 0 ;;
+				stop)
+					# still stop it if it happens to be running
+					rc_pids >/dev/null || return 0 ;;
+			esac
+		fi
+	fi
+
+	case $rc_arg in
+		start)   _rc_start ;;
+		stop)    _rc_stop ;;
+		restart) _rc_stop; _rc_start ;;
+		status)  _rc_status ;;
+		reload)  _rc_reload ;;
+		*)
+			for _e in $extra_commands; do
+				if [ "$_e" = "$rc_arg" ]; then
+					_rc_call "${rc_arg}_cmd"
+					return $?
+				fi
+			done
+			echo "usage: $0 [fast|force|one|quiet](start|stop|restart|status${extra_commands:+|$(echo $extra_commands | tr ' ' '|')})" >&2
+			return 2 ;;
+	esac
+}
+
+_rc_start() {
+	if [ -n "$start_cmd" ]; then
+		_rc_call start_precmd || { [ "$_rc_prefix" = force ] || return 1; }
+		_rc_call start_cmd
+		_r=$?
+		_rc_call start_postcmd
+		return $_r
+	fi
+	if [ "$_rc_prefix" != fast ] && _pids=$(rc_pids) && [ -n "$_pids" ]; then
+		echo "$name is already running as pid $(echo $_pids)."
+		return 0
+	fi
+	for _f in $required_files; do [ -r "$_f" ] || { warn "$name: $_f is missing"; return 1; }; done
+	for _d in $required_dirs; do [ -d "$_d" ] || { warn "$name: $_d is missing"; return 1; }; done
+	_rc_call start_precmd || { [ "$_rc_prefix" = force ] || return 1; }
+	[ -n "$command" ] || return 0
+	[ -x "$command" ] || { warn "$name: $command is not installed"; return 1; }
+	[ "$_rc_prefix" = quiet ] || info "Starting ${desc:-$name}."
+	# shellcheck disable=SC2086
+	$command $command_args
+	_r=$?
+	[ $_r -eq 0 ] || warn "$name did not start (exit $_r)"
+	_rc_call start_postcmd
+	return $_r
+}
+
+_rc_stop() {
+	if [ -n "$stop_cmd" ]; then
+		_rc_call stop_precmd
+		_rc_call stop_cmd
+		_r=$?
+		_rc_call stop_postcmd
+		return $_r
+	fi
+	_pids=$(rc_pids)
+	if [ -z "$_pids" ]; then
+		[ "$_rc_prefix" = fast ] || [ "$_rc_prefix" = quiet ] || echo "$name is not running."
+		return 0
+	fi
+	_rc_call stop_precmd
+	[ "$_rc_prefix" = quiet ] || info "Stopping ${desc:-$name}."
+	# shellcheck disable=SC2086
+	kill -"$sig_stop" $_pids 2>/dev/null
+	# shellcheck disable=SC2086
+	if ! wait_for_pids $_pids; then
+		warn "$name did not stop in time; killing it"
+		# shellcheck disable=SC2086
+		kill -KILL $_pids 2>/dev/null
+	fi
+	[ -n "$pidfile" ] && rm -f "$pidfile"
+	_rc_call stop_postcmd
+	return 0
+}
+
+_rc_status() {
+	if [ -n "$status_cmd" ]; then
+		_rc_call status_cmd
+		return $?
+	fi
+	if _pids=$(rc_pids) && [ -n "$_pids" ]; then
+		echo "$name is running as pid $(echo $_pids)."
+		return 0
+	fi
+	echo "$name is not running."
+	return 1
+}
+
+_rc_reload() {
+	if [ -n "$reload_cmd" ]; then
+		_rc_call reload_cmd
+		return $?
+	fi
+	_pids=$(rc_pids)
+	[ -n "$_pids" ] || { echo "$name is not running."; return 1; }
+	# shellcheck disable=SC2086
+	kill -"$sig_reload" $_pids
+}
+
+# run_rc_script file arg — run one rc.d script in a clean subshell
+run_rc_script() {
+	_file=$1; _arg=$2
+	[ -f "$_file" ] || return 1
+	(
+		unset name desc rcvar command command_args pidfile procname \
+			start_cmd stop_cmd status_cmd reload_cmd extra_commands \
+			start_precmd start_postcmd stop_precmd stop_postcmd \
+			required_files required_dirs sig_stop sig_reload stop_timeout
+		case $_file in
+			*.sh) set -- "$_arg"; . "$_file" ;;
+			*)    [ -x "$_file" ] && exec "$_file" "$_arg" ;;
+		esac
+	)
+}

@@ -1,0 +1,23 @@
+description="FleurInit: Fleuret's own PID 1 in the BSD manner, with halt, reboot, poweroff, shutdown and rcorder"
+url="https://github.com/factionparadox/FleuretLinux"
+packager="Fleuret Linux"
+maintainer="Fleuret Linux"
+
+name=fleurinit
+version=0.1.0
+release=1
+source=()
+makedepends=(gcc make)
+
+build() {
+	F=${FLEURET:-/fleuret}
+	# build on a copy, so nothing is written into the source tree
+	mkdir fleurinit
+	cp $F/fleurinit/Makefile $F/fleurinit/*.c fleurinit/
+	cd fleurinit
+	make
+	# Everything lives in /usr/lib/fleurinit, clear of the names systemd's
+	# package would like to own; the post-install script links them, and
+	# fleuret-rc's pkgadd.conf rules keep systemd's copies off the disk.
+	make DESTDIR=$PKG install
+}

@@ -12,7 +12,7 @@ stage_iso() {
 	cp -a "$ROOTFS/usr/share/grub/themes/fleuret" "$s/boot/grub/themes/fleuret"
 	cp "$ROOTFS/usr/share/grub/unicode.pf2" "$s/boot/grub/" 2>/dev/null || true
 
-	local cmd="init=/usr/lib/sysvinit/init live"
+	local cmd="init=/usr/lib/fleurinit/fleurinit live"
 	cat > "$s/boot/grub/grub.cfg" <<-EOF
 	# Fleuret Linux live medium
 	set default=0

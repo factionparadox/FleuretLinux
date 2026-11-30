@@ -4,3 +4,6 @@
 __pycache__/
 *.pyc
 forge.local
+fleurinit/fleurinit
+fleurinit/halt
+fleurinit/rcorder

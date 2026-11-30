@@ -14,7 +14,7 @@ stage_packages() {
 	done
 
 	# Keep systemd's PID-1 entry points off the disk from now on ...
-	if ! grep -q 'Fleuret: sysvinit is PID 1' "$ROOTFS/var/lib/pkg/pkgadd.conf" 2>/dev/null; then
+	if ! grep -q 'Fleuret: FleurInit is PID 1' "$ROOTFS/var/lib/pkg/pkgadd.conf" 2>/dev/null; then
 		cat "$REPO/rootfs/etc/fleuret/pkgadd.rules" >> "$ROOTFS/var/lib/pkg/pkgadd.conf"
 	fi
 	in_chroot "cards sync"

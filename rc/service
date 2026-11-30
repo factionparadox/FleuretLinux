@@ -1,0 +1,42 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# service — run an /etc/rc.d script, as on FreeBSD.
+#
+#   service dbus restart      run a script's command
+#   service -l                every script
+#   service -e                the enabled ones, in boot order
+#   service -r                all of them, in boot order
+
+DIRS="/etc/rc.d /usr/local/etc/rc.d"
+
+scripts() {
+	for d in $DIRS; do
+		for f in "$d"/*; do [ -f "$f" ] && echo "$f"; done
+	done
+}
+
+case ${1:-} in
+	-l) scripts | sed 's|.*/||' | sort; exit 0 ;;
+	-r) # shellcheck disable=SC2046
+	    rcorder $(scripts) 2>/dev/null; exit 0 ;;
+	-e) # shellcheck disable=SC2046
+	    for f in $(rcorder $(scripts) 2>/dev/null); do
+	    	grep -q '^rcvar=' "$f" && "$f" enabled 2>/dev/null && echo "$f"
+	    done
+	    exit 0 ;;
+	""|-h|--help)
+	    echo "usage: service NAME COMMAND | service -l | -e | -r" >&2; exit 2 ;;
+esac
+
+name=$1; shift
+[ $# -gt 0 ] || { echo "usage: service $name start|stop|restart|status|..." >&2; exit 2; }
+for d in $DIRS; do
+	if [ -x "$d/$name" ]; then
+		# a clean environment, so the script behaves as it does at boot
+		exec env -i HOME=/ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+			TERM="${TERM:-linux}" "$d/$name" "$@"
+	fi
+done
+echo "service: no rc.d script called '$name' (service -l lists them)" >&2
+exit 1

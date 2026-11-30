@@ -3,7 +3,7 @@
 #
 # piquet — the guard on the gate.
 #
-# Runs systemd .service unit files directly under sysvinit, without systemd
+# Runs systemd .service unit files directly under FleurInit, without systemd
 # as PID 1. A small supervisor daemon (started from /etc/rc.d/piquet) reads
 # the unit files that NuTyX packages ship, starts the enabled ones in
 # dependency order, restarts them according to Restart=, and stops them in

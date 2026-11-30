@@ -1,0 +1,66 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# sysrc — read and change /etc/rc.conf, as on FreeBSD.
+#
+#   sysrc hostname               print a setting (from rc.conf or the defaults)
+#   sysrc hostname=salon         set it in /etc/rc.conf
+#   sysrc -x kld_list            remove it from /etc/rc.conf
+#   sysrc -a                     every setting in /etc/rc.conf
+#   sysrc -f FILE ...            work on FILE instead
+
+FILE=/etc/rc.conf
+DEFAULTS=${RC_ETC:-/etc}/defaults/rc.conf
+REMOVE=
+
+while getopts af:x opt; do
+	case $opt in
+		a) ALL=1 ;;
+		f) FILE=$OPTARG ;;
+		x) REMOVE=1 ;;
+		*) echo "usage: sysrc [-f file] [-x] name[=value] ... | -a" >&2; exit 2 ;;
+	esac
+done
+shift $((OPTIND - 1))
+
+if [ -n "$ALL" ]; then
+	grep -E '^[A-Za-z_][A-Za-z0-9_]*=' "$FILE" 2>/dev/null
+	exit 0
+fi
+[ $# -gt 0 ] || { echo "usage: sysrc [-f file] [-x] name[=value] ... | -a" >&2; exit 2; }
+
+rc=0
+for arg in "$@"; do
+	name=${arg%%=*}
+	case $name in
+		*[!A-Za-z0-9_]*|[0-9]*|"") echo "sysrc: '$name' is not a variable name" >&2; rc=1; continue ;;
+	esac
+	if [ -n "$REMOVE" ]; then
+		[ -f "$FILE" ] && sed -i "/^$name=/d" "$FILE"
+		continue
+	fi
+	case $arg in
+		*=*)
+			value=${arg#*=}
+			old=$(sh -c "[ -r '$DEFAULTS' ] && . '$DEFAULTS'; [ -r '$FILE' ] && . '$FILE'; eval echo \"\\\${$name-}\"")
+			esc=$(printf '%s' "$value" | sed -e 's/[\\"$`]/\\&/g')
+			line="$name=\"$esc\""
+			touch "$FILE"
+			if grep -q "^$name=" "$FILE"; then
+				tmp=$(mktemp) || exit 1
+				awk -v n="$name" -v l="$line" 'index($0, n "=") == 1 { print l; next } { print }' "$FILE" > "$tmp" &&
+					cat "$tmp" > "$FILE"
+				rm -f "$tmp"
+			else
+				printf '%s\n' "$line" >> "$FILE"
+			fi
+			echo "$name: $old -> $value"
+			;;
+		*)
+			v=$(sh -c "[ -r '$DEFAULTS' ] && . '$DEFAULTS'; [ -r '$FILE' ] && . '$FILE'; eval echo \"\\\${$name-__unset__}\"")
+			if [ "$v" = __unset__ ]; then echo "sysrc: unknown variable '$name'" >&2; rc=1
+			else echo "$v"; fi
+			;;
+	esac
+done
+exit $rc

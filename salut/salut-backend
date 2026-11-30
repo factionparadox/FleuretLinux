@@ -210,8 +210,7 @@ def configure(cfg, root, esp):
     keymap = cfg.get("keymap", "us")
     tz = cfg.get("timezone", "UTC")
     write("/etc/hostname", host + "\n")
-    chroot("sed -i -e 's|^HOSTNAME=.*|HOSTNAME=\"%s\"|' -e 's|^KEYMAP=.*|KEYMAP=\"%s\"|' "
-           "-e 's|^TIMEZONE=.*|TIMEZONE=\"%s\"|' /etc/rc.conf" % (host, keymap, tz))
+    chroot("sysrc hostname=%s keymap=%s timezone=%s >/dev/null" % (shq(host), shq(keymap), shq(tz)))
     chroot("ln -sfn /usr/share/zoneinfo/%s /etc/localtime" % tz)
     lang = cfg.get("locale", "en_GB.UTF-8")
     write("/etc/locale.conf", "LANG=%s\n" % lang)

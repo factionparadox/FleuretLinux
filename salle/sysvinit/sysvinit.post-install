@@ -1,7 +1,0 @@
-#!/bin/sh
-# Give sysvinit the familiar names. These are links, not package files,
-# so systemd upgrades never fight over them.
-for t in init halt poweroff reboot shutdown telinit runlevel; do
-	ln -sfn /usr/lib/sysvinit/$t /usr/bin/$t
-done
-[ -p /run/initctl ] || true

@@ -1,51 +1,26 @@
-#!/bin/bash
+#!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# /etc/rc.shutdown — runlevels 0 and 6: stand everyone down, newest first.
+#
+# /etc/rc.shutdown — run by FleurInit before the end (halt, poweroff,
+# reboot) or before single user. Scripts marked 'shutdown' are stopped in
+# the reverse of their start order. FleurInit then asks every remaining
+# process to leave and unmounts the file systems itself.
 
-. /etc/rc.functions
-. /etc/rc.conf
+. /etc/rc.subr
+load_rc_config
 
-RUNLEVEL=${RUNLEVEL:-$(runlevel 2>/dev/null | cut -d' ' -f2)}
+_how=${1:-poweroff}
+[ -x /etc/rc.local.shutdown ] && /etc/rc.local.shutdown "$_how"
 
-[ -x /etc/rc.local.shutdown ] && /etc/rc.local.shutdown
-
-# Services in reverse; piquet stops its units in reverse start order too.
-i=${#SERVICES[@]}
-while [ "$i" -gt 0 ]; do
-	i=$((i - 1))
-	svc=${SERVICES[$i]}
-	[ -x "/etc/rc.d/$svc" ] && "/etc/rc.d/$svc" stop
+_list=$(rcorder -k shutdown /etc/rc.d/* /usr/local/etc/rc.d/* 2>/dev/null)
+_rev=
+for _f in $_list; do _rev="$_f $_rev"; done
+for _rc_elem in $_rev; do
+	run_rc_script "$_rc_elem" faststop
 done
 
-command -v fleuret-plate >/dev/null && ! is_live && fleuret-plate shutdown
-
-step "Saving the clock"
-if [ "$HARDWARECLOCK" = "localtime" ]; then
-	hwclock --systohc --localtime 2>/dev/null
-else
-	hwclock --systohc --utc 2>/dev/null
-fi
-
-step "Asking the remaining processes to leave"
-/usr/lib/sysvinit/killall5 -15
-sleep 2
-/usr/lib/sysvinit/killall5 -9
-
-udevadm control --exit 2>/dev/null
-
-if ! is_live; then
-	step "Unmounting"
-	swapoff -a 2>/dev/null
-	sync
-	umount -a -r -t nosysfs,noproc,nodevtmpfs,notmpfs,nocgroup2,noefivarfs 2>/dev/null
-	mount -n -o remount,ro / 2>/dev/null
-fi
-sync
-
-if [ "$RUNLEVEL" = "0" ]; then
-	step "Bonne nuit"
-	/usr/lib/sysvinit/halt -d -f -i -p
-else
-	step "À bientôt"
-	/usr/lib/sysvinit/reboot -d -f -i
-fi
+case $_how in
+	halt|poweroff) info "Bonne nuit." ;;
+	reboot)        info "À bientôt." ;;
+esac
+exit 0

@@ -7,12 +7,19 @@ salle_ports() {
 	grep -v '^\s*#' "$REPO/salle/ORDER" | grep -v '^\s*$'
 }
 
-salle_stamp() {   # a hash of the port's files, to know when to rebuild
-	(cd "$REPO/salle/$1" && cat ./* 2>/dev/null; [ "$1" = piquet ] && cat "$REPO/piquet/piquet";
-	 case $1 in fleuret-rc) cat "$REPO"/rc/* "$REPO"/rc/rc.d/* ;; fleuret-art) find "$REPO/art/png" -type f | sort | xargs cat ;;
-	 fleuret-gtk-theme) cat "$REPO"/theme/*.css "$REPO"/theme/*.py ;; fleuret-desktop) find "$REPO/desktop" -type f | sort | xargs cat ;;
-	 salut) find "$REPO/salut" -type f | sort | xargs cat ;; fleuret-live) find "$REPO/live" -type f | sort | xargs cat ;; esac
-	) | sha256sum | cut -c1-16
+salle_stamp() {   # a hash of everything a port is built from
+	local dirs=("$REPO/salle/$1")
+	case $1 in
+		fleurinit)         dirs+=("$REPO/fleurinit") ;;
+		piquet)            dirs+=("$REPO/piquet/piquet") ;;
+		fleuret-rc)        dirs+=("$REPO/rc" "$REPO/rootfs") ;;
+		fleuret-art)       dirs+=("$REPO/art/png" "$REPO/art/grub") ;;
+		fleuret-gtk-theme) dirs+=("$REPO/theme" "$REPO/art/palette.json") ;;
+		fleuret-desktop)   dirs+=("$REPO/desktop") ;;
+		salut)             dirs+=("$REPO/salut") ;;
+		fleuret-live)      dirs+=("$REPO/live") ;;
+	esac
+	find "${dirs[@]}" -type f ! -path '*/tests/*' -print0 | sort -z | xargs -0 cat | sha256sum | cut -c1-16
 }
 
 stage_salle() {

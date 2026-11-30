@@ -1,5 +1,5 @@
 
-# Fleuret: sysvinit is PID 1
+# Fleuret: FleurInit is PID 1
 # systemd stays installed for libsystemd, libudev, udevd, tmpfiles and
 # sysusers, but its PID-1 entry points never land on the disk.
 INSTALL         ^usr/bin/init$                 NO

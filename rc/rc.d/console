@@ -1,0 +1,22 @@
+#!/bin/sh
+# PROVIDE: console
+# REQUIRE: FILESYSTEMS
+# BEFORE: LOGIN
+#
+# Keymap and font for the text consoles.
+
+. /etc/rc.subr
+name=console
+start_cmd=console_start
+stop_cmd=:
+
+console_start() {
+	[ -n "$keymap" ] && loadkeys -q "$keymap" 2>/dev/null
+	if [ -n "$font" ]; then
+		for tty in /dev/tty[1-6]; do setfont "$font" -C "$tty" 2>/dev/null; done
+	fi
+	return 0
+}
+
+load_rc_config $name
+run_rc_command "$1"

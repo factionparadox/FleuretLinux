@@ -1,31 +1,31 @@
-#!/bin/bash
-# SPDX-License-Identifier: GPL-3.0-or-later
-# /etc/rc.d/dbus — the system message bus.
-# Started without --systemd-activation, so bus activation uses each
+#!/bin/sh
+# PROVIDE: dbus
+# REQUIRE: sysprep
+# KEYWORD: shutdown
+#
+# The system bus, without --systemd-activation: bus activation runs each
 # service file's Exec= line through dbus-daemon-launch-helper.
 
-. /etc/rc.functions
-PIDFILE=/run/dbus/pid
+. /etc/rc.subr
+name=dbus
+desc="System message bus"
+rcvar=dbus_enable
+command=/usr/bin/dbus-daemon
+pidfile=/run/dbus/pid
+start_cmd=dbus_start
 
-case $1 in
-start)
-	pid_alive $PIDFILE && exit 0
+dbus_start() {
+	if [ "$_rc_prefix" != fast ] && _pids=$(rc_pids); then
+		echo "dbus is already running as pid $_pids."; return 0
+	fi
+	[ -x "$command" ] || { warn "dbus: $command is not installed"; return 1; }
 	mkdir -p /run/dbus /var/lib/dbus
 	dbus-uuidgen --ensure
 	[ -s /etc/machine-id ] || cp /var/lib/dbus/machine-id /etc/machine-id
-	rm -f $PIDFILE
-	dbus-daemon --system --fork --nopidfile --print-pid=3 3>$PIDFILE
-	;;
-stop)
-	stop_pidfile $PIDFILE
-	;;
-restart)
-	$0 stop; sleep 1; $0 start
-	;;
-status)
-	if pid_alive $PIDFILE; then echo "dbus is running"; else echo "dbus is stopped"; exit 3; fi
-	;;
-*)
-	echo "usage: $0 start|stop|restart|status"; exit 2
-	;;
-esac
+	info "Starting $desc."
+	# the daemon tells us its pid itself, whatever its config file says
+	"$command" --system --fork --nopidfile --print-pid=3 3> "$pidfile"
+}
+
+load_rc_config $name
+run_rc_command "$1"

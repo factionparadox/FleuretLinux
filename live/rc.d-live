@@ -1,0 +1,31 @@
+#!/bin/sh
+# PROVIDE: live
+# REQUIRE: sysprep
+# BEFORE: DAEMON
+# KEYWORD: live
+#
+# The live medium: a user with no password and sudo, logged straight in
+# on tty1. /etc/rc only runs this when booted with 'live'.
+
+. /etc/rc.subr
+name=live
+desc="Live session"
+start_cmd=live_start
+stop_cmd=:
+LIVE_USER=fleuret
+
+live_start() {
+	is_live || return 0
+	if ! id "$LIVE_USER" >/dev/null 2>&1; then
+		useradd -m -G wheel,audio,video,input,users -s /usr/bin/bash -c "Fleuret" "$LIVE_USER"
+	fi
+	passwd -d "$LIVE_USER" >/dev/null 2>&1
+	echo "$LIVE_USER ALL=(ALL:ALL) NOPASSWD: ALL" > /etc/sudoers.d/90-live
+	chmod 440 /etc/sudoers.d/90-live
+	echo "$LIVE_USER" > /run/fleuret/autologin
+	command hostname fleuret-live
+	info "Live session ready: bienvenue."
+}
+
+load_rc_config $name
+run_rc_command "$1"

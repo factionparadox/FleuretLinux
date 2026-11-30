@@ -1,0 +1,40 @@
+#!/bin/sh
+# PROVIDE: plate
+# REQUIRE: FILESYSTEMS
+# BEFORE: LOGIN
+# KEYWORD: shutdown
+#
+# The Saint-Michel plate: on the 29th of the month (the 28th in a February
+# without one) the console greets you, and GRUB shows the plate; on
+# 29 September, the grand one with the full motto.
+
+. /etc/rc.subr
+name=plate
+rcvar=plate_enable
+start_cmd=plate_start
+stop_cmd=plate_stop
+
+_plate_day() {
+	d=$(date +%d); last=$(date -d "$(date +%Y-%m-01) +1 month -1 day" +%d 2>/dev/null)
+	[ "$d" = 29 ] || { [ "$d" = 28 ] && [ "$last" = 28 ]; }
+}
+
+plate_start() {
+	if _plate_day; then
+		if [ "$(date +%m)" = 09 ]; then
+			info "Saint-Michel  ⚜  La beauté est une force. Qui ose gagne."
+		else
+			info "Saint-Michel"
+		fi
+	fi
+	is_live || fleuret-plate boot 2>/dev/null
+	return 0
+}
+
+plate_stop() {
+	is_live || fleuret-plate shutdown 2>/dev/null
+	return 0
+}
+
+load_rc_config $name
+run_rc_command "$1"

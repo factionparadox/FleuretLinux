@@ -2,7 +2,7 @@
 # Keep systemd's PID-1 entry points off the disk on every future upgrade,
 # and point PAM at elogind instead of systemd-logind.
 CONF=/var/lib/pkg/pkgadd.conf
-if ! grep -q 'Fleuret: sysvinit is PID 1' $CONF 2>/dev/null; then
+if ! grep -q 'Fleuret: FleurInit is PID 1' $CONF 2>/dev/null; then
 	cat /usr/share/fleuret/pkgadd.rules >> $CONF
 fi
 for f in /etc/pam.d/*; do

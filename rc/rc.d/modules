@@ -1,0 +1,28 @@
+#!/bin/sh
+# PROVIDE: modules
+# REQUIRE: FILESYSTEMS udev
+#
+# Kernel modules named in modules-load.d (as packages expect) and in
+# kld_list in rc.conf.
+
+. /etc/rc.subr
+name=modules
+start_cmd=modules_start
+stop_cmd=:
+
+modules_start() {
+	for d in /usr/lib/modules-load.d /etc/modules-load.d; do
+		[ -d "$d" ] || continue
+		for f in "$d"/*.conf; do
+			[ -f "$f" ] || continue
+			grep -v '^[#;]' "$f" | while read -r mod; do
+				[ -n "$mod" ] && modprobe -q "$mod"
+			done
+		done
+	done
+	for mod in $kld_list; do modprobe -q "$mod"; done
+	return 0
+}
+
+load_rc_config $name
+run_rc_command "$1"

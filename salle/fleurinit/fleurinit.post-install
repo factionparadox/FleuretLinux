@@ -1,0 +1,9 @@
+#!/bin/sh
+# Give FleurInit the familiar names. These are links, not package files,
+# so a systemd upgrade never fights over them. /usr/bin/init is where the
+# kernel looks when no init= is given, so the machine boots either way.
+ln -sfn /usr/lib/fleurinit/fleurinit /usr/bin/init
+for t in halt poweroff reboot shutdown; do
+	ln -sfn /usr/lib/fleurinit/$t /usr/bin/$t
+done
+true

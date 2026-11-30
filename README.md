@@ -51,6 +51,11 @@ packages land in `work/salle-packages/` as ordinary cards packages, so
 they install on any NuTyX with `pkgadd`. Source archives placed in
 `work/sources/` are used instead of downloading.
 
+The kernel is NuTyX's own. Its `glibc.devel` still carries userspace
+kernel headers from Linux 6.1, so the `linux-headers` port supplies the
+ones that match the kernel Fleuret boots (7.3.6). Bump its version when
+NuTyX moves the kernel.
+
 ## FleurInit
 
 FleurInit looks after processes and nothing else: it runs `/etc/rc`,

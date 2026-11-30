@@ -1,5 +1,6 @@
 # Build order for the salle collection (forge builds top to bottom).
 # Lines are port names; '#' starts a comment.
+linux-headers
 fleurinit
 elogind
 piquet

@@ -1,0 +1,33 @@
+description="Userspace headers of the kernel Fleuret boots (NuTyX's glibc.devel carries the ones from Linux 6.1)"
+url="https://kernel.org"
+packager="Fleuret Linux"
+maintainer="The Linux kernel developers"
+
+# Keep this at the version of NuTyX's default kernel (/boot/kernel-stable).
+name=linux-headers
+version=7.3.6
+release=1
+source=(https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-$version.tar.xz)
+
+# One package: the links in /usr/include must arrive with what they point at.
+PKGMK_GROUPS=()
+
+# NuTyX's glibc.devel owns /usr/include/linux and its siblings, so two
+# packages cannot both put files there. The headers live in
+# /usr/lib/linux-headers and /usr/include/linux etc. are links to them;
+# a pkgadd rule (linux-headers.post-install) keeps glibc.devel's older
+# copies off the disk. scsi/ stays with glibc.devel: glibc's own scsi.h
+# and sg.h live in it.
+build() {
+	cd linux-$version
+	make mrproper
+	make headers
+	find usr/include -type f ! -name '*.h' -delete
+	rm -rf usr/include/scsi
+	install -d $PKG/usr/lib/linux-headers $PKG/usr/include
+	cp -r usr/include/* $PKG/usr/lib/linux-headers/
+	for d in $PKG/usr/lib/linux-headers/*/; do
+		d=$(basename $d)
+		ln -s ../lib/linux-headers/$d $PKG/usr/include/$d
+	done
+}

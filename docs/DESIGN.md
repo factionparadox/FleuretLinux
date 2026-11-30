@@ -119,6 +119,10 @@ session starts whatever is in `autostart.d`.
   udevd, tmpfiles, sysusers), in the Devuan way. Its PID-1 entry points
   are excluded by `pkgadd.conf`.
 * elogind for seats and sessions; `pam_systemd` becomes `pam_elogind`.
+* The kernel is NuTyX's default. The userspace kernel headers are ours
+  (`linux-headers`), matched to that kernel; they live in
+  `/usr/lib/linux-headers` with links from `/usr/include`, and a pkgadd
+  rule keeps `glibc.devel`'s Linux 6.1 copies off the disk.
 * piquet runs unit files directly, so NuTyX's packages work unchanged.
 * The live and installed systems are the same image. salut copies the
   squashfs to disk, then removes the live-only packages.

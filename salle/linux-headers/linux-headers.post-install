@@ -1,0 +1,11 @@
+#!/bin/sh
+# Keep glibc.devel's own copy of the kernel headers off the disk from now on.
+CONF=/var/lib/pkg/pkgadd.conf
+if ! grep -q 'Fleuret: kernel headers' $CONF 2>/dev/null; then
+	cat >> $CONF <<'RULES'
+
+# Fleuret: kernel headers come from linux-headers, not glibc.devel
+INSTALL         ^usr/include/(asm|asm-generic|drm|linux|misc|mtd|rdma|sound|video|xen)/  NO
+RULES
+fi
+true

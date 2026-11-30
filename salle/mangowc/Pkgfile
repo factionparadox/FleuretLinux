@@ -10,9 +10,10 @@ source=(https://github.com/DreamMaoMao/mangowc/archive/$version/mangowc-$version
 makedepends=(meson ninja wlroots scenefx wayland wayland-protocols libinput libxkbcommon
              pcre2 cjson pango cairo mesa xorg-libdrm libxcb xcb-util-wm)
 
-# libxkbcommon does not ask for the keyboard data; without it no key
-# binding can be read
-run=(xorg-xkeyboard-config)
+# libxkbcommon does not ask for the keyboard data (without it no key
+# binding can be read), nor Xwayland for xkbcomp (without it X11
+# programs cannot start)
+run=(xorg-xkeyboard-config xorg-xwayland xorg-xkbcomp)
 
 build() {
 	cd mangowc-$version

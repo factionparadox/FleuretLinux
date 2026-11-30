@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# tests/vm-desktop.sh — boot the image forge has built in a QEMU VM with a
+# virtual GPU: FleurInit as PID 1, the rc scripts, then MangoWM with a
+# Quickshell test panel on it. Writes a screenshot and the serial log to
+# out/. No KVM needed (it is just slower without).
+#
+#   sudo tests/vm-desktop.sh
+#
+# Wants: forge's bootstrap, packages and salle stages done (the root must
+# hold fleurinit, fleuret-rc, mangowc, quickshell, dbus, seatd, mesa and a
+# font), and on the host qemu-system-x86_64, e2fsprogs and python3 (with
+# Pillow, for the PNG).
+
+set -euo pipefail
+REPO="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+. "$REPO/forge.d/config"
+[ -f "$REPO/forge.local" ] && . "$REPO/forge.local"
+. "$REPO/forge.d/lib.sh"
+need qemu-system-x86_64 mke2fs debugfs python3
+[ "$(id -u)" -eq 0 ] || die "needs root (it reads the image root)"
+mountpoint -q "$ROOTFS/proc" && die "the image root is in use (a forge stage is running?)"
+for f in usr/lib/fleurinit/fleurinit etc/rc.subr usr/bin/mango usr/bin/qs usr/bin/seatd usr/bin/dbus-daemon; do
+	[ -e "$ROOTFS/$f" ] || [ -L "$ROOTFS/$f" ] || die "the image root has no /$f yet"
+done
+
+mkdir -p "$OUT"
+T=$(mktemp -d "$WORK/vm.XXXXXX")
+trap 'rm -rf "$T"' EXIT
+img=$T/root.img log=$OUT/vm-desktop.log shot=$OUT/vm-desktop.png
+
+msg "making a disk image of the root"
+used=$(du -sm --exclude=./proc --exclude=./sys "$ROOTFS" | cut -f1)
+mke2fs -q -t ext4 -L fleuret -d "$ROOTFS" "$img" "$((used + used / 4 + 1024))M"
+
+# The test's own files go into the image only, never into the root.
+cat > "$T/rc.local" <<'EOT'
+#!/bin/sh
+setsid /root/vm-guest.sh &
+EOT
+{
+	for d in /etc/mango /usr/share/fleuret /usr/share/fleuret/mango /usr/share/backgrounds /usr/share/backgrounds/fleuret; do
+		echo "mkdir $d"
+	done
+	put() { echo "rm $2"; echo "write $1 $2"; echo "sif $2 mode $3"; }
+	put "$T/rc.local" /etc/rc.local 0100755
+	put "$REPO/tests/vm/guest.sh" /root/vm-guest.sh 0100755
+	put "$REPO/tests/vm/shell.qml" /root/shell.qml 0100644
+	put "$REPO/desktop/mango/config.conf" /etc/mango/config.conf 0100644
+	put "$REPO/desktop/mango/cour.conf" /usr/share/fleuret/mango/cour.conf 0100644
+	put "$REPO/desktop/mango/garde.conf" /usr/share/fleuret/mango/garde.conf 0100644
+	put "$REPO/art/png/wallpaper-cour-1080p.png" /usr/share/backgrounds/fleuret/wallpaper-cour-1080p.png 0100644
+} > "$T/debugfs.cmd"
+debugfs -w -f "$T/debugfs.cmd" "$img" >/dev/null 2>&1
+
+kernel=$ROOTFS/boot/kernel-stable
+[ -f "$kernel" ] || kernel=$ROOTFS/boot/kernel
+accel=tcg; [ -w /dev/kvm ] && accel=kvm
+msg "booting (accel: $accel); the serial log is $log"
+: > "$log"
+qemu-system-x86_64 -M q35,accel=$accel -m 3072 -smp 2 -display none -no-reboot \
+	-kernel "$kernel" \
+	-append "root=/dev/sda rw console=tty0 console=ttyS0 init=/usr/lib/fleurinit/fleurinit loglevel=4" \
+	-drive "file=$img,format=raw" -device virtio-vga \
+	-serial "file:$log" -monitor "unix:$T/mon,server,nowait" &
+qemu=$!
+
+limit=${VM_TIMEOUT:-1500} t=0 shot_done=
+while kill -0 $qemu 2>/dev/null; do
+	if [ -z "$shot_done" ] && grep -aq "VM-SCREENSHOT-NOW" "$log"; then
+		python3 - "$T/mon" "$T/shot.ppm" "$shot" <<'EOP'
+import socket, sys, time
+mon, ppm, png = sys.argv[1:]
+s = socket.socket(socket.AF_UNIX); s.connect(mon); time.sleep(0.5); s.recv(65536)
+s.sendall(("screendump %s\n" % ppm).encode()); time.sleep(4); s.close()
+from PIL import Image
+Image.open(ppm).save(png)
+EOP
+		shot_done=1
+		msg "screenshot: $shot"
+	fi
+	sleep 2; t=$((t + 2))
+	if [ $t -ge "$limit" ]; then warn "the VM took more than $limit s; stopping it"; kill $qemu; break; fi
+done
+wait $qemu 2>/dev/null || true
+
+grep -a "^VM:" "$log" | tr -d '\r' || true
+fail=0
+for want in "VM: pid1 /usr/lib/fleurinit/fleurinit" "VM: mango up" "VM: panel up" "VM: mango still running" "VM: xwayland ok" "reboot: Power down"; do
+	grep -aq -- "$want" "$log" || { warn "missing: $want"; fail=1; }
+done
+[ -n "$shot_done" ] || fail=1
+[ $fail -eq 0 ] && msg "PASS" || { warn "FAIL (see $log)"; exit 1; }

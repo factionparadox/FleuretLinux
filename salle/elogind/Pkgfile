@@ -7,15 +7,24 @@ name=elogind
 version=257.16
 release=1
 source=(https://github.com/elogind/elogind/archive/v$version/elogind-$version.tar.gz)
-makedepends=(meson ninja gperf python-jinja libcap pam acl dbus polkit util-linux gettext m4 systemd)
+makedepends=(meson ninja gperf python-jinja python-markupsafe libcap pam acl dbus polkit util-linux gettext m4 systemd)
 
 build() {
 	cd elogind-$version
+	# NuTyX's userspace kernel headers are from Linux 6.1; elogind names
+	# three netlink attributes that came later. Supply them only if the
+	# headers lack them.
+	if ! grep -q IFLA_BR_FDB_N_LEARNED /usr/include/linux/if_link.h; then
+		export CFLAGS="$CFLAGS -DIFLA_BR_FDB_N_LEARNED=48 -DIFLA_BR_FDB_MAX_LEARNED=49"
+	fi
+	if ! grep -q IFLA_MACVLAN_BC_CUTOFF /usr/include/linux/if_link.h; then
+		export CFLAGS="$CFLAGS -DIFLA_MACVLAN_BC_CUTOFF=9"
+	fi
 	meson setup build \
 		--prefix=/usr \
 		--sysconfdir=/etc \
 		--localstatedir=/var \
-		--libexecdir=/usr/lib \
+		--libexecdir=/usr/lib/elogind \
 		--buildtype=release \
 		-Dmode=release \
 		-Dcgroup-controller=elogind \
@@ -37,7 +46,9 @@ build() {
 	# systemd (kept as a library package) already ships these with the
 	# same contents and names; its loginctl and rules speak to elogind
 	# over the same org.freedesktop.login1 interface.
-	rm -f $PKG/usr/bin/loginctl $PKG/usr/bin/busctl
+	rm -f $PKG/usr/bin/loginctl $PKG/usr/bin/busctl \
+	      $PKG/usr/bin/userdbctl $PKG/usr/bin/varlinkctl
+	rm -rf $PKG/etc/ssh $PKG/usr/lib/elogind/sshd_config.d
 	rm -rf $PKG/usr/share/dbus-1/system.d/org.freedesktop.login1.conf \
 	       $PKG/usr/share/dbus-1/system-services/org.freedesktop.login1.service \
 	       $PKG/usr/share/polkit-1/actions/org.freedesktop.login1.policy \

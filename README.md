@@ -82,6 +82,13 @@ runs `/etc/rc.final`, which puts the file systems away. Adding `single` to the k
 sudo make -C fleurinit check
 ```
 
+```sh
+sudo tests/vm-desktop.sh
+```
+
+The second boots what forge has built in QEMU and leaves a screenshot
+and the serial log in `out/`.
+
 That runs FleurInit as PID 1 of a PID namespace, 20 tests in all. It has
 also been booted in QEMU under the NuTyX kernel with the real rc scripts.
 
@@ -139,6 +146,7 @@ forge, forge.d/   the build
 salle/            Fleuret's cards ports (ORDER is the build order)
 piquet/           the unit runner and its tests
 fleurinit/        PID 1, halt/reboot/poweroff/shutdown, rcorder, tests
+tests/            vm-desktop.sh: the whole stack in a QEMU VM
 rc/               rc, rc.subr, rc.d scripts, rc.conf, ttys, service, sysrc
 initramfs/        live-init.sh: the patches to NuTyX's initramfs init
 desktop/          Mango config, session, theme.d and autostart.d parts, skel
@@ -161,16 +169,20 @@ Tested so far:
 * the installer UI, and its backend in dry run
 * shellcheck over every script
 
-* MangoWM and Quickshell built as NuTyX packages by `forge salle`
-  (wlroots 0.20.2, scenefx 0.5, mangowc 0.19.6, CLI11, quickshell 0.3.2);
-  both run in the NuTyX root, and Fleuret's Mango config passes
-  `mango -p`
+* every core port built as a NuTyX package by `forge salle`: FleurInit,
+  elogind 257.16, piquet, the rc scripts, wlroots 0.20.2, scenefx 0.5,
+  mangowc 0.19.6, CLI11 and quickshell 0.3.2
+* the whole stack booted in a VM (`tests/vm-desktop.sh`): FleurInit as
+  PID 1 on the NuTyX root, udev, D-Bus, elogind and piquet from the rc
+  scripts, MangoWM on a virtual GPU, a Quickshell panel on it, and a
+  clean power-off
+
+![MangoWM and a Quickshell test panel in the VM](docs/screenshots/vm-desktop.png)
 
 Not yet run end to end:
-* MangoWM starting on a screen (it needs a GPU; the build machine had
-  none) and a Quickshell panel on it
-* the elogind build
-* booting the ISO
+* the rest of the salle ports (the font, swaybg, the art, theme, desktop
+  and installer packages), and so the ISO
+* a login session (the VM test starts MangoWM as root through seatd)
 * the Framework hardware
 
 The Quickshell shell (cartouche bar, lily launcher, lock screen) is the

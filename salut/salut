@@ -627,8 +627,11 @@ class App(Gtk.Application):
             w, h = win.get_width(), win.get_height()
             snap = Gtk.Snapshot()
             paint.snapshot(snap, w, h)
+            node = snap.to_node()
+            if node is None:        # nothing drawn yet on this backend
+                continue
             tex = win.get_native().get_renderer().render_texture(
-                snap.to_node(), Graphene.Rect().init(0, 0, w, h))
+                node, Graphene.Rect().init(0, 0, w, h))
             tex.save_to_png("%s-%s.png" % (base, key))
         self.quit()
         return False

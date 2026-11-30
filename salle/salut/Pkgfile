@@ -7,7 +7,7 @@ name=salut
 version=0.1.0
 release=1
 source=()
-run=(python python-gobject gtk4 gptfdisk dosfstools e2fsprogs btrfs-progs xfsprogs squashfs grub efibootmgr util-linux fleuret-art)
+run=(python python-gobject python-cairo gobject-introspection gtk4 gtk4.lib gptfdisk dosfstools e2fsprogs btrfs-progs xfsprogs squashfs grub efibootmgr util-linux fleuret-art)
 
 build() {
 	F=${FLEURET:-/fleuret}/salut

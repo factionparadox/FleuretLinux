@@ -10,3 +10,6 @@ INSTALL         ^usr/bin/shutdown$             NO
 INSTALL         ^usr/bin/telinit$              NO
 INSTALL         ^usr/bin/runlevel$             NO
 INSTALL         ^usr/sbin/(init|halt|poweroff|reboot|shutdown|telinit|runlevel)$  NO
+# elogind answers on logind's bus name; systemd's loginctl refuses to run
+# without systemd as PID 1, so elogind's is the one linked into /usr/bin.
+INSTALL         ^usr/bin/loginctl$             NO

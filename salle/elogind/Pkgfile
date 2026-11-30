@@ -5,7 +5,7 @@ maintainer="Sven Eden"
 
 name=elogind
 version=257.16
-release=1
+release=2
 source=(https://github.com/elogind/elogind/archive/v$version/elogind-$version.tar.gz)
 makedepends=(linux-headers meson ninja gperf python-jinja python-markupsafe libcap pam acl dbus polkit util-linux gettext m4 systemd)
 
@@ -35,10 +35,12 @@ build() {
 	DESTDIR=$PKG ninja -C build install
 
 	# systemd (kept as a library package) already ships these with the
-	# same contents and names; its loginctl and rules speak to elogind
-	# over the same org.freedesktop.login1 interface.
-	rm -f $PKG/usr/bin/loginctl $PKG/usr/bin/busctl \
-	      $PKG/usr/bin/userdbctl $PKG/usr/bin/varlinkctl
+	# same names. Its busctl, userdbctl, varlinkctl and udev rules serve
+	# as they are. Its loginctl does not (it wants systemd as PID 1), so
+	# ours goes beside the daemon and the post-install links /usr/bin/loginctl
+	# to it; a pkgadd rule in fleuret-rc keeps systemd's away.
+	mv $PKG/usr/bin/loginctl $PKG/usr/lib/elogind/loginctl
+	rm -f $PKG/usr/bin/busctl $PKG/usr/bin/userdbctl $PKG/usr/bin/varlinkctl
 	rm -rf $PKG/etc/ssh $PKG/usr/lib/elogind/sshd_config.d
 	rm -rf $PKG/usr/share/dbus-1/system.d/org.freedesktop.login1.conf \
 	       $PKG/usr/share/dbus-1/system-services/org.freedesktop.login1.service \

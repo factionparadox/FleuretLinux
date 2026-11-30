@@ -1,0 +1,4 @@
+#!/bin/sh
+# loginctl: ours, not systemd's (see the Pkgfile).
+ln -sfn ../lib/elogind/loginctl /usr/bin/loginctl
+true

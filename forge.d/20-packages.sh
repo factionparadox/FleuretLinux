@@ -14,9 +14,11 @@ stage_packages() {
 	done
 
 	# Keep systemd's PID-1 entry points off the disk from now on ...
-	if ! grep -q 'Fleuret: FleurInit is PID 1' "$ROOTFS/var/lib/pkg/pkgadd.conf" 2>/dev/null; then
-		cat "$REPO/rootfs/etc/fleuret/pkgadd.rules" >> "$ROOTFS/var/lib/pkg/pkgadd.conf"
-	fi
+	local line
+	while IFS= read -r line; do
+		[ -n "$line" ] || continue
+		grep -qxF -- "$line" "$ROOTFS/var/lib/pkg/pkgadd.conf" 2>/dev/null || printf '%s\n' "$line" >> "$ROOTFS/var/lib/pkg/pkgadd.conf"
+	done < "$REPO/rootfs/etc/fleuret/pkgadd.rules"
 	in_chroot "cards sync"
 
 	# ... and take back the ones install-nutyx already put there, by
@@ -29,6 +31,7 @@ stage_packages() {
 			f=$(find /var/lib/pkg/depot -name "systemd.cards-*" -o -name "systemd[0-9]*.cards.tar*" | head -1)
 		fi
 		[ -n "$f" ] && pkgadd -u -f "$f"
+		rm -f /usr/bin/loginctl      # the elogind port links its own here
 		for t in init halt poweroff reboot shutdown; do
 			if [ -e /usr/bin/$t ] && readlink /usr/bin/$t | grep -q systemd; then rm -f /usr/bin/$t; fi
 		done
@@ -38,5 +41,6 @@ stage_packages() {
 	all=$(words "$PKGS_SYSTEM $PKGS_FIRMWARE $PKGS_DESKTOP")
 	info "installing $(echo "$all" | wc -w) packages and their dependencies"
 	in_chroot "cards install $all"
+	install_halves lib      # the libraries of split packages (gtk4.lib ...)
 	umount_chroot "$ROOTFS"
 }

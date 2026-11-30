@@ -6,7 +6,6 @@ DIRS='asm|asm-generic|drm|linux|misc|mtd|rdma|sound|video|xen'
 for d in $(echo $DIRS | tr '|' ' '); do
 	[ -d /usr/include/$d ] && [ ! -L /usr/include/$d ] && rm -rf /usr/include/$d
 done
-for f in /var/lib/pkg/DB/glibc.devel/files; do
-	[ -f $f ] && sed -i -E "\@^usr/include/($DIRS)/@d" $f
-done
+f=/var/lib/pkg/DB/glibc.devel/files
+[ -f $f ] && sed -i -E "\@^usr/include/($DIRS)/@d" $f
 true

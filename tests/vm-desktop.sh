@@ -6,7 +6,9 @@
 # Quickshell test panel on it. Writes a screenshot and the serial log to
 # out/. No KVM needed (it is just slower without).
 #
-#   sudo tests/vm-desktop.sh
+#   sudo tests/vm-desktop.sh            the stack: MangoWM and a test panel, as root
+#   sudo tests/vm-desktop.sh session    the live session: the live user is logged
+#                                       in on tty1 and the desktop starts by itself
 #
 # Wants: forge's bootstrap, packages and salle stages done (the root must
 # hold fleurinit, fleuret-rc, mangowc, quickshell, dbus, seatd, mesa and a
@@ -25,10 +27,19 @@ for f in usr/lib/fleurinit/fleurinit etc/rc.subr usr/bin/mango usr/bin/qs usr/bi
 	[ -e "$ROOTFS/$f" ] || [ -L "$ROOTFS/$f" ] || die "the image root has no /$f yet"
 done
 
+mode=${1:-stack}
+case $mode in stack|session) ;; *) die "usage: vm-desktop.sh [stack|session]" ;; esac
+if [ $mode = session ]; then
+	for f in usr/bin/fleuret-session usr/bin/swaybg usr/bin/salut etc/rc.d/live; do
+		[ -e "$ROOTFS/$f" ] || die "the image root has no /$f yet"
+	done
+fi
+name=vm-$([ $mode = stack ] && echo desktop || echo session)
+
 mkdir -p "$OUT"
 T=$(mktemp -d "$WORK/vm.XXXXXX")
 trap 'rm -rf "$T"' EXIT
-img=$T/root.img log=$OUT/vm-desktop.log shot=$OUT/vm-desktop.png
+img=$T/root.img log=$OUT/$name.log shot=$OUT/$name.png
 
 msg "making a disk image of the root"
 used=$(du -sm --exclude=./proc --exclude=./sys "$ROOTFS" | cut -f1)
@@ -40,28 +51,33 @@ cat > "$T/rc.local" <<'EOT'
 setsid /root/vm-guest.sh &
 EOT
 {
-	for d in /etc/mango /usr/share/fleuret /usr/share/fleuret/mango /usr/share/backgrounds /usr/share/backgrounds/fleuret; do
-		echo "mkdir $d"
-	done
 	put() { echo "rm $2"; echo "write $1 $2"; echo "sif $2 mode $3"; }
 	put "$T/rc.local" /etc/rc.local 0100755
-	put "$REPO/tests/vm/guest.sh" /root/vm-guest.sh 0100755
-	put "$REPO/tests/vm/shell.qml" /root/shell.qml 0100644
-	put "$REPO/desktop/mango/config.conf" /etc/mango/config.conf 0100644
-	put "$REPO/desktop/mango/cour.conf" /usr/share/fleuret/mango/cour.conf 0100644
-	put "$REPO/desktop/mango/garde.conf" /usr/share/fleuret/mango/garde.conf 0100644
-	put "$REPO/art/png/wallpaper-cour-1080p.png" /usr/share/backgrounds/fleuret/wallpaper-cour-1080p.png 0100644
+	if [ $mode = stack ]; then
+		for d in /etc/mango /usr/share/fleuret /usr/share/fleuret/mango /usr/share/backgrounds /usr/share/backgrounds/fleuret; do
+			echo "mkdir $d"
+		done
+		put "$REPO/tests/vm/guest.sh" /root/vm-guest.sh 0100755
+		put "$REPO/tests/vm/shell.qml" /root/shell.qml 0100644
+		put "$REPO/desktop/mango/config.conf" /etc/mango/config.conf 0100644
+		put "$REPO/desktop/mango/cour.conf" /usr/share/fleuret/mango/cour.conf 0100644
+		put "$REPO/desktop/mango/garde.conf" /usr/share/fleuret/mango/garde.conf 0100644
+		put "$REPO/art/png/wallpaper-cour-1080p.png" /usr/share/backgrounds/fleuret/wallpaper-cour-1080p.png 0100644
+	else
+		put "$REPO/tests/vm/guest-session.sh" /root/vm-guest.sh 0100755
+	fi
 } > "$T/debugfs.cmd"
 debugfs -w -f "$T/debugfs.cmd" "$img" >/dev/null 2>&1
 
 kernel=$ROOTFS/boot/kernel-stable
 [ -f "$kernel" ] || kernel=$ROOTFS/boot/kernel
 accel=tcg; [ -w /dev/kvm ] && accel=kvm
+live=; [ $mode = session ] && live=' live'
 msg "booting (accel: $accel); the serial log is $log"
 : > "$log"
 qemu-system-x86_64 -M q35,accel=$accel -m 3072 -smp 2 -display none -no-reboot \
 	-kernel "$kernel" \
-	-append "root=/dev/sda rw console=tty0 console=ttyS0 init=/usr/lib/fleurinit/fleurinit loglevel=4" \
+	-append "root=/dev/sda rw console=tty0 console=ttyS0 init=/usr/lib/fleurinit/fleurinit loglevel=4$live" \
 	-drive "file=$img,format=raw" -device virtio-vga \
 	-serial "file:$log" -monitor "unix:$T/mon,server,nowait" &
 qemu=$!
@@ -87,7 +103,12 @@ wait $qemu 2>/dev/null || true
 
 grep -a "^VM:" "$log" | tr -d '\r' || true
 fail=0
-for want in "VM: pid1 /usr/lib/fleurinit/fleurinit" "VM: mango up" "VM: panel up" "VM: mango still running" "VM: xwayland ok" "reboot: Power down"; do
+if [ $mode = stack ]; then
+	wants=("VM: pid1 /usr/lib/fleurinit/fleurinit" "VM: mango up" "VM: panel up" "VM: mango still running" "VM: xwayland ok" "reboot: Power down")
+else
+	wants=("VM: pid1 /usr/lib/fleurinit/fleurinit" "VM: mango up as fleuret" "Type=wayland Active=yes" "VM: runtime dir /run/user/" "VM: wallpaper up" "VM: salut still running" "VM: mango still running" "reboot: Power down")
+fi
+for want in "${wants[@]}"; do
 	grep -aq -- "$want" "$log" || { warn "missing: $want"; fail=1; }
 done
 [ -n "$shot_done" ] || fail=1

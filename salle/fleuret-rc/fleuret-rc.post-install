@@ -2,9 +2,11 @@
 # Keep systemd's PID-1 entry points off the disk on every future upgrade,
 # and point PAM at elogind instead of systemd-logind.
 CONF=/var/lib/pkg/pkgadd.conf
-if ! grep -q 'Fleuret: FleurInit is PID 1' $CONF 2>/dev/null; then
-	cat /usr/share/fleuret/pkgadd.rules >> $CONF
-fi
+# line by line, so rules added in a later release arrive too
+while IFS= read -r line; do
+	[ -n "$line" ] || continue
+	grep -qxF -- "$line" $CONF 2>/dev/null || printf '%s\n' "$line" >> $CONF
+done < /usr/share/fleuret/pkgadd.rules
 for f in /etc/pam.d/*; do
 	[ -f "$f" ] && sed -i -e 's/pam_systemd\.so/pam_elogind.so/' -e '/pam_systemd_loadkey/s/^/#/' "$f"
 done

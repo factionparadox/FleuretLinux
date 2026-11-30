@@ -53,7 +53,7 @@ stage_salle() {
 				[ -z \"\$todo\" ] || cards install \$todo
 			"
 		fi
-		salle_devel
+		install_halves lib devel
 		rm -rf "${ROOTFS:?}/var/tmp/salle/${port:?}"
 		cp -a "$REPO/salle/$port" "$ROOTFS/var/tmp/salle/$port"
 		salle_sources "$port"
@@ -70,26 +70,6 @@ stage_salle() {
 		salle_install "$port"
 	done
 	umount_chroot "$ROOTFS"
-}
-
-# NuTyX keeps headers and .pc files in NAME.devel packages and does not
-# pull them in for you: wayland.devel needs libffi.devel, and nothing says
-# so. A build root simply has the .devel half of everything installed.
-# Repeated until it settles, since a .devel package can bring new packages.
-salle_devel() {
-	in_chroot '
-		while :; do
-			todo=""
-			for d in /var/lib/pkg/DB/*; do
-				n=${d##*/}
-				case $n in *.*) continue ;; esac
-				[ -d "$d.devel" ] && continue
-				grep -qs "^@$n\.devel\.cards-" /var/lib/pkg/depot/*/.REPO && todo="$todo $n.devel"
-			done
-			[ -n "$todo" ] || break
-			cards install $todo || exit 1
-		done
-	'
 }
 
 # Sources already in $WORK/sources (put there by hand, or by an earlier

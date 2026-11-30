@@ -68,3 +68,27 @@ words() { echo $1; }
 
 stage_done() { touch "$WORK/.stage-$1"; }
 stage_is_done() { [ -e "$WORK/.stage-$1" ]; }
+
+# install_halves SUFFIX... — NuTyX splits some packages: gtk4 is the
+# programs, gtk4.lib the library, gtk4.devel the headers, and one half
+# does not always ask for the other (wayland.devel needs libffi.devel,
+# gtk4 needs gtk4.lib, and nothing says so). This installs the named
+# halves of everything already installed. Repeated until it settles,
+# since a half can bring new packages. The chroot must be mounted.
+install_halves() {
+	in_chroot '
+		while :; do
+			todo=""
+			for d in /var/lib/pkg/DB/*; do
+				n=${d##*/}
+				case $n in *.*) continue ;; esac
+				for h in '"$*"'; do
+					[ -d "$d.$h" ] && continue
+					grep -qs "^@$n\.$h\.cards-" /var/lib/pkg/depot/*/.REPO && todo="$todo $n.$h"
+				done
+			done
+			[ -n "$todo" ] || break
+			cards install $todo || exit 1
+		done
+	'
+}

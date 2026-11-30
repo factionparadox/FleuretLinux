@@ -7,16 +7,20 @@ name=quickshell
 version=0.3.2
 release=1
 source=(https://git.outfoxxed.me/quickshell/quickshell/archive/v$version.tar.gz)
-makedepends=(cmake ninja qt6-base qt6-declarative qt6-wayland qt6-svg qt6-shadertools
+makedepends=(cmake ninja vulkan-headers qt6-base qt6-declarative qt6-wayland qt6-svg qt6-shadertools
              wayland wayland-protocols jemalloc cli11 pipewire pam polkit mesa xorg-libdrm libxcb)
 
 build() {
+	# Only what a MangoWM shell uses: no crash handler (it needs cpptrace,
+	# which NuTyX does not have), no Hyprland, i3 or X11 integration.
 	cd quickshell
 	cmake -B build -G Ninja \
 		-DCMAKE_BUILD_TYPE=RelWithDebInfo \
 		-DCMAKE_INSTALL_PREFIX=/usr \
 		-DDISTRIBUTOR="Fleuret Linux (salle)" \
-		-DCRASH_REPORTER=OFF \
+		-DCRASH_HANDLER=OFF \
+		-DHYPRLAND=OFF -DSCREENCOPY_HYPRLAND_TOPLEVEL=OFF \
+		-DI3=OFF -DX11=OFF -DSERVICE_GREETD=OFF \
 		-DUSE_JEMALLOC=ON \
 		-DSERVICE_PAM=ON \
 		-DSERVICE_POLKIT=ON \

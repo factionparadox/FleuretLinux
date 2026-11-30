@@ -7,7 +7,7 @@ name=wlroots
 version=0.20.2
 release=1
 source=(https://gitlab.freedesktop.org/wlroots/wlroots/-/releases/$version/downloads/wlroots-$version.tar.gz)
-makedepends=(meson ninja wayland wayland-protocols xorg-libdrm libinput libxkbcommon xorg-pixman mesa
+makedepends=(meson ninja xorgproto wayland wayland-protocols xorg-libdrm libinput libxkbcommon xorg-pixman mesa
              libdisplay-info hwdata seatd lcms2 libxcb xcb-util-wm xcb-util-renderutil xorg-xwayland)
 
 build() {

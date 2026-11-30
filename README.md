@@ -46,6 +46,11 @@ for example:
 `sudo ./forge chroot` gives you a shell inside the image, and
 `sudo ./forge status` shows which stages are done.
 
+To build only some ports, name them: `sudo ./forge salle mangowc`. The
+packages land in `work/salle-packages/` as ordinary cards packages, so
+they install on any NuTyX with `pkgadd`. Source archives placed in
+`work/sources/` are used instead of downloading.
+
 ## FleurInit
 
 FleurInit looks after processes and nothing else: it runs `/etc/rc`,
@@ -156,8 +161,15 @@ Tested so far:
 * the installer UI, and its backend in dry run
 * shellcheck over every script
 
+* MangoWM and Quickshell built as NuTyX packages by `forge salle`
+  (wlroots 0.20.2, scenefx 0.5, mangowc 0.19.6, CLI11, quickshell 0.3.2);
+  both run in the NuTyX root, and Fleuret's Mango config passes
+  `mango -p`
+
 Not yet run end to end:
-* the salle builds (wlroots, scenefx, Mango, Quickshell, elogind)
+* MangoWM starting on a screen (it needs a GPU; the build machine had
+  none) and a Quickshell panel on it
+* the elogind build
 * booting the ISO
 * the Framework hardware
 

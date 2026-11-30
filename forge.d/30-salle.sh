@@ -54,16 +54,18 @@ stage_salle() {
 			"
 		fi
 		salle_devel
+		rm -rf "${ROOTFS:?}/var/tmp/salle/${port:?}"
+		cp -a "$REPO/salle/$port" "$ROOTFS/var/tmp/salle/$port"
+		salle_sources "$port"
 		in_chroot "
 			set -e
-			rm -rf /var/tmp/salle/$port
-			cp -a /fleuret/salle/$port /var/tmp/salle/$port
 			cd /var/tmp/salle/$port
 			pkgmk -d -if -cf /etc/pkgmk.conf
 		"
 		rm -rf "${SALLE_OUT:?}/${port:?}"
 		mkdir -p "$SALLE_OUT/$port"
-		cp "$ROOTFS"/var/tmp/salle/"$port"/*.cards.tar* "$SALLE_OUT/$port/"
+		# pkgmk names them NAME.cards-VERSION and splits NAME.devel off itself
+		cp "$ROOTFS"/var/tmp/salle/"$port"/*.cards-* "$SALLE_OUT/$port/"
 		echo "$stamp" > "$SALLE_OUT/$port/.stamp"
 		salle_install "$port"
 	done
@@ -90,10 +92,22 @@ salle_devel() {
 	'
 }
 
+# Sources already in $WORK/sources (put there by hand, or by an earlier
+# build) are used instead of downloading, so a build can run offline.
+salle_sources() {
+	local port=$1 url base
+	mkdir -p "$WORK/sources"
+	while read -r url; do
+		base=${url##*/}
+		[ -f "$WORK/sources/$base" ] && cp "$WORK/sources/$base" "$ROOTFS/var/tmp/salle/$port/"
+	done < <(bash -c '. "$1"; printf "%s\n" "${source[@]}"' _ "$REPO/salle/$port/Pkgfile")
+	return 0
+}
+
 salle_install() {
 	local port=$1 f
 	mkdir -p "$ROOTFS/var/tmp/salle-pkgs"
-	for f in "$SALLE_OUT/$port"/*.cards.tar*; do
+	for f in "$SALLE_OUT/$port"/*.cards-*; do
 		[ -f "$f" ] || continue
 		cp "$f" "$ROOTFS/var/tmp/salle-pkgs/"
 		local name

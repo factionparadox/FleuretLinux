@@ -10,6 +10,10 @@ source=(https://github.com/DreamMaoMao/mangowc/archive/$version/mangowc-$version
 makedepends=(meson ninja wlroots scenefx wayland wayland-protocols libinput libxkbcommon
              pcre2 cjson pango cairo mesa xorg-libdrm libxcb xcb-util-wm)
 
+# libxkbcommon does not ask for the keyboard data; without it no key
+# binding can be read
+run=(xorg-xkeyboard-config)
+
 build() {
 	cd mangowc-$version
 	meson setup build --prefix=/usr --sysconfdir=/etc --buildtype=release

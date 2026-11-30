@@ -59,7 +59,7 @@ in_chroot() {
 		[ -n "${!v:-}" ] && proxy+=("$v=${!v}")
 	done
 	chroot "$ROOTFS" env -i HOME=/root TERM="${TERM:-linux}" \
-		PATH=/usr/bin:/usr/sbin:/bin:/sbin LANG=C.UTF-8 FLEURET=/fleuret "${proxy[@]}" \
+		PATH=/usr/bin:/usr/sbin:/bin:/sbin LANG=C LC_ALL=C FLEURET=/fleuret "${proxy[@]}" \
 		/usr/bin/bash -c "$1"
 }
 

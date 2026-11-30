@@ -48,7 +48,7 @@ xdg-user-dirs xdg-utils gtk3 gtk4 libadwaita adwaita-icon-theme
 papirus-icon-theme hicolor-icon-theme noto-fonts noto-fonts-emoji
 ttf-linux-libertine dejavu-ttf alacritty wofi firefox thunar mousepad loupe
 papers playerctl qt6-base qt6-declarative qt6-wayland qt6-svg qt6-shadertools
-xorg-xwayland seatd mesa vulkan-icd-loader cjson pcre2 pango cairo
+xorg-xwayland xorg-xkeyboard-config seatd mesa vulkan-icd-loader cjson pcre2 pango cairo
 gdk-pixbuf librsvg jemalloc"
 
 # Units piquet starts at boot (NuTyX packages ship these unit files)

@@ -1,0 +1,46 @@
+description="The Fleuret art kit: emblem, ornament, plates, wallpapers and the GRUB theme"
+url="https://github.com/factionparadox/FleuretLinux"
+packager="Fleuret Linux"
+maintainer="Fleuret Linux"
+
+name=fleuret-art
+version=0.1.0
+release=1
+source=()
+makedepends=(grub font-eb-garamond)
+
+build() {
+	F=${FLEURET:-/fleuret}
+	A=$PKG/usr/share/fleuret/art
+	install -d $A/png $A/svg
+	cp -a $F/art/png/. $A/png/
+	cp -a $F/art/src/. $A/svg/
+	install -m644 $F/art/palette.json $A/palette.json
+	install -m644 $F/art/png/isolinux-splash.png $A/isolinux-splash.png
+
+	# wallpapers
+	install -d $PKG/usr/share/backgrounds/fleuret
+	for f in $F/art/png/wallpaper-*.png $F/art/png/lock-garde-*.png; do
+		install -m644 $f $PKG/usr/share/backgrounds/fleuret/
+	done
+
+	# the lily as the distribution logo and launcher icon
+	install -Dm644 $F/art/src/lys-gilt.svg $PKG/usr/share/icons/hicolor/scalable/apps/fleuret.svg
+	install -Dm644 $F/art/src/lys-symbolic.svg $PKG/usr/share/icons/hicolor/symbolic/apps/fleuret-symbolic.svg
+	install -Dm644 $F/art/png/lys-gilt@2x.png $PKG/usr/share/pixmaps/fleuret.png
+
+	# GRUB theme: fonts are cut from EB Garamond at build time
+	G=$PKG/usr/share/grub/themes/fleuret
+	install -d $G
+	install -m644 $F/art/grub/theme.txt $G/theme.txt
+	install -m644 $F/art/png/grub-background.png $G/background.png
+	install -m644 $F/art/png/grub-background.png $G/background-plate.png
+	install -m644 $F/art/png/plate-saint-michel-1080p.png $G/background-saint-michel.png
+	install -m644 $F/art/png/plate-saint-michel-grand-1080p.png $G/background-saint-michel-grand.png
+	install -m644 $F/art/png/grub-select.png $G/select_c.png
+	TTF=$(find /usr/share/fonts -iname 'EBGaramond*-Regular.ttf' | head -1)
+	[ -n "$TTF" ] || TTF=$(find /usr/share/fonts -iname 'LinLibertine_R*.ttf' -o -iname 'LinLibertine_R*.otf' | head -1)
+	for size in 18 24; do
+		grub-mkfont -n Fleuret -s $size -o $G/garamond-$size.pf2 "$TTF"
+	done
+}

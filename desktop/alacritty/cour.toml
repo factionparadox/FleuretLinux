@@ -1,0 +1,28 @@
+# Fleuret — Cour: ink on cream
+[colors.primary]
+background = "#F4ECD8"
+foreground = "#2B2118"
+[colors.cursor]
+text = "#F4ECD8"
+cursor = "#1F3A7A"
+[colors.selection]
+text = "#2B2118"
+background = "#E3C982"
+[colors.normal]
+black = "#2B2118"
+red = "#B4543A"
+green = "#5E7D57"
+yellow = "#8C6A24"
+blue = "#1F3A7A"
+magenta = "#8E2A55"
+cyan = "#3F6E78"
+white = "#D8C9A6"
+[colors.bright]
+black = "#5A4A38"
+red = "#C9694F"
+green = "#6F8E66"
+yellow = "#B08D3A"
+blue = "#2E5AAC"
+magenta = "#A3406C"
+cyan = "#4F8590"
+white = "#EADFC4"

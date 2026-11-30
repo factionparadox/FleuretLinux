@@ -1,0 +1,6 @@
+
+# Fleuret: on the first console, go straight to the desktop.
+# (touch ~/.config/fleuret/no-desktop to stay on the console)
+if [ -z "$WAYLAND_DISPLAY" ] && [ "$(tty)" = /dev/tty1 ] && [ ! -e "$HOME/.config/fleuret/no-desktop" ]; then
+	exec fleuret-session
+fi

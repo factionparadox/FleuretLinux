@@ -1,0 +1,28 @@
+# Fleuret — Garde: lace on regimental blue
+[colors.primary]
+background = "#111B38"
+foreground = "#F6F2E8"
+[colors.cursor]
+text = "#111B38"
+cursor = "#E8D08E"
+[colors.selection]
+text = "#F6F2E8"
+background = "#2D4380"
+[colors.normal]
+black = "#0B1124"
+red = "#C23A46"
+green = "#6F9A78"
+yellow = "#C29A44"
+blue = "#5D78C2"
+magenta = "#B8487A"
+cyan = "#5E9CA8"
+white = "#CBC8CE"
+[colors.bright]
+black = "#46598F"
+red = "#E06872"
+green = "#8DB896"
+yellow = "#E8D08E"
+blue = "#8FA6E0"
+magenta = "#D879A3"
+cyan = "#86BDC7"
+white = "#F6F2E8"

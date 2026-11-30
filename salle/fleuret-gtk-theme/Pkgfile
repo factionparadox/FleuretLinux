@@ -1,0 +1,17 @@
+description="Fleuret-Cour and Fleuret-Garde GTK 3 and GTK 4 themes, generated from the installed GTK"
+url="https://github.com/factionparadox/FleuretLinux"
+packager="Fleuret Linux"
+maintainer="Fleuret Linux"
+
+name=fleuret-gtk-theme
+version=0.1.0
+release=1
+source=()
+makedepends=(gtk3 gtk4 glib python librsvg)
+
+build() {
+	F=${FLEURET:-/fleuret}
+	# build-theme.py extracts GTK's own default theme from the libgtk that
+	# is installed right here, recolours it and adds the ornament layer.
+	python3 $F/theme/build-theme.py --out $PKG/usr/share/themes
+}

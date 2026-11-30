@@ -1,0 +1,2009 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# piquet — the guard on the gate.
+#
+# Runs systemd .service unit files directly under sysvinit, without systemd
+# as PID 1. A small supervisor daemon (started from /etc/rc.d/piquet) reads
+# the unit files that NuTyX packages ship, starts the enabled ones in
+# dependency order, restarts them according to Restart=, and stops them in
+# reverse order at shutdown. The `piquet` command talks to it over a socket.
+#
+#   piquet start|stop|restart|reload|status <unit>...
+#   piquet enable|disable <unit>...
+#   piquet list | cat <unit> | verify <unit> | log <unit>
+#   piquet daemon            (run by rc.d; supervises the enabled set)
+#   piquet shutdown          (stop everything, reverse order, then exit)
+#
+# Fleuret Linux — La beauté est une force.
+
+import fcntl
+import glob
+import grp
+import json
+import os
+import pwd
+import re
+import resource
+import select
+import shlex
+import signal
+import socket
+import subprocess
+import sys
+import time
+
+VERSION = "0.1.0"
+
+# --------------------------------------------------------------------------
+# Paths. Everything can be relocated with PIQUET_ROOT for testing.
+# --------------------------------------------------------------------------
+
+ROOT = os.environ.get("PIQUET_ROOT", "").rstrip("/")
+
+
+def p(path):
+    return ROOT + path
+
+
+UNIT_DIRS = [
+    "/etc/piquet/units",
+    "/etc/systemd/system",
+    "/run/systemd/system",
+    "/usr/local/lib/systemd/system",
+    "/usr/lib/systemd/system",
+]
+ENABLED_DIR = "/etc/piquet/enabled"
+RUN_DIR = "/run/piquet"
+SOCKET_PATH = "/run/piquet/control.sock"
+PID_FILE = "/run/piquet/piquet.pid"
+LOG_DIR = "/var/log/piquet"
+CGROUP_ROOT = "/sys/fs/cgroup"
+CGROUP_BASE = "/sys/fs/cgroup/piquet"
+
+LOG_MAX = 1024 * 1024  # rotate a unit log at 1 MiB, keep one old copy
+
+# Units we never run: systemd's own machinery has no meaning without
+# systemd as PID 1, and the rc.d layer already covers these jobs.
+NEVER = {
+    "systemd-journald.service", "systemd-logind.service",
+    "systemd-udevd.service", "systemd-networkd.service",
+    "systemd-resolved.service", "systemd-timesyncd.service",
+    "systemd-tmpfiles-setup.service", "systemd-sysctl.service",
+    "systemd-modules-load.service", "systemd-random-seed.service",
+    "systemd-remount-fs.service", "systemd-user-sessions.service",
+    "systemd-update-utmp.service", "dbus.service", "dbus-broker.service",
+    "getty@.service", "serial-getty@.service", "elogind.service",
+}
+
+LIST_KEYS = {
+    "After", "Before", "Requires", "Wants", "BindsTo", "PartOf",
+    "Requisite", "Conflicts", "WantedBy", "RequiredBy", "Also", "Alias",
+    "ExecStartPre", "ExecStart", "ExecStartPost", "ExecStop",
+    "ExecStopPost", "ExecReload", "Environment", "EnvironmentFile",
+    "SupplementaryGroups", "RuntimeDirectory", "StateDirectory",
+    "CacheDirectory", "LogsDirectory", "ConfigurationDirectory",
+    "ConditionPathExists", "ConditionPathIsDirectory",
+    "ConditionFileIsExecutable", "ConditionFileNotEmpty",
+    "ConditionDirectoryNotEmpty", "ConditionPathExistsGlob",
+    "AssertPathExists", "ConditionKernelCommandLine",
+    "ConditionVirtualization", "ConditionPathIsReadWrite",
+    "ConditionPathIsMountPoint", "ConditionPathIsSymbolicLink",
+    "ConditionNeedsUpdate", "ConditionFirstBoot", "ConditionSecurity",
+    "ConditionCapability", "ConditionACPower", "ConditionUser",
+    "ConditionGroup", "ConditionHost", "ConditionArchitecture",
+    "ExecCondition", "PassEnvironment", "UnsetEnvironment",
+    "ListenStream", "ListenDatagram", "ListenSequentialPacket", "ListenFIFO",
+    "Symlinks",
+}
+
+# Directives we accept silently: sandboxing and accounting that need
+# systemd's machinery. Listed so `piquet verify` can tell "ignored on
+# purpose" from "typo".
+IGNORED = re.compile(
+    r"^(Protect\w*|Private\w*|Restrict\w*|Lock\w*|Memory\w*|CPU\w*|IO\w*|"
+    r"Tasks\w*|Device\w*|IPAddress\w*|System\w*|Capability\w*|"
+    r"AmbientCapabilities|NoNewPrivileges|ReadWritePaths|ReadOnlyPaths|"
+    r"InaccessiblePaths|ExecPaths|NoExecPaths|BindPaths|BindReadOnlyPaths|"
+    r"TemporaryFileSystem|KeyringMode|Delegate\w*|Slice|Documentation|"
+    r"DefaultDependencies|IgnoreOnIsolate|StopWhenUnneeded|RefuseManual\w*|"
+    r"AllowIsolate|JobTimeout\w*|StartLimit\w*|FailureAction|SuccessAction|"
+    r"OnFailure\w*|OnSuccess\w*|CollectMode|SourcePath|Upholds|"
+    r"WatchdogSec|NotifyAccess|FileDescriptorStoreMax|OOM\w*|"
+    r"ManagedOOM\w*|LogLevelMax|LogExtraFields|LogRateLimit\w*|"
+    r"SyslogIdentifier|SyslogFacility|SyslogLevel\w*|UtmpIdentifier|"
+    r"UtmpMode|TTY\w*|StandardInput|SELinuxContext\w*|AppArmorProfile|"
+    r"SmackProcessLabel|Personality|MountFlags|MountAPIVFS|ProcSubset|"
+    r"KillMode|SecureBits|DynamicUser|RemoveIPC|"
+    r"KeyringMode|CoredumpFilter|LoadCredential\w*|SetCredential\w*|"
+    r"ImportCredential|BusName|USBFunction\w*|Sockets|"
+    r"RestartPreventExitStatus|RestartForceExitStatus|SuccessExitStatus|"
+    r"RestartMode|RestartSteps|RestartMaxDelaySec|ExitType|"
+    r"TimeoutSec|TimeoutAbortSec|TimeoutStartFailureMode|"
+    r"TimeoutStopFailureMode|RuntimeMaxSec|RuntimeRandomizedExtraSec|"
+    r"GuessMainPID|PermissionsStartOnly|RootDirectoryStartOnly|"
+    r"RuntimeDirectoryPreserve|OpenFile|ReloadSignal|NUMA\w*|"
+    r"CPUAffinity|CPUScheduling\w*|IOScheduling\w*|Requisite|PartOf|"
+    r"Conflicts|ConditionSecurity|ConditionCapability|RootImage\w*|"
+    r"RootHash\w*|RootVerity|ExtensionImages|ExtensionDirectories|"
+    r"MountImages|NetworkNamespacePath|IPCNamespacePath|JoinsNamespaceOf|"
+    r"ProtectHostname|Hostname)$"
+)
+
+KNOWN = {
+    "Description", "After", "Before", "Requires", "Wants", "BindsTo",
+    "Type", "ExecStartPre", "ExecStart", "ExecStartPost", "ExecStop",
+    "ExecStopPost", "ExecReload", "ExecCondition", "RemainAfterExit",
+    "PIDFile", "Restart", "RestartSec", "TimeoutStartSec",
+    "TimeoutStopSec", "User", "Group", "SupplementaryGroups",
+    "WorkingDirectory", "RootDirectory", "Environment", "EnvironmentFile",
+    "PassEnvironment", "UnsetEnvironment", "UMask", "Nice", "KillSignal",
+    "SendSIGKILL", "SendSIGHUP", "FinalKillSignal", "StandardOutput",
+    "StandardError", "RuntimeDirectory", "RuntimeDirectoryMode",
+    "StateDirectory", "StateDirectoryMode", "CacheDirectory",
+    "CacheDirectoryMode", "LogsDirectory", "LogsDirectoryMode",
+    "ConfigurationDirectory", "ConfigurationDirectoryMode", "WantedBy",
+    "RequiredBy", "Also", "Alias", "DefaultInstance", "OOMScoreAdjust",
+    "IgnoreSIGPIPE", "StandardInput",
+    # [Socket]
+    "ListenStream", "ListenDatagram", "ListenSequentialPacket", "ListenFIFO",
+    "Accept", "Service", "SocketMode", "SocketUser", "SocketGroup",
+    "DirectoryMode", "RemoveOnStop", "Backlog", "FileDescriptorName",
+    "MaxConnections", "PassCredentials", "PassSecurity", "Symlinks",
+}
+KNOWN |= {k for k in LIST_KEYS if k.startswith(("Condition", "Assert"))}
+
+RLIMITS = {
+    "LimitCPU": resource.RLIMIT_CPU, "LimitFSIZE": resource.RLIMIT_FSIZE,
+    "LimitDATA": resource.RLIMIT_DATA, "LimitSTACK": resource.RLIMIT_STACK,
+    "LimitCORE": resource.RLIMIT_CORE, "LimitRSS": resource.RLIMIT_RSS,
+    "LimitNOFILE": resource.RLIMIT_NOFILE, "LimitAS": resource.RLIMIT_AS,
+    "LimitNPROC": resource.RLIMIT_NPROC,
+    "LimitMEMLOCK": resource.RLIMIT_MEMLOCK,
+}
+for _name in ("LOCKS", "SIGPENDING", "MSGQUEUE", "NICE", "RTPRIO", "RTTIME"):
+    if hasattr(resource, "RLIMIT_" + _name):
+        RLIMITS["Limit" + _name] = getattr(resource, "RLIMIT_" + _name)
+KNOWN |= set(RLIMITS)
+
+VIRTUAL_TARGETS = {
+    "multi-user.target", "graphical.target", "default.target",
+    "network.target", "network-online.target", "network-pre.target",
+    "sysinit.target", "basic.target", "local-fs.target",
+    "remote-fs.target", "nss-lookup.target", "nss-user-lookup.target",
+    "time-sync.target", "time-set.target", "sockets.target",
+    "timers.target", "paths.target", "getty.target", "sound.target",
+    "bluetooth.target", "printer.target", "smartcard.target",
+    "rpcbind.target", "cryptsetup.target", "swap.target",
+    "shutdown.target", "umount.target", "final.target",
+    "emergency.target", "rescue.target", "systemd-journald.socket",
+    "dbus.socket", "dbus.service", "systemd-udevd.service",
+    "systemd-tmpfiles-setup.service", "systemd-sysusers.service",
+    "systemd-journald.service", "systemd-udev-settle.service",
+    "systemd-logind.service", "systemd-user-sessions.service",
+    "elogind.service", "polkit.service",
+}
+
+
+# --------------------------------------------------------------------------
+# Small helpers
+# --------------------------------------------------------------------------
+
+def say(msg, *, err=False):
+    stream = sys.stderr if err else sys.stdout
+    print(msg, file=stream, flush=True)
+
+
+def die(msg, code=1):
+    say("piquet: " + msg, err=True)
+    sys.exit(code)
+
+
+def parse_bool(value, default=False):
+    if value is None:
+        return default
+    v = value.strip().lower()
+    if v in ("1", "yes", "true", "on", "y"):
+        return True
+    if v in ("0", "no", "false", "off", "n"):
+        return False
+    return default
+
+
+_TIME_UNITS = {
+    "us": 1e-6, "usec": 1e-6, "ms": 1e-3, "msec": 1e-3,
+    "s": 1, "sec": 1, "second": 1, "seconds": 1,
+    "m": 60, "min": 60, "minute": 60, "minutes": 60,
+    "h": 3600, "hr": 3600, "hour": 3600, "hours": 3600,
+    "d": 86400, "day": 86400, "days": 86400,
+}
+
+
+def parse_time(value, default):
+    """systemd time span: '90', '5s', '1min 30s', 'infinity'."""
+    if value is None or value.strip() == "":
+        return default
+    v = value.strip().lower()
+    if v == "infinity":
+        return None
+    total = 0.0
+    matched = False
+    for num, unit in re.findall(r"([0-9]*\.?[0-9]+)\s*([a-z]*)", v):
+        total += float(num) * _TIME_UNITS.get(unit or "s", 1)
+        matched = True
+    return total if matched else default
+
+
+def parse_rlimit(value):
+    def one(x):
+        x = x.strip().lower()
+        if x == "infinity":
+            return resource.RLIM_INFINITY
+        mult = 1
+        for suf, m in (("k", 1024), ("m", 1024 ** 2), ("g", 1024 ** 3),
+                       ("t", 1024 ** 4)):
+            if x.endswith(suf):
+                mult, x = m, x[:-1]
+                break
+        return int(float(x) * mult)
+    if ":" in value:
+        soft, hard = value.split(":", 1)
+        return one(soft), one(hard)
+    v = one(value)
+    return v, v
+
+
+def signal_number(name, default=signal.SIGTERM):
+    if not name:
+        return default
+    name = name.strip().upper()
+    if name.isdigit():
+        return int(name)
+    if not name.startswith("SIG"):
+        name = "SIG" + name
+    return getattr(signal, name, default)
+
+
+def unit_kind(name):
+    return name.rsplit(".", 1)[-1] if "." in name else ""
+
+
+def normalise(name):
+    if "." not in name:
+        name += ".service"
+    return name
+
+
+def split_template(name):
+    """foo@bar.service -> ('foo@.service', 'bar'); foo.service -> (foo, None)."""
+    base, _, kind = name.rpartition(".")
+    if "@" in base:
+        prefix, _, inst = base.partition("@")
+        if inst:
+            return "%s@.%s" % (prefix, kind), inst
+    return name, None
+
+
+def unescape(s):
+    s = s.replace("-", "/")
+    return re.sub(r"\\x([0-9a-fA-F]{2})", lambda m: chr(int(m.group(1), 16)), s)
+
+
+# --------------------------------------------------------------------------
+# Unit files
+# --------------------------------------------------------------------------
+
+class UnitError(Exception):
+    pass
+
+
+def find_unit_file(name):
+    for d in UNIT_DIRS:
+        path = p(d) + "/" + name
+        if os.path.isfile(path) or os.path.islink(path):
+            real = os.path.realpath(path)
+            if real == "/dev/null" or (ROOT and real == p("/dev/null")):
+                return None  # masked
+            if os.path.isfile(real):
+                return path
+    return None
+
+
+def parse_ini(path, sections=None, warnings=None):
+    """Parse a unit file into {section: [(key, value), ...]}.
+
+    Keeps order and repeats; handles comments and line continuations.
+    """
+    if sections is None:
+        sections = {}
+    current = None
+    buf = ""
+    with open(path, encoding="utf-8", errors="replace") as f:
+        lines = f.read().splitlines()
+    for raw in lines + [""]:
+        line = raw.rstrip()
+        if buf:
+            line = buf + " " + line.lstrip()
+            buf = ""
+        if line.endswith("\\") and not line.endswith("\\\\"):
+            buf = line[:-1].rstrip()
+            continue
+        s = line.strip()
+        if not s or s[0] in "#;":
+            continue
+        if s.startswith("[") and s.endswith("]"):
+            current = s[1:-1].strip()
+            sections.setdefault(current, [])
+            continue
+        if current is None or "=" not in s:
+            if warnings is not None:
+                warnings.append("%s: cannot parse line: %s" % (path, s))
+            continue
+        key, _, value = s.partition("=")
+        sections[current].append((key.strip(), value.strip()))
+    return sections
+
+
+class Unit:
+    """A loaded .service unit with its drop-ins merged."""
+
+    def __init__(self, name):
+        self.name = name
+        self.template, self.instance = split_template(name)
+        self.path = find_unit_file(name) or (
+            find_unit_file(self.template) if self.instance else None)
+        if not self.path:
+            raise UnitError("unit %s not found (or masked)" % name)
+        self.warnings = []
+        raw = parse_ini(self.path, warnings=self.warnings)
+        for dropin in self._dropins():
+            parse_ini(dropin, raw, warnings=self.warnings)
+        self.raw = raw
+        self.data = {}
+        for section, pairs in raw.items():
+            sec = self.data.setdefault(section, {})
+            for key, value in pairs:
+                value = self.specifiers(value)
+                if key in LIST_KEYS:
+                    if value == "":
+                        sec[key] = []  # empty assignment resets the list
+                    else:
+                        sec.setdefault(key, []).append(value)
+                else:
+                    sec[key] = value
+
+    def _dropins(self):
+        names = [self.name]
+        if self.instance:
+            names.append(self.template)
+        files = {}
+        for d in reversed(UNIT_DIRS):
+            for n in names:
+                for f in glob.glob(p(d) + "/" + n + ".d/*.conf"):
+                    files[os.path.basename(f)] = f
+        return [files[k] for k in sorted(files)]
+
+    # ---- specifiers -------------------------------------------------------
+    def specifiers(self, value):
+        if "%" not in value:
+            return value
+        prefix = self.name.rsplit(".", 1)[0].split("@", 1)[0]
+        inst = self.instance or ""
+        user = self.data.get("Service", {}).get("User", "root") \
+            if hasattr(self, "data") else "root"
+        try:
+            pw = pwd.getpwnam(user)
+            home, uid = pw.pw_dir, str(pw.pw_uid)
+        except KeyError:
+            home, uid = "/root", "0"
+        table = {
+            "n": self.name, "N": self.name.rsplit(".", 1)[0],
+            "p": prefix, "P": unescape(prefix), "i": inst,
+            "I": unescape(inst), "f": "/" + unescape(inst or prefix),
+            "j": prefix.rsplit("-", 1)[-1], "J": unescape(prefix.rsplit("-", 1)[-1]),
+            "t": "/run", "S": "/var/lib", "C": "/var/cache", "L": "/var/log",
+            "E": "/etc", "T": "/tmp", "V": "/var/tmp", "h": home, "u": user,
+            "U": uid, "g": "root", "G": "0", "H": socket.gethostname(),
+            "l": socket.gethostname().split(".")[0], "s": "/bin/sh",
+            "m": _read("/etc/machine-id").strip(), "b": "", "v": os.uname().release,
+            "a": os.uname().machine, "o": _osr("ID"), "w": _osr("VERSION_ID"),
+            "%": "%",
+        }
+        return re.sub(r"%(.)", lambda m: table.get(m.group(1), m.group(0)), value)
+
+    # ---- accessors ----------------------------------------------------------
+    def get(self, section, key, default=None):
+        return self.data.get(section, {}).get(key, default)
+
+    def lst(self, section, key):
+        v = self.data.get(section, {}).get(key, [])
+        out = []
+        for item in v:
+            out.extend(item.split())
+        return out
+
+    @property
+    def service(self):
+        return self.data.get("Service", {})
+
+    @property
+    def description(self):
+        return self.get("Unit", "Description", self.name)
+
+    @property
+    def type(self):
+        t = self.get("Service", "Type")
+        if t is None:
+            t = "oneshot" if not self.service.get("ExecStart") else "simple"
+        return t
+
+    def deps(self):
+        req = self.lst("Unit", "Requires") + self.lst("Unit", "BindsTo")
+        wants = self.lst("Unit", "Wants")
+        return req, wants
+
+    def install_targets(self):
+        return (self.lst("Install", "WantedBy") + self.lst("Install", "RequiredBy"))
+
+    def verify(self):
+        problems = list(self.warnings)
+        for section, pairs in self.raw.items():
+            if section not in ("Unit", "Service", "Socket", "Install"):
+                if section.startswith("X-"):
+                    continue
+                problems.append("section [%s] is not used by piquet" % section)
+                continue
+            for key, _ in pairs:
+                if key in KNOWN or key.startswith("X-"):
+                    continue
+                if IGNORED.match(key):
+                    continue
+                problems.append("[%s] %s is not understood" % (section, key))
+        if unit_kind(self.name) == "socket":
+            return problems
+        if self.type not in ("simple", "exec", "forking", "oneshot", "notify",
+                             "notify-reload", "dbus", "idle"):
+            problems.append("Type=%s is not supported" % self.type)
+        if self.type != "oneshot" and len(self.service.get("ExecStart", [])) > 1:
+            problems.append("more than one ExecStart= needs Type=oneshot")
+        return problems
+
+
+_cache = {}
+
+
+def _read(path):
+    try:
+        with open(p(path)) as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+def _osr(key):
+    if "osr" not in _cache:
+        d = {}
+        for line in _read("/etc/os-release").splitlines():
+            if "=" in line:
+                k, _, v = line.partition("=")
+                d[k] = v.strip().strip('"')
+        _cache["osr"] = d
+    return _cache["osr"].get(key, "")
+
+
+def load(name):
+    name = normalise(name)
+    if unit_kind(name) not in ("service", "socket"):
+        raise UnitError("%s: piquet runs .service and .socket units only" % name)
+    return Unit(name)
+
+
+# --------------------------------------------------------------------------
+# Command lines and environment
+# --------------------------------------------------------------------------
+
+def parse_exec(line):
+    """Return (flags, argv) for an Exec*= line. Flags: - @ + ! : |"""
+    flags = set()
+    while line and line[0] in "-@+!:|":
+        flags.add(line[0])
+        line = line[1:]
+        if line.startswith("!"):
+            flags.add("!")
+            line = line[1:]
+    argv = shlex.split(line, posix=True)
+    return flags, argv
+
+
+def expand_argv(argv, env, raw=False):
+    if raw:
+        return argv
+    out = []
+    for arg in argv:
+        # $VAR alone as a word splits on whitespace; ${VAR} does not.
+        m = re.fullmatch(r"\$([A-Za-z_][A-Za-z0-9_]*)", arg)
+        if m:
+            out.extend(env.get(m.group(1), "").split())
+            continue
+        arg = re.sub(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}",
+                     lambda m: env.get(m.group(1), ""), arg)
+        out.append(arg.replace("$$", "$"))
+    return out
+
+
+def read_env_file(path):
+    env = {}
+    with open(path, encoding="utf-8", errors="replace") as f:
+        text = f.read()
+    for line in text.splitlines():
+        s = line.strip()
+        if not s or s[0] in "#;":
+            continue
+        if s.startswith("export "):
+            s = s[7:]
+        if "=" not in s:
+            continue
+        k, _, v = s.partition("=")
+        k = k.strip()
+        v = v.strip()
+        if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'":
+            v = v[1:-1]
+        env[k] = v
+    return env
+
+
+def build_env(unit, base=None):
+    env = {
+        "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+        "LANG": os.environ.get("LANG", "C.UTF-8"),
+        "INVOCATION_ID": os.urandom(16).hex(),
+    }
+    for k in ("TZ", "LANGUAGE", "LC_ALL"):
+        if k in os.environ:
+            env[k] = os.environ[k]
+    if base:
+        env.update(base)
+    for name in unit.lst("Service", "PassEnvironment"):
+        if name in os.environ:
+            env[name] = os.environ[name]
+    for item in unit.service.get("Environment", []):
+        try:
+            words = shlex.split(item)
+        except ValueError:
+            words = item.split()
+        for w in words:
+            if "=" in w:
+                k, _, v = w.partition("=")
+                env[k] = v
+    for item in unit.service.get("EnvironmentFile", []):
+        optional = item.startswith("-")
+        path = item.lstrip("-")
+        for f in sorted(glob.glob(p(path))) or [p(path)]:
+            try:
+                env.update(read_env_file(f))
+            except OSError:
+                if not optional:
+                    raise UnitError("%s: EnvironmentFile %s missing" % (unit.name, path))
+    for name in unit.lst("Service", "UnsetEnvironment"):
+        env.pop(name.split("=", 1)[0], None)
+    user = unit.get("Service", "User")
+    if user:
+        try:
+            pw = pwd.getpwnam(user)
+            env.setdefault("HOME", pw.pw_dir)
+            env.setdefault("USER", user)
+            env.setdefault("LOGNAME", user)
+            env.setdefault("SHELL", pw.pw_shell)
+        except KeyError:
+            pass
+    else:
+        env.setdefault("HOME", "/root")
+    return env
+
+
+# --------------------------------------------------------------------------
+# Conditions
+# --------------------------------------------------------------------------
+
+def check_conditions(unit):
+    """Return None if all conditions hold, else a reason string."""
+    def neg(v):
+        return (True, v[1:]) if v.startswith("!") else (False, v)
+
+    def pipe(v):
+        return v.startswith("|"), v.lstrip("|")
+
+    checks = {
+        "PathExists": lambda a: os.path.exists(p(a)),
+        "PathExistsGlob": lambda a: bool(glob.glob(p(a))),
+        "PathIsDirectory": lambda a: os.path.isdir(p(a)),
+        "PathIsSymbolicLink": lambda a: os.path.islink(p(a)),
+        "PathIsMountPoint": lambda a: os.path.ismount(p(a)),
+        "PathIsReadWrite": lambda a: os.access(p(a), os.W_OK),
+        "FileIsExecutable": lambda a: os.path.isfile(p(a)) and os.access(p(a), os.X_OK),
+        "FileNotEmpty": lambda a: os.path.isfile(p(a)) and os.path.getsize(p(a)) > 0,
+        "DirectoryNotEmpty": lambda a: os.path.isdir(p(a)) and bool(os.listdir(p(a))),
+        "KernelCommandLine": lambda a: _cmdline_has(a),
+        "Virtualization": lambda a: _virt(a),
+        "FirstBoot": lambda a: parse_bool(a) == (not os.path.exists(p("/etc/machine-id"))
+                                                or _read("/etc/machine-id").strip() == ""),
+        "NeedsUpdate": lambda a: False,
+        "ACPower": lambda a: True,
+        "Host": lambda a: a in (socket.gethostname(), _read("/etc/machine-id").strip()),
+        "Architecture": lambda a: a in (os.uname().machine, "native",
+                                        os.uname().machine.replace("_", "-")),
+        "User": lambda a: a in ("root", "0", "@system"),
+        "Group": lambda a: a in ("root", "0"),
+    }
+    for kind in ("Condition", "Assert"):
+        triggering = []
+        for key, values in unit.data.get("Unit", {}).items():
+            if not key.startswith(kind):
+                continue
+            test = checks.get(key[len(kind):])
+            if test is None:
+                continue
+            for v in values if isinstance(values, list) else [values]:
+                is_pipe, v = pipe(v)
+                negate, v = neg(v)
+                ok = bool(test(v)) != negate
+                if is_pipe:
+                    triggering.append(ok)
+                elif not ok:
+                    return "%s%s=%s%s failed" % (key, "", "!" if negate else "", v)
+        if triggering and not any(triggering):
+            return "%s triggering conditions failed" % kind
+    return None
+
+
+def _cmdline_has(arg):
+    words = _read("/proc/cmdline").split()
+    if "=" in arg:
+        return arg in words
+    return any(w == arg or w.startswith(arg + "=") for w in words)
+
+
+def _virt(arg):
+    v = "none"
+    if os.path.exists("/proc/xen"):
+        v = "xen"
+    elif "hypervisor" in _read("/proc/cpuinfo"):
+        v = "vm"
+    if os.path.exists("/.dockerenv") or os.path.exists("/run/.containerenv"):
+        v = "container"
+    a = arg.lower()
+    if a in ("yes", "true", "1"):
+        return v != "none"
+    if a in ("no", "false", "0"):
+        return v == "none"
+    return a == v or (a in ("vm", "container") and a == v)
+
+
+# --------------------------------------------------------------------------
+# cgroups (v2). Each unit gets /sys/fs/cgroup/piquet/<unit>; that is how we
+# find every process of a forking daemon and stop it cleanly. Without a
+# cgroup2 mount we fall back to process groups.
+# --------------------------------------------------------------------------
+
+def cgroups_ok():
+    if ROOT:
+        return False
+    try:
+        with open("/proc/self/mounts") as f:
+            for line in f:
+                parts = line.split()
+                if len(parts) > 2 and parts[1] == CGROUP_ROOT and parts[2] == "cgroup2":
+                    return True
+    except OSError:
+        pass
+    return False
+
+
+def cg_path(name):
+    return CGROUP_BASE + "/" + name.replace("/", "_")
+
+
+def cg_create(name):
+    path = cg_path(name)
+    try:
+        os.makedirs(path, exist_ok=True)
+        return path
+    except OSError:
+        return None
+
+
+def cg_pids(name):
+    try:
+        with open(cg_path(name) + "/cgroup.procs") as f:
+            return [int(x) for x in f.read().split()]
+    except OSError:
+        return []
+
+
+def cg_kill(name, sig):
+    pids = cg_pids(name)
+    for pid in pids:
+        try:
+            os.kill(pid, sig)
+        except OSError:
+            pass
+    return pids
+
+
+def cg_remove(name):
+    try:
+        os.rmdir(cg_path(name))
+    except OSError:
+        pass
+
+
+# --------------------------------------------------------------------------
+# Logging for units
+# --------------------------------------------------------------------------
+
+def unit_log_path(name):
+    return p(LOG_DIR) + "/" + name + ".log"
+
+
+def open_unit_log(name):
+    os.makedirs(p(LOG_DIR), mode=0o750, exist_ok=True)
+    path = unit_log_path(name)
+    try:
+        if os.path.getsize(path) > LOG_MAX:
+            os.replace(path, path + ".1")
+    except OSError:
+        pass
+    return open(path, "ab", buffering=0)
+
+
+def stdio_for(unit, which, logf, conn=None):
+    spec = unit.get("Service", "Standard" + which, "journal").strip()
+    if spec == "socket" and conn is not None:
+        return conn
+    if spec in ("null",):
+        return subprocess.DEVNULL
+    if spec.startswith(("file:", "append:", "truncate:")):
+        mode, _, path = spec.partition(":")
+        os.makedirs(os.path.dirname(p(path)) or "/", exist_ok=True)
+        return open(p(path), {"file": "wb", "append": "ab", "truncate": "wb"}[mode])
+    if spec == "inherit" and which == "Error":
+        return subprocess.STDOUT
+    # journal, kmsg, syslog, tty, inherit, journal+console ... -> our log
+    return logf
+
+
+# --------------------------------------------------------------------------
+# The supervisor
+# --------------------------------------------------------------------------
+
+class Job:
+    """Runtime state of one unit."""
+
+    def __init__(self, unit):
+        self.unit = unit
+        self.name = unit.name
+        self.state = "inactive"      # inactive, starting, active, stopping, failed, exited
+        self.main = None             # Popen of the main process (if we own it)
+        self.main_pid = None
+        self.since = time.time()
+        self.result = ""
+        self.restarts = 0
+        self.restart_at = None
+        self.stopping_by_request = False
+        self.notify_sock = None
+        self.ready = False
+        self.log = None
+        self.main_flags = set()
+        self.history = []
+        self.untracked = False
+        self.sockets = []
+        self.fdnames = []
+
+    def info(self):
+        return {
+            "name": self.name, "state": self.state, "pid": self.main_pid,
+            "since": self.since, "result": self.result,
+            "description": self.unit.description, "restarts": self.restarts,
+            "type": ("socket" if unit_kind(self.name) == "socket" else self.unit.type),
+            "path": self.unit.path,
+        }
+
+
+class Supervisor:
+    def __init__(self):
+        self.jobs = {}
+        self.order = []          # start order, used for reverse-order shutdown
+        self.listeners = {}      # fd -> (socket job, socket object)
+        self.accepted = {}       # pid -> (instance job, connection)
+        self.instances = 0
+        self.cgroups = cgroups_ok()
+        self.running = True
+        self.server = None
+        self.pipe_r, self.pipe_w = os.pipe()
+        for fd in (self.pipe_r, self.pipe_w):
+            fl = fcntl.fcntl(fd, fcntl.F_GETFL)
+            fcntl.fcntl(fd, fcntl.F_SETFL, fl | os.O_NONBLOCK)
+        os.makedirs(p(RUN_DIR), exist_ok=True)
+        if self.cgroups:
+            cg_create("")
+
+    # ---- logging ----------------------------------------------------------
+    def log(self, msg):
+        line = "%s piquet: %s" % (time.strftime("%Y-%m-%d %H:%M:%S"), msg)
+        try:
+            os.makedirs(p(LOG_DIR), exist_ok=True)
+            with open(p(LOG_DIR) + "/piquet.log", "a") as f:
+                f.write(line + "\n")
+        except OSError:
+            pass
+        if os.environ.get("PIQUET_VERBOSE"):
+            say(line, err=True)
+
+    # ---- dependency resolution ---------------------------------------------
+    def closure(self, names):
+        """All units needed to start `names`, in start order."""
+        units = {}
+        hard = set()
+        todo = [(normalise(n), True) for n in names]
+        while todo:
+            n, required = todo.pop()
+            if n in units or n in NEVER or unit_kind(n) not in ("service", "socket"):
+                continue
+            if n in VIRTUAL_TARGETS:
+                continue
+            try:
+                u = self.jobs[n].unit if n in self.jobs else load(n)
+            except UnitError as e:
+                if required:
+                    hard.add(n)
+                    self.log(str(e))
+                continue
+            units[n] = u
+            req, wants = u.deps()
+            todo += [(x, True) for x in req] + [(x, False) for x in wants]
+        missing = [n for n in hard if n not in units]
+        # Topological sort on After=/Before= among the units we have.
+        edges = {n: set() for n in units}
+        for n, u in units.items():
+            for a in u.lst("Unit", "After"):
+                if a in units:
+                    edges[n].add(a)
+            for b in u.lst("Unit", "Before"):
+                if b in units:
+                    edges[b].add(n)
+            for r in u.deps()[0]:      # a Requires= with no ordering still goes first
+                if r in units and n not in units[r].lst("Unit", "After"):
+                    edges[n].add(r)
+        order, seen, stack = [], set(), set()
+
+        def visit(n):
+            if n in seen:
+                return
+            if n in stack:
+                self.log("ordering cycle at %s, breaking it" % n)
+                return
+            stack.add(n)
+            for d in sorted(edges[n]):
+                visit(d)
+            stack.discard(n)
+            seen.add(n)
+            order.append(n)
+
+        for n in sorted(units):
+            visit(n)
+        return order, units, missing
+
+    # ---- spawning --------------------------------------------------------
+    def _creds(self, unit, flags):
+        if "+" in flags or "!" in flags:
+            return None, None, None
+        user = unit.get("Service", "User")
+        group = unit.get("Service", "Group")
+        extra = unit.lst("Service", "SupplementaryGroups")
+        uid = gid = None
+        groups = None
+        if user:
+            try:
+                pw = pwd.getpwnam(user) if not user.isdigit() else pwd.getpwuid(int(user))
+                uid, gid = pw.pw_uid, pw.pw_gid
+                groups = [g.gr_gid for g in grp.getgrall() if pw.pw_name in g.gr_mem]
+            except KeyError:
+                raise UnitError("%s: user %s does not exist" % (unit.name, user))
+        if group:
+            try:
+                gid = grp.getgrnam(group).gr_gid if not group.isdigit() else int(group)
+            except KeyError:
+                raise UnitError("%s: group %s does not exist" % (unit.name, group))
+        if extra:
+            groups = (groups or []) + [grp.getgrnam(g).gr_gid for g in extra
+                                       if _group_exists(g)]
+        return uid, gid, groups
+
+    def _make_dirs(self, unit, uid, gid):
+        bases = {"RuntimeDirectory": "/run", "StateDirectory": "/var/lib",
+                 "CacheDirectory": "/var/cache", "LogsDirectory": "/var/log",
+                 "ConfigurationDirectory": "/etc"}
+        for key, base in bases.items():
+            mode = int(unit.get("Service", key + "Mode", "0755"), 8)
+            for d in unit.lst("Service", key):
+                path = p(base + "/" + d)
+                os.makedirs(path, exist_ok=True)
+                os.chmod(path, mode)
+                if uid is not None and key != "ConfigurationDirectory" and not ROOT:
+                    try:
+                        os.chown(path, uid, gid if gid is not None else -1)
+                    except OSError:
+                        pass
+
+    def spawn(self, job, line, env, *, main=False, conn=None, listen=None):
+        unit = job.unit
+        flags, argv = parse_exec(line)
+        argv = expand_argv(argv, env, raw=":" in flags)
+        if not argv:
+            raise UnitError("%s: empty command line" % unit.name)
+        exe = argv[0]
+        if "@" in flags and len(argv) > 1:
+            exe, argv = argv[0], argv[1:]
+        uid, gid, groups = self._creds(unit, flags)
+        cwd = unit.get("Service", "WorkingDirectory")
+        cwd_optional = bool(cwd and cwd.startswith("-"))
+        if cwd:
+            cwd = cwd.lstrip("-")
+            if cwd == "~":
+                cwd = env.get("HOME", "/")
+            cwd = p(cwd)
+            if not os.path.isdir(cwd):
+                if cwd_optional:
+                    cwd = None
+                else:
+                    raise UnitError("%s: WorkingDirectory %s missing" % (unit.name, cwd))
+        umask = int(unit.get("Service", "UMask", "0022"), 8)
+        nice = unit.get("Service", "Nice")
+        oom = unit.get("Service", "OOMScoreAdjust")
+        limits = [(RLIMITS[k], parse_rlimit(v)) for k, v in unit.service.items()
+                  if k in RLIMITS]
+        cgroup = cg_path(job.name) if self.cgroups else None
+        if cgroup:
+            cg_create(job.name)
+        if job.log is None:
+            job.log = open_unit_log(job.name)
+        stdout = stdio_for(unit, "Output", job.log, conn)
+        stderr = stdio_for(unit, "Error", job.log, conn)
+        stdin = subprocess.DEVNULL
+        if conn is not None and unit.get("Service", "StandardInput") == "socket":
+            stdin = conn
+        listen = list(listen or [])
+        if listen:
+            env = dict(env, LISTEN_FDS=str(len(listen)))
+            names = [n for n, _ in listen]
+            if any(names):
+                env["LISTEN_FDNAMES"] = ":".join(n or "unknown" for n in names)
+        listen_fds = [fd for _, fd in listen]
+        ignore_pipe = parse_bool(unit.get("Service", "IgnoreSIGPIPE"), True)
+        notify = job.notify_sock.getsockname() if (main and job.notify_sock) else None
+        if notify:
+            env = dict(env, NOTIFY_SOCKET=notify)
+        if main:
+            env = dict(env, MAINPID="")  # set by systemd only for ExecReload; harmless
+
+        def child():
+            os.setsid()
+            if cgroup:
+                try:
+                    with open(cgroup + "/cgroup.procs", "w") as f:
+                        f.write("0")
+                except OSError:
+                    pass
+            for res, (soft, hard) in limits:
+                try:
+                    resource.setrlimit(res, (soft, hard))
+                except (ValueError, OSError):
+                    pass
+            if nice:
+                try:
+                    os.nice(int(nice))
+                except OSError:
+                    pass
+            if oom:
+                try:
+                    with open("/proc/self/oom_score_adj", "w") as f:
+                        f.write(oom)
+                except OSError:
+                    pass
+            for s in (signal.SIGTERM, signal.SIGHUP,
+                      signal.SIGINT, signal.SIGCHLD, signal.SIGUSR1):
+                signal.signal(s, signal.SIG_DFL)
+            signal.signal(signal.SIGPIPE,
+                          signal.SIG_IGN if ignore_pipe else signal.SIG_DFL)
+            signal.pthread_sigmask(signal.SIG_SETMASK, [])
+            # sd_listen_fds(): sockets go to fd 3, 4, ... in order.
+            high = [os.dup(fd) for fd in listen_fds]
+            for i, fd in enumerate(high):
+                os.dup2(fd, 3 + i, inheritable=True)
+                os.close(fd)
+
+        root = unit.get("Service", "RootDirectory")
+        kwargs = dict(env=env, cwd=cwd, stdin=stdin, stdout=stdout,
+                      stderr=stderr, preexec_fn=child, close_fds=True,
+                      umask=umask, executable=None,
+                      pass_fds=tuple(listen_fds) + tuple(range(3, 3 + len(listen_fds))))
+        if listen_fds:
+            # LISTEN_PID must be the service's own pid: let a shell learn it
+            # and exec the real program in place.
+            argv = ["/bin/sh", "-c", 'LISTEN_PID=$$; export LISTEN_PID; exec "$0" "$@"'] + argv
+            exe = argv[0]
+        if uid is not None:
+            kwargs["user"] = uid
+        if gid is not None:
+            kwargs["group"] = gid
+        if groups is not None and uid is not None:
+            kwargs["extra_groups"] = groups
+        if root and root != "/":
+            argv = ["chroot", p(root)] + argv
+        if exe != argv[0]:
+            kwargs["executable"] = exe
+        try:
+            proc = subprocess.Popen(argv, **kwargs)
+        except OSError as e:
+            raise UnitError("%s: cannot run %s: %s" % (unit.name, argv[0], e.strerror))
+        return proc, flags
+
+    def run_sync(self, job, line, env, timeout):
+        """Run a helper command (ExecStartPre etc.) to completion."""
+        proc, flags = self.spawn(job, line, env)
+        try:
+            rc = proc.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+            raise UnitError("%s: %s timed out" % (job.name, line))
+        if rc != 0 and "-" not in flags:
+            raise UnitError("%s: %s exited with %d" % (job.name, line, rc))
+        return rc
+
+    # ---- start ------------------------------------------------------------
+    def start(self, name, *, pulled=False):
+        name = normalise(name)
+        if name in NEVER:
+            return "%s is handled by the rc.d layer, not piquet" % name
+        order, units, missing = self.closure([name])
+        if missing and name in missing:
+            return "%s: not found" % name
+        errors = []
+        for n in order:
+            job = self.jobs.get(n)
+            if job is None:
+                job = Job(units[n])
+                self.jobs[n] = job
+            if job.state in ("active", "starting", "exited"):
+                continue
+            # A hard dependency that failed fails us too.
+            req, _ = job.unit.deps()
+            bad = [r for r in req if r in self.jobs and self.jobs[r].state == "failed"]
+            if bad:
+                job.state, job.result = "failed", "dependency %s failed" % bad[0]
+                errors.append("%s: %s" % (n, job.result))
+                continue
+            if unit_kind(n) == "socket":
+                err = self._listen(job)
+            else:
+                err = self._start_one(job)
+            if err:
+                errors.append(err)
+        return "; ".join(errors)
+
+    # ---- socket activation --------------------------------------------------
+    def _socket_service(self, sjob):
+        svc = sjob.unit.get("Socket", "Service")
+        base = sjob.name[:-len(".socket")]
+        if parse_bool(sjob.unit.get("Socket", "Accept")):
+            return svc or base + "@.service"
+        return svc or base + ".service"
+
+    def _listen(self, job):
+        unit = job.unit
+        if job.state == "listening":
+            return None
+        reason = check_conditions(unit)
+        if reason:
+            job.state, job.result = "inactive", "condition: " + reason
+            return None
+        socks = []
+        try:
+            for kind, stype in (("ListenStream", socket.SOCK_STREAM),
+                                ("ListenDatagram", socket.SOCK_DGRAM),
+                                ("ListenSequentialPacket", socket.SOCK_SEQPACKET)):
+                for addr in unit.lst("Socket", kind):
+                    socks.append(self._bind(unit, addr, stype))
+        except OSError as e:
+            for s_ in socks:
+                s_.close()
+            job.state, job.result = "failed", "cannot listen: %s" % e
+            return "%s: %s" % (job.name, job.result)
+        job.sockets = socks
+        name = unit.get("Socket", "FileDescriptorName", job.name[:-len(".socket")])
+        job.fdnames = [name] * len(socks)
+        for s_ in socks:
+            self.listeners[s_.fileno()] = (job, s_)
+        job.state, job.since, job.result = "listening", time.time(), "listening"
+        self.order = [n for n in self.order if n != job.name] + [job.name]
+        self.log("%s listening" % job.name)
+        return None
+
+    def _bind(self, unit, addr, stype):
+        addr = addr.strip()
+        if addr.startswith("/") or addr.startswith("@"):
+            path = p(addr) if addr.startswith("/") else "\0" + addr[1:]
+            if addr.startswith("/"):
+                dmode = int(unit.get("Socket", "DirectoryMode", "0755"), 8)
+                os.makedirs(os.path.dirname(path), mode=dmode, exist_ok=True)
+                try:
+                    os.unlink(path)
+                except OSError:
+                    pass
+            s_ = socket.socket(socket.AF_UNIX, stype)
+            s_.bind(path)
+            if addr.startswith("/"):
+                os.chmod(path, int(unit.get("Socket", "SocketMode", "0666"), 8))
+                user = unit.get("Socket", "SocketUser")
+                group = unit.get("Socket", "SocketGroup")
+                if (user or group) and not ROOT:
+                    uid = pwd.getpwnam(user).pw_uid if user else -1
+                    gid = grp.getgrnam(group).gr_gid if group else -1
+                    os.chown(path, uid, gid)
+        else:
+            host, _, port = addr.rpartition(":")
+            host = host.strip("[]") or "::"
+            fam = socket.AF_INET6 if ":" in host else socket.AF_INET
+            s_ = socket.socket(fam, stype)
+            s_.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            if fam == socket.AF_INET6:
+                s_.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+            s_.bind((host, int(port)))
+        if stype != socket.SOCK_DGRAM:
+            s_.listen(int(unit.get("Socket", "Backlog", "128")))
+        s_.setblocking(False)
+        return s_
+
+    def _listen_for(self, service_name):
+        """Listening fds a service should inherit (Accept=no sockets)."""
+        out = []
+        for job in self.jobs.values():
+            if unit_kind(job.name) != "socket" or job.state != "listening":
+                continue
+            if parse_bool(job.unit.get("Socket", "Accept")):
+                continue
+            if self._socket_service(job) == service_name:
+                out += list(zip(job.fdnames, [s_.fileno() for s_ in job.sockets]))
+        return out
+
+    def _socket_ready(self, fd):
+        job, sock = self.listeners[fd]
+        svc = self._socket_service(job)
+        if parse_bool(job.unit.get("Socket", "Accept")):
+            try:
+                conn, _ = sock.accept()
+            except OSError:
+                return
+            self.instances += 1
+            prefix = svc.split("@", 1)[0]
+            name = "%s@%d.service" % (prefix, self.instances)
+            try:
+                inst = Job(load(name))
+            except UnitError as e:
+                self.log(str(e))
+                conn.close()
+                return
+            try:
+                env = build_env(inst.unit)
+                inst.log = open_unit_log(svc)
+                lines = inst.unit.service.get("ExecStart", [])
+                proc, _ = self.spawn(inst, lines[0], env, main=True, conn=conn)
+                self.accepted[proc.pid] = (inst, proc)
+            except (UnitError, OSError, IndexError) as e:
+                self.log("%s: %s" % (name, e))
+            finally:
+                conn.close()
+            return
+        # Accept=no: hand the listening socket to the service and step back.
+        target = self.jobs.get(svc)
+        if target is None or target.state not in ("active", "starting"):
+            self.log("%s: activating %s" % (job.name, svc))
+            err = self.start(svc)
+            if err:
+                self.log(err)
+                time.sleep(0.2)   # do not spin on a broken service
+
+    def _unlisten(self, job):
+        for s_ in getattr(job, "sockets", []):
+            self.listeners.pop(s_.fileno(), None)
+            try:
+                addr = s_.getsockname()
+            except OSError:
+                addr = None
+            s_.close()
+            if (isinstance(addr, str) and addr.startswith("/") and
+                    parse_bool(job.unit.get("Socket", "RemoveOnStop"))):
+                try:
+                    os.unlink(addr)
+                except OSError:
+                    pass
+        job.sockets = []
+        job.state, job.since, job.result = "inactive", time.time(), "stopped"
+
+    def _start_one(self, job):
+        unit = job.unit
+        reason = check_conditions(unit)
+        if reason:
+            job.state, job.result = "inactive", "condition: " + reason
+            self.log("%s skipped (%s)" % (job.name, reason))
+            return None
+        job.state, job.since = "starting", time.time()
+        job.stopping_by_request = False
+        job.ready = False
+        self.log("starting %s" % job.name)
+        try:
+            env = build_env(unit)
+            uid, gid, _ = self._creds(unit, set())
+            self._make_dirs(unit, uid, gid)
+            tmo = parse_time(unit.get("Service", "TimeoutStartSec"), 90)
+            for line in unit.service.get("ExecCondition", []):
+                proc, flags = self.spawn(job, line, env)
+                rc = proc.wait(timeout=tmo)
+                if rc != 0:
+                    job.state, job.result = "inactive", "ExecCondition exited %d" % rc
+                    return None
+            for line in unit.service.get("ExecStartPre", []):
+                self.run_sync(job, line, env, tmo)
+            t = unit.type
+            execs = unit.service.get("ExecStart", [])
+            if t in ("notify", "notify-reload"):
+                self._open_notify(job)
+            if t == "oneshot":
+                for line in execs:
+                    self.run_sync(job, line, env, tmo)
+                remain = parse_bool(unit.get("Service", "RemainAfterExit"))
+                job.state = "exited" if remain else "inactive"
+                job.result = "success"
+            elif t == "forking":
+                proc, flags = self.spawn(job, execs[0], env, main=True,
+                                         listen=self._listen_for(job.name))
+                rc = proc.wait(timeout=tmo)
+                if rc != 0 and "-" not in flags:
+                    raise UnitError("%s: ExecStart exited with %d" % (job.name, rc))
+                job.main = None
+                job.main_pid = self._read_pidfile(unit, tmo)
+                job.untracked = job.main_pid is None and not (
+                    self.cgroups and cg_pids(job.name))
+                if job.untracked:
+                    self.log("%s: no PIDFile= and no cgroup; cannot watch it" % job.name)
+                job.state = "active"
+            else:
+                if not execs:
+                    raise UnitError("%s: no ExecStart=" % job.name)
+                proc, flags = self.spawn(job, execs[0], env, main=True,
+                                         listen=self._listen_for(job.name))
+                job.main, job.main_pid = proc, proc.pid
+                job.main_flags = flags
+                if t in ("notify", "notify-reload"):
+                    deadline = None if tmo is None else time.time() + tmo
+                    while not job.ready:
+                        if proc.poll() is not None:
+                            raise UnitError("%s: exited before READY=1" % job.name)
+                        if deadline and time.time() > deadline:
+                            raise UnitError("%s: no READY=1 within %ss" % (job.name, tmo))
+                        self._poll_notify(job, 0.1)
+                job.state = "active"
+            for line in unit.service.get("ExecStartPost", []):
+                self.run_sync(job, line, env, tmo)
+            if job.state == "active":
+                job.result = "running"
+            self.order = [n for n in self.order if n != job.name] + [job.name]
+            self.log("%s %s" % (job.name, job.state))
+            return None
+        except (UnitError, subprocess.TimeoutExpired, OSError, ValueError) as e:
+            job.state, job.result = "failed", str(e)
+            self.log("failed: %s" % e)
+            self._kill_all(job, signal.SIGKILL)
+            self._schedule_restart(job, abnormal=True)
+            return str(e)
+
+    def _read_pidfile(self, unit, tmo):
+        pf = unit.get("Service", "PIDFile")
+        if not pf:
+            return None
+        pf = p(pf if pf.startswith("/") else "/run/" + pf)
+        end = time.time() + (tmo or 30)
+        while time.time() < end:
+            try:
+                with open(pf) as f:
+                    return int(f.read().split()[0])
+            except (OSError, ValueError, IndexError):
+                time.sleep(0.1)
+        return None
+
+    # ---- sd_notify --------------------------------------------------------
+    def _open_notify(self, job):
+        d = p(RUN_DIR) + "/notify"
+        os.makedirs(d, exist_ok=True)
+        path = d + "/" + job.name
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+        s.bind(path)
+        os.chmod(path, 0o666)
+        s.setblocking(False)
+        job.notify_sock = s
+
+    def _poll_notify(self, job, timeout):
+        s = job.notify_sock
+        if not s:
+            time.sleep(timeout)
+            return
+        r, _, _ = select.select([s], [], [], timeout)
+        if not r:
+            return
+        try:
+            data = s.recv(4096).decode("utf-8", "replace")
+        except OSError:
+            return
+        for line in data.splitlines():
+            if line == "READY=1":
+                job.ready = True
+            elif line.startswith("MAINPID="):
+                try:
+                    job.main_pid = int(line[8:])
+                except ValueError:
+                    pass
+            elif line.startswith("STATUS="):
+                job.result = line[7:]
+            elif line == "STOPPING=1":
+                job.state = "stopping"
+
+    # ---- stop -------------------------------------------------------------
+    def stop(self, name):
+        name = normalise(name)
+        job = self.jobs.get(name)
+        if not job or job.state in ("inactive", "failed"):
+            if job:
+                job.restart_at = None
+            return ""
+        if job.state == "listening":
+            return self._stop_one(job)
+        # Stop units that Require us first.
+        for other in list(self.jobs.values()):
+            if name in other.unit.deps()[0] and other.state in ("active", "exited"):
+                self.stop(other.name)
+        return self._stop_one(job)
+
+    def _stop_one(self, job):
+        unit = job.unit
+        if unit_kind(job.name) == "socket":
+            self._unlisten(job)
+            self.log("%s closed" % job.name)
+            return ""
+        job.stopping_by_request = True
+        job.restart_at = None
+        job.state = "stopping"
+        self.log("stopping %s" % job.name)
+        env = build_env(unit)
+        if job.main_pid:
+            env["MAINPID"] = str(job.main_pid)
+        tmo = parse_time(unit.get("Service", "TimeoutStopSec"), 90)
+        for line in unit.service.get("ExecStop", []):
+            try:
+                self.run_sync(job, line, env, tmo)
+            except UnitError as e:
+                self.log(str(e))
+        sig = signal_number(unit.get("Service", "KillSignal"))
+        self._kill_all(job, sig)
+        if parse_bool(unit.get("Service", "SendSIGHUP")):
+            self._kill_all(job, signal.SIGHUP)
+        end = None if tmo is None else time.time() + tmo
+        while self._alive(job):
+            if end and time.time() > end:
+                if parse_bool(unit.get("Service", "SendSIGKILL"), True):
+                    final = signal_number(unit.get("Service", "FinalKillSignal"),
+                                          signal.SIGKILL)
+                    self._kill_all(job, final)
+                break
+            self._reap()
+            time.sleep(0.05)
+        self._reap()
+        for line in unit.service.get("ExecStopPost", []):
+            try:
+                self.run_sync(job, line, env, tmo)
+            except UnitError as e:
+                self.log(str(e))
+        self._cleanup(job)
+        job.state, job.since, job.result = "inactive", time.time(), "stopped"
+        self.log("%s stopped" % job.name)
+        return ""
+
+    def _alive(self, job):
+        if self.cgroups and cg_pids(job.name):
+            return True
+        if job.main is not None and job.main.poll() is None:
+            return True
+        if job.main_pid and job.main is None:
+            try:
+                os.kill(job.main_pid, 0)
+                return True
+            except OSError:
+                return False
+        return False
+
+    def _kill_all(self, job, sig):
+        if self.cgroups:
+            cg_kill(job.name, sig)
+        pid = job.main_pid
+        if pid:
+            for target in (lambda: os.killpg(pid, sig), lambda: os.kill(pid, sig)):
+                try:
+                    target()
+                except OSError:
+                    pass
+
+    def _cleanup(self, job):
+        unit = job.unit
+        if not parse_bool(unit.get("Service", "RuntimeDirectoryPreserve")):
+            for d in unit.lst("Service", "RuntimeDirectory"):
+                path = p("/run/" + d)
+                subprocess.call(["rm", "-rf", "--", path])
+        if job.notify_sock:
+            try:
+                job.notify_sock.close()
+                os.unlink(job.notify_sock.getsockname())
+            except OSError:
+                pass
+            job.notify_sock = None
+        job.main, job.main_pid = None, None
+        if self.cgroups:
+            cg_remove(job.name)
+
+    # ---- restart policy ---------------------------------------------------
+    def _schedule_restart(self, job, *, abnormal, code=None, by_signal=False):
+        if job.stopping_by_request or not self.running:
+            return
+        policy = job.unit.get("Service", "Restart", "no")
+        clean = code == 0 and not by_signal
+        want = {
+            "no": False, "always": True,
+            "on-success": clean,
+            "on-failure": not clean,
+            "on-abnormal": by_signal or abnormal,
+            "on-abort": by_signal,
+            "on-watchdog": False,
+        }.get(policy, False)
+        if not want:
+            return
+        # Give up after 5 restarts inside 10 seconds, like systemd's default.
+        now = time.time()
+        hist = [t for t in job.history if now - t < 10] + [now]
+        job.history = hist
+        if len(hist) > 5:
+            job.state, job.result = "failed", "restarting too quickly"
+            self.log("%s: restarting too quickly, giving up" % job.name)
+            return
+        delay = parse_time(job.unit.get("Service", "RestartSec"), 0.1) or 0.1
+        job.restart_at = now + delay
+
+    def _reap(self):
+        while True:
+            try:
+                pid, status = os.waitpid(-1, os.WNOHANG)
+            except ChildProcessError:
+                return
+            if pid == 0:
+                return
+            if pid in self.accepted:
+                inst, proc = self.accepted.pop(pid)
+                proc.returncode = os.waitstatus_to_exitcode(status)
+                if inst.log:
+                    inst.log.close()
+                if self.cgroups:
+                    cg_remove(inst.name)
+                continue
+            for job in self.jobs.values():
+                if job.main is not None and job.main.pid == pid:
+                    job.main.returncode = os.waitstatus_to_exitcode(status)
+                    self._main_exited(job, status)
+                elif job.main is None and job.main_pid == pid:
+                    self._main_exited(job, status)
+
+    def _main_exited(self, job, status):
+        if job.state == "stopping" or job.stopping_by_request:
+            return
+        by_signal = os.WIFSIGNALED(status)
+        code = os.WEXITSTATUS(status) if os.WIFEXITED(status) else None
+        flags = job.main_flags
+        ok = (code == 0) or ("-" in flags and not by_signal)
+        job.result = ("exited %s" % code) if code is not None else \
+            "killed by %s" % signal.Signals(os.WTERMSIG(status)).name
+        self.log("%s main process %s" % (job.name, job.result))
+        self._kill_all(job, signal_number(job.unit.get("Service", "KillSignal")))
+        if job.unit.type == "simple" and parse_bool(job.unit.get("Service", "RemainAfterExit")) and ok:
+            job.state = "exited"
+            return
+        job.state = "inactive" if ok else "failed"
+        job.since = time.time()
+        self._cleanup(job)
+        self._schedule_restart(job, abnormal=not ok, code=code, by_signal=by_signal)
+
+    def _check_forking(self):
+        """Forking daemons are not our children; poll them."""
+        for job in self.jobs.values():
+            if (job.state == "active" and job.main is None
+                    and job.unit.type == "forking" and not job.untracked):
+                if not self._alive(job):
+                    job.state, job.result = "failed", "daemon disappeared"
+                    self.log("%s: daemon disappeared" % job.name)
+                    self._cleanup(job)
+                    self._schedule_restart(job, abnormal=True)
+
+    def tick(self):
+        self._reap()
+        self._check_forking()
+        now = time.time()
+        for job in list(self.jobs.values()):
+            if job.restart_at and now >= job.restart_at:
+                job.restart_at = None
+                job.restarts += 1
+                self.log("restarting %s" % job.name)
+                self._start_one(job)
+            if job.notify_sock:
+                self._poll_notify(job, 0)
+
+    # ---- reload -----------------------------------------------------------
+    def reload(self, name):
+        job = self.jobs.get(normalise(name))
+        if not job or job.state != "active":
+            return "%s is not active" % name
+        lines = job.unit.service.get("ExecReload", [])
+        env = build_env(job.unit)
+        if job.main_pid:
+            env["MAINPID"] = str(job.main_pid)
+        if not lines:
+            if job.main_pid:
+                os.kill(job.main_pid, signal.SIGHUP)
+                return ""
+            return "%s has no ExecReload=" % name
+        try:
+            for line in lines:
+                self.run_sync(job, line, env, 90)
+        except UnitError as e:
+            return str(e)
+        return ""
+
+    # ---- boot and shutdown ---------------------------------------------------
+    def boot(self):
+        names = enabled_units()
+        order, _, missing = self.closure(names)
+        for m in missing:
+            self.log("enabled unit %s not found" % m)
+        for n in order:
+            self.start(n)
+
+    def shutdown(self):
+        self.running = False
+        for name in reversed(self.order):
+            job = self.jobs.get(name)
+            if job and job.state in ("active", "exited", "starting", "listening"):
+                self._stop_one(job)
+        for job in self.jobs.values():
+            if job.state not in ("inactive", "failed"):
+                self._stop_one(job)
+
+    # ---- control socket ---------------------------------------------------
+    def serve(self):
+        path = p(SOCKET_PATH)
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+        srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        srv.bind(path)
+        os.chmod(path, 0o600)
+        srv.listen(8)
+        srv.setblocking(False)
+        self.server = srv
+
+        def on_signal(signum, _frame):
+            try:
+                os.write(self.pipe_w, bytes([signum]))
+            except OSError:
+                pass
+
+        for s in (signal.SIGCHLD, signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+            signal.signal(s, on_signal)
+        with open(p(PID_FILE), "w") as f:
+            f.write(str(os.getpid()))
+        self.log("piquet %s on guard" % VERSION)
+        self.boot()
+        while self.running:
+            busy = {self._socket_service(j) for j, _ in self.listeners.values()
+                    if not parse_bool(j.unit.get("Socket", "Accept"))
+                    and self.jobs.get(self._socket_service(j)) is not None
+                    and self.jobs[self._socket_service(j)].state in ("active", "starting")}
+            watch = [fd for fd, (j, _) in self.listeners.items()
+                     if self._socket_service(j) not in busy]
+            r, _, _ = select.select([srv, self.pipe_r] + watch, [], [], 0.5)
+            for fd in r:
+                if fd in self.listeners:
+                    self._socket_ready(fd)
+            if self.pipe_r in r:
+                try:
+                    sigs = os.read(self.pipe_r, 64)
+                except OSError:
+                    sigs = b""
+                if signal.SIGTERM in sigs or signal.SIGINT in sigs:
+                    self.shutdown()
+                    break
+            if srv in r:
+                try:
+                    conn, _ = srv.accept()
+                except OSError:
+                    conn = None
+                if conn:
+                    self.handle(conn)
+            self.tick()
+        srv.close()
+        for f in (path, p(PID_FILE)):
+            try:
+                os.unlink(f)
+            except OSError:
+                pass
+        self.log("piquet stood down")
+
+    def handle(self, conn):
+        conn.settimeout(5)
+        try:
+            data = b""
+            while not data.endswith(b"\n"):
+                chunk = conn.recv(65536)
+                if not chunk:
+                    break
+                data += chunk
+            req = json.loads(data.decode() or "{}")
+            conn.settimeout(None)
+            resp = self.dispatch(req)
+        except Exception as e:  # never let one bad request kill the guard
+            resp = {"ok": False, "error": "%s: %s" % (type(e).__name__, e)}
+        try:
+            conn.sendall((json.dumps(resp) + "\n").encode())
+        except OSError:
+            pass
+        conn.close()
+
+    def dispatch(self, req):
+        cmd = req.get("cmd")
+        names = [normalise(n) for n in req.get("units", [])]
+        if cmd == "ping":
+            return {"ok": True, "version": VERSION}
+        if cmd == "status":
+            out = []
+            targets = names or sorted(self.jobs)
+            for n in targets:
+                if n in self.jobs:
+                    out.append(self.jobs[n].info())
+                else:
+                    try:
+                        u = load(n)
+                        out.append({"name": n, "state": "inactive", "pid": None,
+                                    "since": None, "result": "",
+                                    "description": u.description,
+                                    "restarts": 0, "type": u.type, "path": u.path})
+                    except UnitError as e:
+                        out.append({"name": n, "state": "not-found", "error": str(e)})
+            return {"ok": True, "units": out}
+        if cmd in ("start", "stop", "restart", "reload"):
+            errors = []
+            for n in names:
+                try:
+                    if cmd == "start":
+                        err = self.start(n)
+                    elif cmd == "stop":
+                        err = self.stop(n)
+                    elif cmd == "reload":
+                        err = self.reload(n)
+                    else:
+                        self.stop(n)
+                        if n in self.jobs:      # re-read the unit file on restart
+                            try:
+                                self.jobs[n].unit = load(n)
+                            except UnitError:
+                                pass
+                        err = self.start(n)
+                except UnitError as e:
+                    err = str(e)
+                if err:
+                    errors.append(err)
+            return {"ok": not errors, "error": "; ".join(errors)}
+        if cmd == "daemon-reload":
+            for job in self.jobs.values():
+                try:
+                    job.unit = load(job.name)
+                except UnitError:
+                    pass
+            return {"ok": True}
+        if cmd == "shutdown":
+            self.shutdown()
+            return {"ok": True}
+        return {"ok": False, "error": "unknown command %r" % cmd}
+
+
+def _group_exists(name):
+    try:
+        grp.getgrnam(name)
+        return True
+    except KeyError:
+        return False
+
+
+# --------------------------------------------------------------------------
+# Enable / disable: symlinks in /etc/piquet/enabled
+# --------------------------------------------------------------------------
+
+def enabled_units():
+    d = p(ENABLED_DIR)
+    if not os.path.isdir(d):
+        return []
+    return sorted(n for n in os.listdir(d) if n.endswith((".service", ".socket")))
+
+
+def enable(name, *, now=False):
+    name = normalise(name)
+    unit = load(name)
+    if not unit.install_targets() and not unit.lst("Install", "Alias"):
+        say("piquet: %s has no [Install] section; enabling it anyway" % name, err=True)
+    d = p(ENABLED_DIR)
+    os.makedirs(d, exist_ok=True)
+    link = d + "/" + name
+    if not os.path.lexists(link):
+        os.symlink(unit.path[len(ROOT):] if ROOT else unit.path, link)
+    for also in unit.lst("Install", "Also"):
+        if unit_kind(also) in ("service", "socket"):
+            try:
+                enable(also)
+            except UnitError as e:
+                say("piquet: " + str(e), err=True)
+    return name
+
+
+def disable(name):
+    name = normalise(name)
+    link = p(ENABLED_DIR) + "/" + name
+    if os.path.lexists(link):
+        os.unlink(link)
+    return name
+
+
+# --------------------------------------------------------------------------
+# Client
+# --------------------------------------------------------------------------
+
+def request(payload, timeout=None):
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        s.connect(p(SOCKET_PATH))
+    except OSError:
+        return None
+    if timeout:
+        s.settimeout(timeout)
+    s.sendall((json.dumps(payload) + "\n").encode())
+    data = b""
+    while not data.endswith(b"\n"):
+        chunk = s.recv(65536)
+        if not chunk:
+            break
+        data += chunk
+    s.close()
+    return json.loads(data.decode() or "{}")
+
+
+def need_daemon(payload):
+    resp = request(payload)
+    if resp is None:
+        die("the piquet daemon is not running (start it with /etc/rc.d/piquet start)", 3)
+    return resp
+
+
+STATE_MARK = {
+    "active": "⚜", "exited": "○", "starting": "…",
+    "stopping": "…", "inactive": " ", "failed": "✗",
+    "not-found": "?",
+}
+
+
+def fmt_since(ts):
+    if not ts:
+        return ""
+    return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(ts))
+
+
+def cmd_status(names):
+    resp = need_daemon({"cmd": "status", "units": names})
+    rc = 0
+    for u in resp.get("units", []):
+        if names:
+            say("%s %s - %s" % (STATE_MARK.get(u["state"], " "), u["name"],
+                                u.get("description", "")))
+            if u["state"] == "not-found":
+                say("    %s" % u.get("error", ""))
+                rc = 4
+                continue
+            say("    Loaded: %s" % u.get("path", ""))
+            say("    State:  %s since %s%s" % (u["state"], fmt_since(u.get("since")),
+                                              " (%s)" % u["result"] if u.get("result") else ""))
+            if u.get("pid"):
+                say("    PID:    %s" % u["pid"])
+            if u.get("restarts"):
+                say("    Restarts: %s" % u["restarts"])
+            tail = unit_log_tail(u["name"], 5)
+            if tail:
+                say("")
+                for line in tail:
+                    say("    " + line)
+            say("")
+            if u["state"] not in ("active", "exited", "listening"):
+                rc = 3
+        else:
+            say("%s %-40s %-9s %s" % (STATE_MARK.get(u["state"], " "), u["name"],
+                                      u["state"], u.get("description", "")))
+    return rc
+
+
+def unit_log_tail(name, n):
+    try:
+        with open(unit_log_path(name), "rb") as f:
+            f.seek(0, 2)
+            size = f.tell()
+            f.seek(max(0, size - 8192))
+            lines = f.read().decode("utf-8", "replace").splitlines()
+        return lines[-n:]
+    except OSError:
+        return []
+
+
+def cmd_list():
+    resp = request({"cmd": "status", "units": []})
+    states = {u["name"]: u["state"] for u in (resp or {}).get("units", [])}
+    seen = set()
+    rows = []
+    for d in UNIT_DIRS:
+        for f in sorted(glob.glob(p(d) + "/*.service") + glob.glob(p(d) + "/*.socket")):
+            n = os.path.basename(f)
+            if n in seen:
+                continue
+            seen.add(n)
+            rows.append(n)
+    enabled = set(enabled_units())
+    for n in rows:
+        flag = "enabled " if n in enabled else ("template" if "@." in n else "        ")
+        if n in NEVER:
+            flag = "rc.d    "
+        st = states.get(n, "")
+        say("%s %s %-9s %s" % (STATE_MARK.get(st, " "), flag, st, n))
+    return 0
+
+
+def cmd_cat(names):
+    for n in names:
+        u = load(n)
+        say("# " + u.path)
+        with open(u.path) as f:
+            sys.stdout.write(f.read())
+        for d in u._dropins():
+            say("\n# " + d)
+            with open(d) as f:
+                sys.stdout.write(f.read())
+    return 0
+
+
+def cmd_verify(names):
+    rc = 0
+    for n in names:
+        try:
+            u = load(n)
+        except UnitError as e:
+            say("✗ %s" % e)
+            rc = 1
+            continue
+        probs = u.verify()
+        if probs:
+            rc = 1
+            say("✗ %s" % n)
+            for pr in probs:
+                say("    " + pr)
+        else:
+            say("⚜ %s: piquet will run this as Type=%s" % (n, u.type))
+    return rc
+
+
+def cmd_log(names):
+    for n in names:
+        n = normalise(n)
+        try:
+            with open(unit_log_path(n), "rb") as f:
+                sys.stdout.write(f.read().decode("utf-8", "replace"))
+        except OSError:
+            say("piquet: no log for %s" % n, err=True)
+    return 0
+
+
+USAGE = """usage: piquet <command> [unit...]
+
+  start|stop|restart|reload <unit>...   control running units
+  status [unit...]                      what is on guard
+  enable|disable [--now] <unit>...      add to / remove from the boot set
+  list                                  every unit file piquet can see
+  cat <unit>                            show a unit with its drop-ins
+  verify <unit>...                      check a unit is understood
+  log <unit>                            show a unit's output
+  daemon-reload                         re-read unit files
+  daemon                                run the supervisor (rc.d does this)
+  shutdown                              stop everything, newest first
+
+Fleuret Linux - piquet %s""" % VERSION
+
+
+def main(argv):
+    if not argv or argv[0] in ("-h", "--help", "help"):
+        say(USAGE)
+        return 0
+    if argv[0] in ("-V", "--version", "version"):
+        say("piquet " + VERSION)
+        return 0
+    cmd, args = argv[0], argv[1:]
+    now = "--now" in args
+    args = [a for a in args if a != "--now"]
+    try:
+        if cmd == "daemon":
+            if os.geteuid() != 0 and not ROOT:
+                die("the daemon must run as root")
+            if request({"cmd": "ping"}):
+                die("already on guard")
+            Supervisor().serve()
+            return 0
+        if cmd == "status":
+            return cmd_status([normalise(a) for a in args])
+        if cmd == "list":
+            return cmd_list()
+        if cmd == "cat":
+            return cmd_cat(args)
+        if cmd == "verify":
+            return cmd_verify(args)
+        if cmd == "log":
+            return cmd_log(args)
+        if cmd in ("enable", "disable"):
+            if not args:
+                die("%s needs a unit" % cmd)
+            for a in args:
+                n = enable(a) if cmd == "enable" else disable(a)
+                say("%s %s" % ("⚜ enabled" if cmd == "enable" else "  disabled", n))
+            if now:
+                return main(["start" if cmd == "enable" else "stop"] + args)
+            return 0
+        if cmd in ("start", "stop", "restart", "reload"):
+            if not args:
+                die("%s needs a unit" % cmd)
+            resp = need_daemon({"cmd": cmd, "units": args})
+            if not resp.get("ok"):
+                die(resp.get("error", "failed"), 1)
+            return 0
+        if cmd in ("daemon-reload", "shutdown"):
+            resp = request({"cmd": cmd})
+            if resp is None:
+                return 0 if cmd == "shutdown" else 3
+            return 0 if resp.get("ok") else 1
+    except UnitError as e:
+        die(str(e))
+    except KeyboardInterrupt:
+        return 130
+    die("unknown command %r (try piquet help)" % cmd, 2)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

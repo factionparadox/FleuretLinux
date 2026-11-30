@@ -1,0 +1,211 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ * Fleuret ornament layer for GTK 4, appended after the recoloured base.
+ * The dollar-brace placeholders are filled from art/palette.json by build-theme.py.
+ *
+ * The rule of thumb: ornament at the edges and the moments that matter
+ * (title bars, the selected row, a ticked box, a menu's border); the
+ * places where you read and type stay plain paper.
+ */
+
+/* ---- paper -------------------------------------------------------------- */
+window.background {
+  background-color: ${paper};
+  background-image: url("assets/paper.png");
+}
+
+/* ---- the title bar: brocade with a gilt rule beneath ------------------- */
+headerbar,
+window > .titlebar:not(headerbar) {
+  background-color: ${paper_lo};
+  background-image: url("assets/${brocade}");
+  background-size: 96px 96px;
+  color: ${headerbar_fg};
+  border-bottom: 1px solid ${gold_lo};
+  box-shadow: inset 0 -2px ${gold}, inset 0 -3px ${gold_hi};
+}
+window:backdrop headerbar {
+  background-image: linear-gradient(alpha(${paper_lo}, 0.45), alpha(${paper_lo}, 0.45)),
+                    url("assets/${brocade}");
+  background-size: auto, 96px 96px;
+}
+headerbar .title,
+headerbar label.title,
+windowtitle .title {
+  font-family: "EB Garamond", "Linux Libertine O", "Linux Libertine", Garamond, serif;
+  font-size: 1.14em;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: ${title_fg};
+}
+headerbar .subtitle,
+windowtitle .subtitle {
+  font-family: "EB Garamond", "Linux Libertine O", serif;
+  font-style: italic;
+}
+
+/* ---- headings set like an engraved caption ------------------------------ */
+.title-1, .title-2, .title-3, .title-4, .large-title {
+  font-family: "EB Garamond", "Linux Libertine O", "Linux Libertine", Garamond, serif;
+  letter-spacing: 0.02em;
+}
+
+/* ---- buttons -------------------------------------------------------------- */
+button.suggested-action,
+button.suggested-action:hover,
+button.suggested-action:active,
+button.suggested-action:checked {
+  background-color: ${accent};
+  color: ${accent_fg};
+  box-shadow: inset 0 0 0 1px ${gold}, inset 0 0 0 2px alpha(${gold_hi}, 0.35);
+}
+button.suggested-action:hover { background-color: ${accent_hi}; }
+button.destructive-action,
+button.destructive-action:hover {
+  box-shadow: inset 0 0 0 1px ${gold};
+}
+button:focus-visible,
+entry:focus-within,
+spinbutton:focus-within,
+dropdown > button:focus-visible {
+  outline-color: alpha(${gold}, 0.8);
+}
+
+/* ---- the lily is the tick ----------------------------------------------- */
+check:checked,
+check:checked:hover,
+check:checked:active {
+  background-color: ${accent};
+  color: ${accent_fg};
+  border-color: ${gold_lo};
+  -gtk-icon-source: url("assets/${check}");
+  -gtk-icon-size: 12px;
+  box-shadow: inset 0 0 0 1px alpha(${gold}, 0.9);
+}
+radio:checked {
+  background-color: ${accent};
+  color: ${gold_hi};
+  box-shadow: inset 0 0 0 1px alpha(${gold}, 0.9);
+}
+
+/* ---- switches, sliders, progress ----------------------------------------- */
+switch:checked {
+  background-color: ${accent};
+  box-shadow: inset 0 0 0 1px alpha(${gold}, 0.6);
+}
+switch > slider {
+  box-shadow: 0 0 0 1px alpha(${gold_lo}, 0.65), 0 1px 2px alpha(black, 0.2);
+}
+switch:checked > slider {
+  background-color: ${paper};
+  box-shadow: 0 0 0 1px ${gold}, 0 1px 2px alpha(black, 0.25);
+}
+progressbar > trough > progress,
+scale > trough > highlight,
+levelbar > trough > block.filled {
+  background-color: ${gold};
+  background-image: linear-gradient(to bottom, ${gold_hi}, ${gold} 55%, ${gold_lo});
+}
+scale > trough > slider {
+  box-shadow: 0 0 0 1px ${gold_lo}, 0 1px 2px alpha(black, 0.25);
+}
+scrollbar > range > trough > slider {
+  background-color: alpha(${gold}, 0.65);
+}
+scrollbar > range > trough > slider:hover {
+  background-color: alpha(${gold}, 0.85);
+}
+
+/* ---- lists: a gilt mark on the selected row -------------------------------- */
+row:selected,
+listview > row:selected,
+columnview > listview > row:selected {
+  background-color: ${row_sel};
+  color: ${ink};
+  box-shadow: inset 3px 0 ${gold};
+}
+row:selected:focus-visible {
+  outline-color: alpha(${gold}, 0.7);
+}
+
+/* ---- sidebars: marquetry under a cream veil ------------------------------ */
+.navigation-sidebar,
+stacksidebar,
+placessidebar,
+.sidebar-pane,
+.sidebar {
+  background-color: ${paper_lo};
+  background-image: linear-gradient(${sidebar_veil}, ${sidebar_veil}),
+                    url("assets/tile-marqueterie.png");
+  background-size: auto, 48px 48px;
+}
+
+/* ---- popovers and menus: a double gilt fillet ---------------------------- */
+popover > contents,
+popover.menu > contents {
+  border: 1px solid ${gold};
+  box-shadow: inset 0 0 0 3px alpha(${paper}, 0), inset 0 0 0 4px alpha(${gold}, 0.4),
+              0 4px 12px alpha(black, 0.25);
+}
+popover > arrow {
+  border-color: ${gold};
+}
+popover.menu modelbutton:hover,
+popover.menu modelbutton:selected {
+  box-shadow: inset 2px 0 ${gold};
+}
+
+/* ---- tooltips: a little engraved card ------------------------------------- */
+tooltip.background,
+tooltip {
+  background-color: ${paper};
+  color: ${ink};
+  border: 1px solid ${gold};
+  border-radius: 3px;
+  box-shadow: 0 2px 6px alpha(black, 0.25);
+}
+tooltip label {
+  color: ${ink};
+}
+
+/* ---- tabs ---------------------------------------------------------------- */
+notebook > header > tabs > tab:checked,
+notebook > header.top > tabs > tab:checked,
+notebook > header.top > tabs > tab:checked:hover {
+  box-shadow: inset 0 -3px ${gold};
+}
+notebook > header.bottom > tabs > tab:checked { box-shadow: inset 0 3px ${gold}; }
+notebook > header.left > tabs > tab:checked { box-shadow: inset -3px 0 ${gold}; }
+notebook > header.right > tabs > tab:checked { box-shadow: inset 3px 0 ${gold}; }
+stackswitcher > button:checked,
+.linked > button:checked {
+  box-shadow: inset 0 -2px ${gold};
+}
+
+/* ---- frames and cards ---------------------------------------------------- */
+frame > border,
+.card,
+list.boxed-list {
+  border-color: alpha(${gold}, 0.55);
+}
+
+/* ---- windows ------------------------------------------------------------ */
+window.csd {
+  box-shadow: 0 0 0 1px alpha(${gold_lo}, 0.8), 0 3px 9px 1px alpha(black, 0.35),
+              0 2px 6px 2px alpha(black, 0.12);
+}
+window.csd:backdrop {
+  box-shadow: 0 0 0 1px alpha(${gold_lo}, 0.45), 0 2px 6px 2px transparent,
+              0 2px 6px 2px alpha(black, 0.12);
+}
+
+/* ---- dialogs ---------------------------------------------------------------- */
+window.dialog.message .titlebar,
+window.messagedialog .titlebar {
+  background-image: none;
+}
+window.dialog.message label.title,
+window.messagedialog label.title {
+  font-family: "EB Garamond", "Linux Libertine O", serif;
+  font-size: 1.25em;
+}

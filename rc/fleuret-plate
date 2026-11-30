@@ -1,0 +1,36 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# fleuret-plate boot|shutdown — choose GRUB's plate for the next boot.
+#
+# On the 29th of the month (the 28th in a February without a 29th) GRUB
+# shows the Saint-Michel plate; on 29 September, the grand one. GRUB
+# cannot read a calendar, so the choice is made here: at boot for today,
+# and at shutdown for the next boot (after five in the evening, that is
+# assumed to be tomorrow).
+
+THEME=/boot/grub/themes/fleuret
+[ -d "$THEME" ] || exit 0
+
+plate_for() {   # plate_for YYYY-MM-DD -> plate | saint-michel | saint-michel-grand
+	local day month last
+	day=$(date -d "$1" +%d) month=$(date -d "$1" +%m)
+	last=$(date -d "$(date -d "$1" +%Y-%m-01) +1 month -1 day" +%d)
+	if [ "$day" = 29 ] || { [ "$day" = 28 ] && [ "$last" = 28 ]; }; then
+		[ "$month" = 09 ] && echo saint-michel-grand || echo saint-michel
+	else
+		echo plate
+	fi
+}
+
+case ${1:-boot} in
+	shutdown)
+		when=$(date +%F)
+		[ "$(date +%H)" -ge 17 ] && when=$(date -d tomorrow +%F)
+		;;
+	*) when=$(date +%F) ;;
+esac
+want=$(plate_for "$when")
+src="$THEME/background-$want.png"
+[ -f "$src" ] || exit 0
+cmp -s "$src" "$THEME/background.png" || cp "$src" "$THEME/background.png"

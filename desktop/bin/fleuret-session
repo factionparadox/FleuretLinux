@@ -1,0 +1,23 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# fleuret-session — start the Fleuret desktop (MangoWM) from a tty login.
+export XDG_SESSION_TYPE=wayland
+export XDG_CURRENT_DESKTOP=mango:wlroots
+export XDG_SESSION_DESKTOP=mango
+export MOZ_ENABLE_WAYLAND=1
+export QT_QPA_PLATFORM="wayland;xcb"
+export QT_WAYLAND_DISABLE_WINDOWDECORATION=1
+export GDK_BACKEND=wayland,x11
+export SDL_VIDEODRIVER=wayland
+export _JAVA_AWT_WM_NONREPARENTING=1
+export ELECTRON_OZONE_PLATFORM_HINT=auto
+
+if [ -z "$XDG_RUNTIME_DIR" ]; then
+	# elogind's PAM module normally sets this; be safe if it did not.
+	XDG_RUNTIME_DIR=/tmp/xdg-runtime-$(id -u)
+	mkdir -m 0700 "$XDG_RUNTIME_DIR" 2>/dev/null
+	export XDG_RUNTIME_DIR
+fi
+
+mkdir -p "$HOME/.cache/fleuret"
+exec dbus-run-session -- mango >"$HOME/.cache/fleuret/session.log" 2>&1

@@ -1,0 +1,17 @@
+description="A drop-in replacement for the wlroots scene API with blur, shadows and rounded corners"
+url="https://github.com/wlrfx/scenefx"
+packager="Fleuret Linux"
+maintainer="wlrfx"
+
+name=scenefx
+version=0.5
+release=1
+source=(https://github.com/wlrfx/scenefx/archive/$version/scenefx-$version.tar.gz)
+makedepends=(meson ninja wlroots wayland wayland-protocols mesa xorg-libdrm xorg-pixman)
+
+build() {
+	cd scenefx-$version
+	meson setup build --prefix=/usr --buildtype=release -Dexamples=false
+	ninja -C build
+	DESTDIR=$PKG ninja -C build install
+}

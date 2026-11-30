@@ -1,0 +1,33 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# /etc/rc.d/piquet — the guard that runs systemd unit files.
+# Enable units with:  piquet enable --now NetworkManager
+
+. /etc/rc.functions
+PIDFILE=/run/piquet/piquet.pid
+
+case $1 in
+start)
+	pid_alive $PIDFILE && exit 0
+	mkdir -p /run/piquet /var/log/piquet
+	setsid /usr/bin/piquet daemon </dev/null >>/var/log/piquet/piquet.log 2>&1 &
+	n=0
+	until piquet status >/dev/null 2>&1; do
+		[ $n -ge 300 ] && { warn "piquet took too long to come up"; exit 1; }
+		sleep 0.1; n=$((n + 1))
+	done
+	;;
+stop)
+	piquet shutdown 2>/dev/null
+	stop_pidfile $PIDFILE 100
+	;;
+restart)
+	$0 stop; $0 start
+	;;
+status)
+	piquet status
+	;;
+*)
+	echo "usage: $0 start|stop|restart|status"; exit 2
+	;;
+esac

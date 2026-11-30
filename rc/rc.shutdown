@@ -1,0 +1,51 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# /etc/rc.shutdown — runlevels 0 and 6: stand everyone down, newest first.
+
+. /etc/rc.functions
+. /etc/rc.conf
+
+RUNLEVEL=${RUNLEVEL:-$(runlevel 2>/dev/null | cut -d' ' -f2)}
+
+[ -x /etc/rc.local.shutdown ] && /etc/rc.local.shutdown
+
+# Services in reverse; piquet stops its units in reverse start order too.
+i=${#SERVICES[@]}
+while [ "$i" -gt 0 ]; do
+	i=$((i - 1))
+	svc=${SERVICES[$i]}
+	[ -x "/etc/rc.d/$svc" ] && "/etc/rc.d/$svc" stop
+done
+
+command -v fleuret-plate >/dev/null && ! is_live && fleuret-plate shutdown
+
+step "Saving the clock"
+if [ "$HARDWARECLOCK" = "localtime" ]; then
+	hwclock --systohc --localtime 2>/dev/null
+else
+	hwclock --systohc --utc 2>/dev/null
+fi
+
+step "Asking the remaining processes to leave"
+/usr/lib/sysvinit/killall5 -15
+sleep 2
+/usr/lib/sysvinit/killall5 -9
+
+udevadm control --exit 2>/dev/null
+
+if ! is_live; then
+	step "Unmounting"
+	swapoff -a 2>/dev/null
+	sync
+	umount -a -r -t nosysfs,noproc,nodevtmpfs,notmpfs,nocgroup2,noefivarfs 2>/dev/null
+	mount -n -o remount,ro / 2>/dev/null
+fi
+sync
+
+if [ "$RUNLEVEL" = "0" ]; then
+	step "Bonne nuit"
+	/usr/lib/sysvinit/halt -d -f -i -p
+else
+	step "À bientôt"
+	/usr/lib/sysvinit/reboot -d -f -i
+fi

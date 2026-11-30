@@ -1,0 +1,15 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# /etc/rc.live — run by /etc/rc when Fleuret boots from its live medium.
+. /etc/rc.functions
+LIVE_USER=fleuret
+
+if ! id "$LIVE_USER" >/dev/null 2>&1; then
+	useradd -m -G wheel,audio,video,input,users -s /usr/bin/bash -c "Fleuret" "$LIVE_USER"
+fi
+passwd -d "$LIVE_USER" >/dev/null 2>&1
+echo "$LIVE_USER ALL=(ALL:ALL) NOPASSWD: ALL" > /etc/sudoers.d/90-live
+chmod 440 /etc/sudoers.d/90-live
+echo "$LIVE_USER" > /run/fleuret/autologin
+hostname fleuret-live
+step "Live session ready: bienvenue"

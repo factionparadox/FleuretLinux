@@ -1,0 +1,7 @@
+#!/bin/sh
+# GRUB reads its theme from /boot; keep a copy there.
+mkdir -p /boot/grub/themes
+rm -rf /boot/grub/themes/fleuret
+cp -a /usr/share/grub/themes/fleuret /boot/grub/themes/fleuret
+command -v fleuret-plate >/dev/null && fleuret-plate boot >/dev/null 2>&1
+true

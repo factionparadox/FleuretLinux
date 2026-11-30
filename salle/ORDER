@@ -1,0 +1,18 @@
+# Build order for the salle collection (forge builds top to bottom).
+# Lines are port names; '#' starts a comment.
+sysvinit
+elogind
+piquet
+fleuret-rc
+font-eb-garamond
+wlroots
+scenefx
+mangowc
+swaybg
+cli11
+quickshell
+fleuret-art
+fleuret-gtk-theme
+fleuret-desktop
+salut
+fleuret-live

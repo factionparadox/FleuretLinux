@@ -1,0 +1,26 @@
+description="Fleuret's boot scripts: inittab, rc, rc.d services and the pkgadd rules that keep systemd off PID 1"
+url="https://github.com/factionparadox/FleuretLinux"
+packager="Fleuret Linux"
+maintainer="Fleuret Linux"
+
+name=fleuret-rc
+version=0.1.0
+release=1
+source=()
+run=(sysvinit elogind piquet dbus util-linux procps-ng kbd)
+
+build() {
+	F=${FLEURET:-/fleuret}
+	install -Dm644 $F/rc/inittab        $PKG/etc/inittab
+	install -Dm644 $F/rc/rc.conf        $PKG/etc/rc.conf
+	install -Dm644 $F/rc/rc.functions   $PKG/etc/rc.functions
+	for s in rc rc.multi rc.shutdown rc.single; do
+		install -Dm755 $F/rc/$s $PKG/etc/$s
+	done
+	for s in $F/rc/rc.d/*; do
+		install -Dm755 $s $PKG/etc/rc.d/$(basename $s)
+	done
+	install -Dm644 $F/rootfs/etc/fleuret/pkgadd.rules $PKG/usr/share/fleuret/pkgadd.rules
+	install -Dm755 $F/rc/getty $PKG/usr/lib/fleuret/getty
+	install -Dm755 $F/rc/fleuret-plate $PKG/usr/bin/fleuret-plate
+}

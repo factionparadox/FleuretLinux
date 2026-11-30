@@ -1,0 +1,47 @@
+description="Seats, sessions and power for a system without systemd as PID 1"
+url="https://github.com/elogind/elogind"
+packager="Fleuret Linux"
+maintainer="Sven Eden"
+
+name=elogind
+version=257.16
+release=1
+source=(https://github.com/elogind/elogind/archive/v$version/elogind-$version.tar.gz)
+makedepends=(meson ninja gperf python-jinja libcap pam acl dbus polkit util-linux gettext m4 systemd)
+
+build() {
+	cd elogind-$version
+	meson setup build \
+		--prefix=/usr \
+		--sysconfdir=/etc \
+		--localstatedir=/var \
+		--libexecdir=/usr/lib \
+		--buildtype=release \
+		-Dmode=release \
+		-Dcgroup-controller=elogind \
+		-Ddefault-hierarchy=unified \
+		-Dhalt-path=/usr/lib/sysvinit/halt \
+		-Dpoweroff-path=/usr/lib/sysvinit/poweroff \
+		-Dreboot-path=/usr/lib/sysvinit/reboot \
+		-Dnologin-path=/usr/bin/nologin \
+		-Dpamlibdir=/usr/lib/security \
+		-Dpamconfdir=/etc/pam.d \
+		-Ddbuspolicydir=/usr/share/dbus-1/system.d \
+		-Ddbussystemservicedir=/usr/share/dbus-1/system-services \
+		-Dman=disabled -Dhtml=disabled -Dtests=false \
+		-Dselinux=disabled -Dsmack=false -Daudit=disabled \
+		-Dpolkit=enabled -Dacl=enabled -Dutmp=true
+	ninja -C build
+	DESTDIR=$PKG ninja -C build install
+
+	# systemd (kept as a library package) already ships these with the
+	# same contents and names; its loginctl and rules speak to elogind
+	# over the same org.freedesktop.login1 interface.
+	rm -f $PKG/usr/bin/loginctl $PKG/usr/bin/busctl
+	rm -rf $PKG/usr/share/dbus-1/system.d/org.freedesktop.login1.conf \
+	       $PKG/usr/share/dbus-1/system-services/org.freedesktop.login1.service \
+	       $PKG/usr/share/polkit-1/actions/org.freedesktop.login1.policy \
+	       $PKG/usr/lib/udev $PKG/usr/share/bash-completion $PKG/usr/share/zsh \
+	       $PKG/usr/share/factory
+	true
+}

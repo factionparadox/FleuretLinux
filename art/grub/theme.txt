@@ -1,0 +1,37 @@
+# Fleuret Linux GRUB theme — an engraved plate; the menu sits in the cartouche.
+title-text: ""
+desktop-image: "background.png"
+desktop-image-scale-method: "stretch"
+desktop-color: "#EADFC4"
+terminal-font: "Fleuret Regular 18"
+terminal-box: ""
+
++ boot_menu {
+    left = 32%
+    top = 60%
+    width = 36%
+    height = 20%
+    item_font = "Fleuret Regular 24"
+    selected_item_font = "Fleuret Regular 24"
+    item_color = "#5A4A38"
+    selected_item_color = "#1F3A7A"
+    item_height = 36
+    item_padding = 10
+    item_spacing = 4
+    icon_width = 0
+    icon_height = 0
+    item_icon_space = 0
+    selected_item_pixmap_style = "select_*.png"
+    scrollbar = false
+}
+
++ label {
+    id = "__timeout__"
+    left = 0
+    top = 88%
+    width = 100%
+    align = "center"
+    font = "Fleuret Regular 18"
+    color = "#5A4A38"
+    text = "En route dans %d s"
+}

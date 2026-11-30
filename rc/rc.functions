@@ -1,0 +1,56 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# /etc/rc.functions — shared helpers for Fleuret's rc scripts.
+
+export PATH=/usr/bin:/usr/sbin:/bin:/sbin
+
+if [ -t 1 ] && [ "$(stty size 2>/dev/null | cut -d' ' -f2)" != "0" ]; then
+	GOLD="\033[38;5;179m"; BLUE="\033[38;5;25m"; RED="\033[38;5;124m"
+	DIM="\033[2m"; OFF="\033[0m"
+else
+	GOLD=""; BLUE=""; RED=""; DIM=""; OFF=""
+fi
+
+# Quiet boot: kernel 'quiet' on the command line keeps the ornament off.
+case " $(cat /proc/cmdline 2>/dev/null) " in
+	*" quiet "*) RC_QUIET=1 ;;
+	*) RC_QUIET= ;;
+esac
+
+step() {
+	[ -n "$RC_QUIET" ] && return 0
+	printf "${GOLD}\342\232\234${OFF} %s\n" "$*"
+}
+
+warn() {
+	printf "${RED}\342\234\227${OFF} %s\n" "$*" >&2
+}
+
+# is_live: true when booted from the ISO
+is_live() {
+	case " $(cat /proc/cmdline 2>/dev/null) " in
+		*" live "*) return 0 ;;
+	esac
+	[ -e /run/fleuret/live ]
+}
+
+# pidof_file FILE: echo the pid in FILE if that process is alive
+pid_alive() {
+	[ -f "$1" ] || return 1
+	_pid=$(cat "$1" 2>/dev/null)
+	[ -n "$_pid" ] && kill -0 "$_pid" 2>/dev/null
+}
+
+# stop_pidfile FILE [SECONDS]: TERM, wait, then KILL
+stop_pidfile() {
+	pid_alive "$1" || { rm -f "$1"; return 0; }
+	_pid=$(cat "$1")
+	kill -TERM "$_pid" 2>/dev/null
+	_n=0
+	while kill -0 "$_pid" 2>/dev/null && [ $_n -lt "${2:-50}" ]; do
+		sleep 0.1; _n=$((_n + 1))
+	done
+	kill -0 "$_pid" 2>/dev/null && kill -KILL "$_pid" 2>/dev/null
+	rm -f "$1"
+	return 0
+}

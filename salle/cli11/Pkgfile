@@ -1,0 +1,18 @@
+description="Command line parser for C++11 (header only; needed to build Quickshell)"
+url="https://github.com/CLIUtils/CLI11"
+packager="Fleuret Linux"
+maintainer="CLIUtils"
+
+name=cli11
+version=2.7.2
+release=1
+source=(https://github.com/CLIUtils/CLI11/archive/v$version/CLI11-$version.tar.gz)
+makedepends=(cmake ninja)
+
+build() {
+	cd CLI11-$version
+	cmake -B build -G Ninja -DCMAKE_INSTALL_PREFIX=/usr \
+		-DCLI11_BUILD_TESTS=OFF -DCLI11_BUILD_EXAMPLES=OFF -DCLI11_BUILD_DOCS=OFF
+	ninja -C build
+	DESTDIR=$PKG ninja -C build install
+}

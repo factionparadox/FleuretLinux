@@ -1,0 +1,27 @@
+description="Modular Wayland compositor library (0.20 series, for MangoWM)"
+url="https://gitlab.freedesktop.org/wlroots/wlroots"
+packager="Fleuret Linux"
+maintainer="wlroots contributors"
+
+name=wlroots
+version=0.20.2
+release=1
+source=(https://gitlab.freedesktop.org/wlroots/wlroots/-/releases/$version/downloads/wlroots-$version.tar.gz)
+makedepends=(meson ninja wayland wayland-protocols xorg-libdrm libinput libxkbcommon xorg-pixman mesa
+             libdisplay-info hwdata seatd lcms2 libxcb xcb-util-wm xcb-util-renderutil xorg-xwayland)
+
+build() {
+	cd wlroots-$version
+	meson setup build --prefix=/usr --buildtype=release \
+		-Dexamples=false \
+		-Dbackends=drm,libinput \
+		-Drenderers=gles2 \
+		-Dallocators=gbm \
+		-Dsession=enabled \
+		-Dxwayland=enabled \
+		-Dxcb-errors=disabled \
+		-Dcolor-management=enabled \
+		-Dlibliftoff=disabled
+	ninja -C build
+	DESTDIR=$PKG ninja -C build install
+}

@@ -1,0 +1,114 @@
+# Fleuret — the design
+
+## The idea
+
+Fleuret is a hyper-aesthete distribution in which the system itself is
+the art. It takes its look from Louis XV (Louis Quinze) furniture and
+ornament: the rocaille of Meissonnier's *Table d'appartement* and
+Mondon's plates, red-chalk console designs, gilt arabesque panels, and
+the mirror-and-mantel designs of the period. That means rocaille,
+brocade and marquetry, with asymmetry where rococo wants it.
+
+## The name
+
+A *fleuret* is a fencing foil. The word comes from the Italian
+*fioretto*, "little flower", after the bud-shaped button on the tip. A
+blade named after a flower carries the emblem, the motto and the One in
+a Million Dalek in a single word.
+
+Fencing names the parts of the system:
+
+* **salle**: the overlay repository (the fencing hall)
+* **piquet**: the unit runner (a picket guard, and the court card game,
+  which suits a distribution run on *cards*)
+* **salut**: the installer (the salute before a bout)
+* **Garde**: the military theme (the guard, and the on-guard stance)
+
+## The emblem and the motto
+
+The regimental mark is a dagger point-down, balanced on the top petal of
+a fleur-de-lis: strength resting on beauty, and held up by it.
+
+The motto is ***La beauté est une force***. It comes from the One in a
+Million Dalek (*Shadow of Humanity*), who wore flowers and was told by
+the Emperor that the flowers were dying, so beauty could not be
+strength. The motto is the answer to that.
+
+**The easter egg:** a single tiny flower tucked behind the dagger's left
+quillon, small enough to pass for scrollwork until you look closely. It
+appears only on the full-size emblem (the boot screen, the About panel
+and the Garde lock screen), never at launcher size.
+
+## The fleur-de-lis
+
+The fleur-de-lis is a recurring leitmotif that appears now and again,
+not on every surface:
+
+* full size on the boot screen
+* on the launcher
+* occasionally elsewhere: a notification cartouche, the About
+  watermark, the regimental colour, the repository's mark, the
+  checkbox tick
+
+Everywhere else, the rocaille, brocade and marquetry do the work, so the
+lily reads as a signature rather than as wallpaper.
+
+## Two dresses
+
+**La Cour** (the default): pale cream `#F4ECD8` for surfaces, bleu roi
+`#1F3A7A` for accents and the focused border, and old gold `#B08D3A` for
+every moulding and scroll. Title bars are paper brocade with a gilt rule
+beneath, sidebars are marquetry under a cream veil, and the selected
+row carries a gilt mark.
+
+**La Garde**: French military pomp, drawn from the 1er RPIMa and the
+Ancien Régime's Gardes françaises.
+* Colours: regimental blue `#1B2A55`, red facings `#A3232E`, white lace
+  `#F6F2E8` and gold lace `#C29A44`.
+* Amaranth `#8E2A55` (the regiment's beret) appears rarely: urgent
+  notifications, the lock screen's ribbon, the shutdown prompt.
+* The trophée d'armes: crossed colours (a white cross on blue powdered
+  with lilies), sabres, a drum and laurel, tied with an amaranth ribbon.
+* *Qui ose gagne* on the lock screen.
+* Notifications drop in from the top edge on a small canopy, which
+  folds away.
+
+Empire is part of the regiment's history and is fair game.
+
+## The plates
+
+* **Boot:** an engraved title plate. A double-ruled border, the emblem
+  in a cartouche, the name in spaced capitals, the motto in italic, and
+  plate captions in the corners (*Fleuret inv. et sculp.*, *Planche I*).
+* **Saint-Michel:** on the 29th of every month (the 28th in a February
+  without a 29th), GRUB shows the Saint-Michel plate. It appears
+  monthly so it isn't obscure.
+* **Saint-Michel, grand:** on 29 September, the real Saint-Michel day,
+  the plate gets a gilt border and the full motto: *La beauté est une
+  force · Qui ose gagne*. Nothing else is added.
+
+GRUB cannot read a calendar, so `fleuret-plate` chooses the plate at boot
+(for today) and at shutdown (for the next boot).
+
+## Art
+
+The art is Fleuret's own vector work, not pixel art, drawn from
+centuries-old public-domain sources. Every motif is generated in
+`art/tools`. Scrolls are integrated from a curvature function that is
+gentle in the middle and tightens exponentially at the ends, which is how
+a carver cuts a volute. Each motif can be inked four ways: gilt,
+engraved (with burin hatching), sanguine (red chalk) and Garde.
+
+## Technical shape
+
+* NuTyX binaries and cards for everything. NuTyX's `install-nutyx`
+  lays the base, and forge pins NuTyX's stable `os` collection.
+* sysvinit as PID 1, with CRUX-style `rc`, `rc.multi`, `rc.shutdown` and
+  `rc.d`.
+* systemd is kept only as a library and toolbox (libsystemd, libudev,
+  udevd, tmpfiles, sysusers), in the Devuan way. Its PID-1 entry points
+  are excluded by `pkgadd.conf`.
+* elogind for seats and sessions; `pam_systemd` becomes `pam_elogind`.
+* piquet runs unit files directly, so NuTyX's packages work unchanged.
+* The live and installed systems are the same image. salut copies the
+  squashfs to disk, then removes the live-only packages.

@@ -1,0 +1,17 @@
+description="Salut, the Fleuret installer: copies the live system to disk (removed after installing)"
+url="https://github.com/factionparadox/FleuretLinux"
+packager="Fleuret Linux"
+maintainer="Fleuret Linux"
+
+name=salut
+version=0.1.0
+release=1
+source=()
+run=(python python-gobject gtk4 gptfdisk dosfstools e2fsprogs btrfs-progs xfsprogs squashfs grub efibootmgr util-linux fleuret-art)
+
+build() {
+	F=${FLEURET:-/fleuret}/salut
+	install -Dm755 $F/salut $PKG/usr/bin/salut
+	install -Dm755 $F/salut-backend $PKG/usr/lib/salut/salut-backend
+	install -Dm644 $F/salut.desktop $PKG/usr/share/applications/salut.desktop
+}

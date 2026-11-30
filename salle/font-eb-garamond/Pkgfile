@@ -1,0 +1,17 @@
+description="EB Garamond, Georg Duffner's revival of Claude Garamont's types (OFL)"
+url="https://github.com/octaviopardo/EBGaramond12"
+packager="Fleuret Linux"
+maintainer="Georg Duffner, Octavio Pardo"
+
+name=font-eb-garamond
+version=106a4a6
+release=1
+_commit=106a4a6d377987459ae5e68673a4570f13b957fb
+source=(https://github.com/octaviopardo/EBGaramond12/archive/$_commit/EBGaramond12-$_commit.tar.gz)
+
+build() {
+	cd EBGaramond12-$_commit
+	install -d $PKG/usr/share/fonts/eb-garamond
+	find . -path '*/ttf/*.ttf' -exec install -m644 {} $PKG/usr/share/fonts/eb-garamond/ \;
+	install -Dm644 OFL.txt $PKG/usr/share/licenses/$name/OFL.txt 2>/dev/null || true
+}

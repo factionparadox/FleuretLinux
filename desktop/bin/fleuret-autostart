@@ -1,0 +1,34 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# fleuret-autostart — run once by MangoWM when the session begins.
+theme=$(cat "$HOME/.config/fleuret/theme" 2>/dev/null || echo cour)
+
+# sound: PipeWire with WirePlumber and the PulseAudio bridge
+if command -v pipewire >/dev/null; then
+	pipewire &
+	sleep 0.4
+	command -v wireplumber >/dev/null && wireplumber &
+	command -v pipewire-pulse >/dev/null && pipewire-pulse &
+fi
+
+# the wallpaper for the chosen theme
+fleuret-theme --wallpaper-only "$theme" &
+
+# authentication prompts (until Fleuret's own Quickshell agent lands)
+for agent in /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 \
+             /usr/libexec/polkit-gnome-authentication-agent-1; do
+	[ -x "$agent" ] && { "$agent" & break; }
+done
+
+# the Fleuret shell, when its Quickshell config is installed
+if command -v qs >/dev/null && [ -f /etc/xdg/quickshell/fleuret/shell.qml ]; then
+	qs -c fleuret &
+fi
+
+command -v xdg-user-dirs-update >/dev/null && xdg-user-dirs-update
+
+# anything else that wants to start with the session
+for f in /etc/xdg/fleuret/autostart.d/*.sh "$HOME"/.config/fleuret/autostart.d/*.sh; do
+	[ -x "$f" ] && "$f" &
+done
+wait

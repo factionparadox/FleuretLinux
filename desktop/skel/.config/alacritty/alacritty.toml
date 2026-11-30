@@ -1,0 +1,11 @@
+# Fleuret Linux — the colours follow fleuret-theme
+[general]
+import = ["~/.config/alacritty/theme.toml"]
+
+[font]
+size = 11.0
+normal = { family = "DejaVu Sans Mono", style = "Book" }
+
+[window]
+padding = { x = 14, y = 12 }
+decorations = "None"

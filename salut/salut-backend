@@ -1,0 +1,311 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# salut-backend CONFIG.json [--dry-run]
+#
+# The part of the Fleuret installer that runs as root. The window (salut)
+# writes a small JSON description of what to do; this script does it and
+# reports back one line at a time:
+#
+#   @progress 0.42 Copying the system
+#   @log      any detail worth keeping
+#   @done
+#   @error    what went wrong
+#
+# It copies the very image the live session is running from, so the
+# installed system is exactly the one you tried.
+
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+
+DRY = "--dry-run" in sys.argv
+TARGET = "/mnt/salut"
+LIVE_ONLY = ["fleuret-live", "salut"]
+
+# console keymap -> XKB layout, for the ones that differ
+XKB = {"uk": "gb", "fr-latin9": "fr", "de-latin1": "de", "es": "es", "it": "it",
+       "ru": "ru", "us": "us", "dvorak": "us(dvorak)", "fr": "fr", "de": "de",
+       "be-latin1": "be", "sv-latin1": "se", "no-latin1": "no", "dk-latin1": "dk",
+       "fi": "fi", "pl2": "pl", "pt-latin1": "pt", "br-abnt2": "br", "jp106": "jp"}
+
+
+def say(kind, text=""):
+    print("@%s %s" % (kind, text), flush=True)
+
+
+def progress(frac, text):
+    say("progress", "%.3f %s" % (frac, text))
+
+
+def run(cmd, *, check=True, input=None, quiet=False):
+    """Run a command (a list), logging it. In dry-run, only log."""
+    say("log", "$ " + " ".join(cmd))
+    if DRY:
+        return ""
+    r = subprocess.run(cmd, input=input, capture_output=True, text=True)
+    out = (r.stdout or "") + (r.stderr or "")
+    if out.strip() and not quiet:
+        for line in out.strip().splitlines()[-12:]:
+            say("log", "  " + line)
+    if check and r.returncode != 0:
+        raise RuntimeError("%s failed (%d)" % (cmd[0], r.returncode))
+    return r.stdout
+
+
+def chroot(cmd, **kw):
+    return run(["chroot", TARGET, "/usr/bin/env", "-i", "HOME=/root",
+                "PATH=/usr/bin:/usr/sbin", "LANG=C.UTF-8", "/usr/bin/bash", "-c", cmd], **kw)
+
+
+def part_name(disk, n):
+    base = os.path.basename(disk)
+    sep = "p" if re.search(r"\d$", base) else ""
+    return "%s%s%d" % (disk, sep, n)
+
+
+def uuid_of(dev):
+    if DRY:
+        return "DRY-RUN-UUID"
+    return subprocess.run(["blkid", "-s", "UUID", "-o", "value", dev],
+                          capture_output=True, text=True).stdout.strip()
+
+
+def efi_booted():
+    return os.path.isdir("/sys/firmware/efi")
+
+
+def find_image():
+    for p in ("/media/cdrom/boot/fleuret.sfs", "/boot/fleuret.sfs",
+              "/run/initramfs/medium/boot/fleuret.sfs"):
+        if os.path.exists(p):
+            return p
+    if DRY:
+        return "/media/cdrom/boot/fleuret.sfs"
+    raise RuntimeError("cannot find the system image (fleuret.sfs) on the live medium")
+
+
+# --------------------------------------------------------------------------
+
+def partition(cfg):
+    disk = cfg["disk"]
+    fs = cfg.get("filesystem", "ext4")
+    efi = efi_booted() or DRY
+    if cfg.get("mode", "erase") == "erase":
+        progress(0.02, "Preparing %s" % disk)
+        run(["swapoff", "-a"], check=False)
+        run(["wipefs", "-a", "-f", disk])
+        run(["sgdisk", "-Z", disk])
+        if efi:
+            run(["sgdisk", "-n1:0:+1G", "-t1:ef00", "-c1:FLEURET-EFI",
+                 "-n2:0:0", "-t2:8304", "-c2:Fleuret", disk])
+        else:
+            run(["sgdisk", "-n1:0:+2M", "-t1:ef02", "-c1:BIOS",
+                 "-n2:0:0", "-t2:8304", "-c2:Fleuret", disk])
+        run(["partprobe", disk], check=False)
+        run(["udevadm", "settle"], check=False)
+        time.sleep(0 if DRY else 1)
+        esp = part_name(disk, 1) if efi else None
+        root = part_name(disk, 2)
+        if esp:
+            run(["mkfs.vfat", "-F", "32", "-n", "FLEURETEFI", esp])
+    else:
+        root = cfg["root"]
+        esp = cfg.get("esp")
+        if esp and cfg.get("format_esp"):
+            run(["mkfs.vfat", "-F", "32", "-n", "FLEURETEFI", esp])
+    progress(0.06, "Making the %s file system" % fs)
+    mk = {"ext4": ["mkfs.ext4", "-F", "-L", "fleuret"],
+          "btrfs": ["mkfs.btrfs", "-f", "-L", "fleuret"],
+          "xfs": ["mkfs.xfs", "-f", "-L", "fleuret"]}[fs]
+    run(mk + [root])
+    return root, esp
+
+
+def mount_target(root, esp, fs):
+    os.makedirs(TARGET, exist_ok=True)
+    opts = {"btrfs": "compress=zstd:2,noatime", "ext4": "noatime", "xfs": "noatime"}[fs]
+    run(["mount", "-o", opts, root, TARGET])
+    if esp:
+        if not DRY:
+            os.makedirs(TARGET + "/boot/efi", exist_ok=True)
+        run(["mount", esp, TARGET + "/boot/efi"])
+
+
+def copy_system():
+    img = find_image()
+    progress(0.1, "Copying the system")
+    if DRY:
+        say("log", "$ unsquashfs -f -d %s %s" % (TARGET, img))
+        return
+    # unsquashfs -percentage prints a bare number per update
+    proc = subprocess.Popen(["unsquashfs", "-f", "-percentage", "-d", TARGET, img],
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    last = -1
+    for line in proc.stdout:
+        line = line.strip()
+        if line.isdigit():
+            pc = int(line)
+            if pc != last:
+                last = pc
+                progress(0.1 + 0.6 * pc / 100, "Copying the system")
+        elif line:
+            say("log", line)
+    if proc.wait() != 0:
+        raise RuntimeError("copying the system image failed")
+    for d in ("dev", "proc", "sys", "run", "tmp", "mnt", "media", "srv", "boot/efi"):
+        os.makedirs(os.path.join(TARGET, d), exist_ok=True)
+    os.chmod(TARGET + "/tmp", 0o1777)
+
+
+def bind_mounts():
+    for src, dst, extra in (("/dev", "dev", ["--bind"]), ("/dev/pts", "dev/pts", ["--bind"]),
+                            ("proc", "proc", ["-t", "proc"]), ("sysfs", "sys", ["-t", "sysfs"]),
+                            ("tmpfs", "run", ["-t", "tmpfs"])):
+        run(["mount"] + extra + [src, os.path.join(TARGET, dst)])
+    if efi_booted():
+        run(["mount", "-t", "efivarfs", "efivarfs", TARGET + "/sys/firmware/efi/efivars"],
+            check=False)
+
+
+def write(path, text, mode=0o644):
+    full = TARGET + path
+    say("log", "write " + path)
+    if DRY:
+        return
+    os.makedirs(os.path.dirname(full), exist_ok=True)
+    with open(full, "w") as f:
+        f.write(text)
+    os.chmod(full, mode)
+
+
+def configure(cfg, root, esp):
+    fs = cfg.get("filesystem", "ext4")
+    progress(0.72, "Writing the file system table")
+    lines = ["# /etc/fstab — written by salut, the Fleuret installer",
+             "UUID=%s  /  %s  %s  0 1" % (uuid_of(root), fs,
+                                         {"btrfs": "compress=zstd:2,noatime",
+                                          "ext4": "noatime", "xfs": "noatime"}[fs])]
+    if esp:
+        lines.append("UUID=%s  /boot/efi  vfat  umask=0077,noatime  0 2" % uuid_of(esp))
+    swap = int(cfg.get("swap_gb", 0))
+    if swap > 0:
+        progress(0.74, "Making a %d GB swap file" % swap)
+        if fs == "btrfs":
+            run(["btrfs", "filesystem", "mkswapfile", "--size", "%dg" % swap,
+                 TARGET + "/swapfile"])
+        else:
+            run(["fallocate", "-l", "%dG" % swap, TARGET + "/swapfile"])
+            run(["chmod", "600", TARGET + "/swapfile"])
+            run(["mkswap", TARGET + "/swapfile"])
+        lines.append("/swapfile  none  swap  defaults  0 0")
+    lines.append("tmpfs  /tmp  tmpfs  nosuid,nodev,mode=1777  0 0")
+    write("/etc/fstab", "\n".join(lines) + "\n")
+
+    progress(0.76, "Setting the place and the hour")
+    host = cfg.get("hostname", "fleuret")
+    keymap = cfg.get("keymap", "us")
+    tz = cfg.get("timezone", "UTC")
+    write("/etc/hostname", host + "\n")
+    chroot("sed -i -e 's|^HOSTNAME=.*|HOSTNAME=\"%s\"|' -e 's|^KEYMAP=.*|KEYMAP=\"%s\"|' "
+           "-e 's|^TIMEZONE=.*|TIMEZONE=\"%s\"|' /etc/rc.conf" % (host, keymap, tz))
+    chroot("ln -sfn /usr/share/zoneinfo/%s /etc/localtime" % tz)
+    lang = cfg.get("locale", "en_GB.UTF-8")
+    write("/etc/locale.conf", "LANG=%s\n" % lang)
+    write("/etc/profile.d/locale.sh", "export LANG=%s\n" % lang)
+    loc, _, charset = lang.partition(".")
+    chroot("localedef -i %s -f %s %s 2>/dev/null || true" % (loc, charset or "UTF-8", lang),
+           check=False)
+    write("/etc/mango/keyboard.conf",
+          "# written by salut\nxkb_rules_layout=%s\n" % XKB.get(keymap, keymap))
+
+    progress(0.8, "Welcoming %s" % cfg["user"]["name"])
+    u = cfg["user"]
+    groups = "audio,video,input,users" + (",wheel" if u.get("admin", True) else "")
+    chroot("useradd -m -G %s -s /usr/bin/bash -c %s %s" % (
+        groups, shq(u.get("full_name", u["name"])), u["name"]))
+    run(["chroot", TARGET, "/usr/sbin/chpasswd"],
+        input="%s:%s\n" % (u["name"], u["password"]), quiet=True)
+    chroot("passwd -l root >/dev/null")
+    if u.get("autologin"):
+        write("/etc/fleuret/autologin", u["name"] + "\n")
+    theme = cfg.get("theme", "cour")
+    home = "/home/" + u["name"]
+    chroot("HOME=%s USER=%s fleuret-theme %s >/dev/null 2>&1; chown -R %s: %s/.config"
+           % (home, u["name"], theme, u["name"], home), check=False)
+
+    progress(0.84, "Removing the live session's helpers")
+    chroot("pkgrm %s 2>/dev/null || true" % " ".join(LIVE_ONLY), check=False)
+    chroot("rm -f /etc/sudoers.d/90-live /etc/machine-id /var/lib/dbus/machine-id")
+    chroot("userdel -r fleuret 2>/dev/null || true", check=False)
+
+
+def shq(s):
+    return "'" + s.replace("'", "'\\''") + "'"
+
+
+def bootloader(cfg, esp):
+    progress(0.88, "Installing the boot loader")
+    if efi_booted() or (DRY and esp):
+        chroot("grub-install --target=x86_64-efi --efi-directory=/boot/efi "
+               "--bootloader-id=Fleuret --recheck")
+        # a copy in the fallback path too, for firmware that forgets entries
+        chroot("grub-install --target=x86_64-efi --efi-directory=/boot/efi --removable")
+    else:
+        chroot("grub-install --target=i386-pc %s" % cfg["disk"])
+    chroot("mkdir -p /boot/grub/themes && rm -rf /boot/grub/themes/fleuret && "
+           "cp -a /usr/share/grub/themes/fleuret /boot/grub/themes/fleuret")
+    chroot("fleuret-plate boot || true", check=False)
+    progress(0.94, "Writing the boot menu")
+    chroot("grub-mkconfig -o /boot/grub/grub.cfg")
+
+
+def unmount():
+    for m in ("sys/firmware/efi/efivars", "run", "sys", "proc", "dev/pts", "dev",
+              "boot/efi", ""):
+        path = os.path.join(TARGET, m).rstrip("/")
+        if DRY or os.path.ismount(path):
+            run(["umount", "-l", path], check=False)
+
+
+def main():
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    if not args:
+        print(__doc__ if __doc__ else "usage: salut-backend CONFIG.json [--dry-run]")
+        return 2
+    with open(args[0]) as f:
+        cfg = json.load(f)
+    if not DRY:
+        os.unlink(args[0])   # it holds a password; read once, then gone
+    if not DRY and os.geteuid() != 0:
+        say("error", "salut-backend must run as root")
+        return 1
+    for key in ("disk", "user"):
+        if key not in cfg and not (key == "disk" and cfg.get("mode") == "manual"):
+            say("error", "missing %s in the configuration" % key)
+            return 1
+    try:
+        fs = cfg.get("filesystem", "ext4")
+        root, esp = partition(cfg)
+        mount_target(root, esp, fs)
+        copy_system()
+        bind_mounts()
+        configure(cfg, root, esp)
+        bootloader(cfg, esp)
+        progress(0.98, "Tidying up")
+        run(["sync"])
+        unmount()
+        progress(1.0, "Fleuret is installed")
+        say("done")
+        return 0
+    except (RuntimeError, OSError, KeyError, subprocess.SubprocessError) as e:
+        say("error", str(e))
+        unmount()
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

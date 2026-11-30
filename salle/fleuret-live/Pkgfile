@@ -1,0 +1,16 @@
+description="Fleuret's live session: the live user, autologin and the installer at the door (removed on install)"
+url="https://github.com/factionparadox/FleuretLinux"
+packager="Fleuret Linux"
+maintainer="Fleuret Linux"
+
+name=fleuret-live
+version=0.1.0
+release=1
+source=()
+run=(fleuret-rc salut)
+
+build() {
+	F=${FLEURET:-/fleuret}/live
+	install -Dm755 $F/rc.live $PKG/etc/rc.live
+	install -Dm755 $F/50-salut.sh $PKG/etc/xdg/fleuret/autostart.d/50-salut.sh
+}

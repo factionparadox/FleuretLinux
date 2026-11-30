@@ -1,0 +1,24 @@
+/* Fleuret — the launcher, cour */
+window {
+  background-color: #F4ECD8;
+  border: 2px solid #B08D3A;
+  border-radius: 6px;
+  font-family: "EB Garamond", "Linux Libertine O", serif;
+  font-size: 16px;
+}
+#outer-box { margin: 14px; }
+#input {
+  background-color: #FCF8EE;
+  color: #2B2118;
+  border: 1px solid #B08D3A;
+  border-radius: 4px;
+  padding: 6px 10px;
+  margin-bottom: 10px;
+}
+#entry { padding: 6px 8px; border-radius: 3px; }
+#entry:selected {
+  background-color: #1F3A7A;
+  box-shadow: inset 3px 0 #B08D3A;
+}
+#text { color: #2B2118; }
+#text:selected { color: #F4ECD8; }

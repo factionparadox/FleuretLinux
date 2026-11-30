@@ -1,0 +1,27 @@
+description="Quickshell: a QtQuick toolkit for building desktop shells (Fleuret's bar, panels and lock screen)"
+url="https://quickshell.org"
+packager="Fleuret Linux"
+maintainer="outfoxxed"
+
+name=quickshell
+version=0.3.2
+release=1
+source=(https://git.outfoxxed.me/quickshell/quickshell/archive/v$version.tar.gz)
+makedepends=(cmake ninja qt6-base qt6-declarative qt6-wayland qt6-svg qt6-shadertools
+             wayland wayland-protocols jemalloc cli11 pipewire pam polkit mesa xorg-libdrm libxcb)
+
+build() {
+	cd quickshell
+	cmake -B build -G Ninja \
+		-DCMAKE_BUILD_TYPE=RelWithDebInfo \
+		-DCMAKE_INSTALL_PREFIX=/usr \
+		-DDISTRIBUTOR="Fleuret Linux (salle)" \
+		-DCRASH_REPORTER=OFF \
+		-DUSE_JEMALLOC=ON \
+		-DSERVICE_PAM=ON \
+		-DSERVICE_POLKIT=ON \
+		-DSERVICE_PIPEWIRE=ON \
+		-DINSTALL_QML_PREFIX=lib/qt6/qml
+	ninja -C build
+	DESTDIR=$PKG ninja -C build install
+}

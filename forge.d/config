@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# forge.d/config — what goes into a Fleuret image. Sourced by ./forge.
+# Override any of these in forge.local (same syntax, not tracked by git).
+
+FLEURET_VERSION="0.1"
+FLEURET_CODENAME="Meissonnier"
+
+# NuTyX binary mirror and the install-nutyx script, pinned to the commit
+# the current 'nutyx' package was built from.
+NUTYX_URL="https://download.nutyx.org"
+NUTYX_GIT="https://github.com/NuTyX/nutyx"
+NUTYX_COMMIT="1e19f5c84f5d6b8691e579371a958543f1231638"
+
+# NuTyX marks its current base as RELEASE_TYPE=testing; "" pins the
+# stable 'os' collection (set "testing" to follow os-testing instead).
+NUTYX_RELEASE_TYPE=""
+
+# Where the work happens (inside the repo by default; needs ~25 GB)
+WORK="${WORK:-$REPO/work}"
+ROOTFS="$WORK/rootfs"
+SALLE_OUT="$WORK/salle-packages"
+ISO_STAGE="$WORK/iso"
+OUT="${OUT:-$REPO/out}"
+ISO_LABEL="FLEURET"
+
+# Extra NuTyX collections beside os, apps, kernels and ncbu
+EXTRA_COLLECTIONS="gnome"
+
+# ---------------------------------------------------------------- packages
+PKGS_SYSTEM="sudo nano vim less file man-db bash-completion htop fastfetch
+iproute2 kbd tzdata make-ca wget git openssh unzip zip xz zstd cryptsetup
+lvm2 mdadm btrfs-progs xfsprogs e2fsprogs dosfstools gptfdisk parted mtools
+efibootmgr grub os-prober cpio busybox squashfs libisoburn syslinux rsync
+python python-gobject python-cairo iucode-tool"
+
+# Framework 13 Pro: Intel (i915/xe, iwlwifi, IPU, VPU, SST audio) and AMD
+# (amdgpu, PMF, XDNA, MediaTek Wi-Fi) boards, plus common Bluetooth.
+PKGS_FIRMWARE="i915-firmware xe-firmware iwlwifi-firmware intel_vpu-firmware
+intel-ipu6-isys-firmware intel-ipu7-isys-firmware snd_intel_sst_core-firmware
+amdgpu-firmware amd_pmf-firmware amdxdna-firmware microcode_amd-firmware
+mt7922-firmware mt7925-firmware btusb-firmware btmtk-firmware rtw89-firmware
+ath12k-firmware qca-firmware"
+
+PKGS_DESKTOP="networkmanager network-manager-applet wpa-supplicant bluez
+blueman pipewire alsa-utils polkit polkit-gnome udisks2 gvfs upower
+power-profiles-daemon acpid xdg-desktop-portal xdg-desktop-portal-gtk
+xdg-user-dirs xdg-utils gtk3 gtk4 libadwaita adwaita-icon-theme
+papirus-icon-theme hicolor-icon-theme noto-fonts noto-fonts-emoji
+ttf-linux-libertine dejavu-ttf alacritty wofi firefox thunar mousepad loupe
+papers playerctl qt6-base qt6-declarative qt6-wayland qt6-svg qt6-shadertools
+xorg-xwayland seatd mesa vulkan-icd-loader cjson pcre2 pango cairo
+gdk-pixbuf librsvg jemalloc"
+
+# Units piquet starts at boot (NuTyX packages ship these unit files)
+PIQUET_ENABLE="NetworkManager.service bluetooth.service upower.service
+power-profiles-daemon.service polkit.service polkit-agent-helper.socket
+udisks2.service acpid.service"
+
+# The live session's user (no password; sudo without one)
+LIVE_USER="fleuret"

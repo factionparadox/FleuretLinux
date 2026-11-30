@@ -1,0 +1,671 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""
+Fleuret art kit — the ornament as code.
+
+Every motif is a function returning SVG markup in its own coordinate
+space, so the same shapes can be inked two ways:
+
+  gilt      old gold with a burnished gradient and a dark edge (Cour UI)
+  engraved  ink line work with hatching, on cream paper (plates)
+  sanguine  red chalk line on paper (the drawing mood)
+  garde     gold on regimental blue, with amaranth accents
+
+Run `python3 art/tools/build.py` to write art/src/*.svg and art/png/*.png.
+"""
+
+import json
+import math
+import os
+import re
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+with open(os.path.join(HERE, "..", "palette.json")) as f:
+    PALETTE = json.load(f)
+C = PALETTE["cour"]
+G = PALETTE["garde"]
+
+
+# --------------------------------------------------------------------------
+# geometry helpers
+# --------------------------------------------------------------------------
+
+def fmt(v):
+    s = "%.2f" % v
+    s = s.rstrip("0").rstrip(".")
+    return "0" if s in ("-0", "") else s
+
+
+def pt(x, y):
+    return "%s,%s" % (fmt(x), fmt(y))
+
+
+def mirror_path(d, cx):
+    """Mirror an absolute-coordinate path (M/C/L/Q/Z only) about x=cx."""
+    return transform_path(d, lambda x, y: (2 * cx - x, y))
+
+
+def transform_path(d, fn):
+    out = []
+    tokens = re.findall(r"[A-Za-z]|-?\d*\.?\d+(?:e-?\d+)?", d)
+    i = 0
+    while i < len(tokens):
+        t = tokens[i]
+        if t.isalpha():
+            out.append(t)
+            i += 1
+            continue
+        x, y = fn(float(tokens[i]), float(tokens[i + 1]))
+        out.append(pt(x, y))
+        i += 2
+    return " ".join(out)
+
+
+def catmull(points, closed=False):
+    """Smooth path through points (Catmull-Rom -> cubic Bézier)."""
+    if len(points) < 2:
+        return ""
+    pts = list(points)
+    if closed:
+        pts = [pts[-1]] + pts + [pts[0], pts[1]]
+    else:
+        pts = [pts[0]] + pts + [pts[-1]]
+    d = "M" + pt(*pts[1])
+    for i in range(1, len(pts) - 2):
+        p0, p1, p2, p3 = pts[i - 1], pts[i], pts[i + 1], pts[i + 2]
+        c1 = (p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6)
+        c2 = (p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6)
+        d += " C" + pt(*c1) + " " + pt(*c2) + " " + pt(*p2)
+    if closed:
+        d += " Z"
+    return d
+
+
+def ribbon(spine, widths, cap_round=True):
+    """A filled, tapering stroke along a polyline spine.
+
+    spine: list of (x, y); widths: list of half-widths, same length.
+    Returns a closed smooth path — the basis of every scroll and stem,
+    because engraved ornament swells and thins like a burin cut.
+    """
+    left, right = [], []
+    n = len(spine)
+    for i in range(n):
+        x, y = spine[i]
+        if i == 0:
+            dx, dy = spine[1][0] - x, spine[1][1] - y
+        elif i == n - 1:
+            dx, dy = x - spine[i - 1][0], y - spine[i - 1][1]
+        else:
+            dx = spine[i + 1][0] - spine[i - 1][0]
+            dy = spine[i + 1][1] - spine[i - 1][1]
+        L = math.hypot(dx, dy) or 1
+        nx, ny = -dy / L, dx / L
+        w = widths[i]
+        left.append((x + nx * w, y + ny * w))
+        right.append((x - nx * w, y - ny * w))
+    pts = left + right[::-1]
+    return catmull(pts, closed=True)
+
+
+def spiral(cx, cy, r0, r1, a0, a1, steps=40):
+    """Points of a logarithmic-ish spiral from radius r0 at angle a0 to r1 at a1."""
+    out = []
+    for i in range(steps + 1):
+        t = i / steps
+        a = a0 + (a1 - a0) * t
+        r = r0 * (r1 / r0) ** t
+        out.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    return out
+
+
+def lerp(a, b, t):
+    return a + (b - a) * t
+
+
+def taper(n, w0, wmax, w1, peak=0.45):
+    """Half-widths that swell from w0 to wmax at `peak` then thin to w1."""
+    out = []
+    for i in range(n):
+        t = i / max(1, n - 1)
+        if t <= peak:
+            u = t / peak
+            out.append(lerp(w0, wmax, math.sin(u * math.pi / 2)))
+        else:
+            u = (t - peak) / (1 - peak)
+            out.append(lerp(wmax, w1, 1 - math.cos(u * math.pi / 2)))
+    return out
+
+
+# --------------------------------------------------------------------------
+# inks (fills, strokes and defs)
+# --------------------------------------------------------------------------
+
+def defs_gilt(prefix="g"):
+    return f"""
+  <linearGradient id="{prefix}-gold" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#F7E7B4"/>
+    <stop offset="0.28" stop-color="{C['or_clair']}"/>
+    <stop offset="0.55" stop-color="{C['or_vieux']}"/>
+    <stop offset="0.8" stop-color="#94742C"/>
+    <stop offset="1" stop-color="{C['or_sombre']}"/>
+  </linearGradient>
+  <linearGradient id="{prefix}-gold-v" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#F7E7B4"/>
+    <stop offset="0.4" stop-color="{C['or_clair']}"/>
+    <stop offset="0.7" stop-color="{C['or_vieux']}"/>
+    <stop offset="1" stop-color="{C['or_sombre']}"/>
+  </linearGradient>
+  <linearGradient id="{prefix}-steel" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#8E959E"/>
+    <stop offset="0.42" stop-color="#F4F6F8"/>
+    <stop offset="0.5" stop-color="#C8CCD2"/>
+    <stop offset="1" stop-color="#6B727B"/>
+  </linearGradient>
+  <filter id="{prefix}-emboss" x="-10%" y="-10%" width="120%" height="120%">
+    <feGaussianBlur in="SourceAlpha" stdDeviation="0.6" result="b"/>
+    <feSpecularLighting in="b" surfaceScale="2.2" specularConstant="0.9"
+        specularExponent="22" lighting-color="#FFF6D8" result="s">
+      <feDistantLight azimuth="225" elevation="48"/>
+    </feSpecularLighting>
+    <feComposite in="s" in2="SourceAlpha" operator="in" result="s2"/>
+    <feComposite in="SourceGraphic" in2="s2" operator="arithmetic" k1="0" k2="1" k3="0.55" k4="0"/>
+  </filter>
+  <filter id="{prefix}-shadow" x="-20%" y="-20%" width="140%" height="140%">
+    <feGaussianBlur in="SourceAlpha" stdDeviation="1.4"/>
+    <feOffset dx="0.8" dy="1.4" result="o"/>
+    <feComponentTransfer><feFuncA type="linear" slope="0.45"/></feComponentTransfer>
+    <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>"""
+
+
+def defs_paper(prefix="p", tone=None, seed=7):
+    tone = tone or C["papier"]
+    return f"""
+  <filter id="{prefix}-grain" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="3" seed="{seed}" result="n"/>
+    <feColorMatrix in="n" type="matrix"
+      values="0 0 0 0 0.35  0 0 0 0 0.27  0 0 0 0 0.15  0 0 0 0.10 0" result="g"/>
+    <feTurbulence type="fractalNoise" baseFrequency="0.012" numOctaves="2" seed="{seed + 3}" result="m"/>
+    <feColorMatrix in="m" type="matrix"
+      values="0 0 0 0 0.45  0 0 0 0 0.33  0 0 0 0 0.16  0 0 0 0.16 -0.02" result="mottle"/>
+    <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="mottle"/><feMergeNode in="g"/></feMerge>
+  </filter>
+  <filter id="{prefix}-chalk" x="-5%" y="-5%" width="110%" height="110%">
+    <feTurbulence type="fractalNoise" baseFrequency="1.6" numOctaves="2" seed="{seed}" result="t"/>
+    <feDisplacementMap in="SourceGraphic" in2="t" scale="1.6" xChannelSelector="R" yChannelSelector="G" result="d"/>
+    <feTurbulence type="fractalNoise" baseFrequency="2.4" numOctaves="1" seed="{seed + 1}" result="t2"/>
+    <feColorMatrix in="t2" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.6 1.25" result="mask"/>
+    <feComposite in="d" in2="mask" operator="in"/>
+  </filter>
+  <linearGradient id="{prefix}-shade-g" x1="0" y1="0" x2="1" y2="0.35">
+    <stop offset="0.38" stop-color="#000"/>
+    <stop offset="0.75" stop-color="#fff"/>
+  </linearGradient>
+  <mask id="{prefix}-shade" maskContentUnits="objectBoundingBox">
+    <rect width="1" height="1" fill="url(#{prefix}-shade-g)"/>
+  </mask>
+  <pattern id="{prefix}-hatch" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(38)">
+    <line x1="0" y1="0" x2="0" y2="3" stroke="{C['encre']}" stroke-width="0.55"/>
+  </pattern>
+  <pattern id="{prefix}-hatch-fine" width="2.2" height="2.2" patternUnits="userSpaceOnUse" patternTransform="rotate(-52)">
+    <line x1="0" y1="0" x2="0" y2="2.2" stroke="{C['encre']}" stroke-width="0.35"/>
+  </pattern>"""
+
+
+def ink(style, prefix="g", weight=1.0):
+    """Paint attributes for a filled ornament shape."""
+    if style == "gilt":
+        return (f'fill="url(#{prefix}-gold)" stroke="{C["or_sombre"]}" '
+                f'stroke-width="{0.9 * weight}" stroke-linejoin="round"')
+    if style == "gilt-v":
+        return (f'fill="url(#{prefix}-gold-v)" stroke="{C["or_sombre"]}" '
+                f'stroke-width="{0.9 * weight}" stroke-linejoin="round"')
+    if style == "engraved":
+        return (f'fill="{C["creme"]}" stroke="{C["encre"]}" '
+                f'stroke-width="{0.85 * weight}" stroke-linejoin="round"')
+    if style == "sanguine":
+        return (f'fill="{C["papier"]}" stroke="{C["sanguine"]}" '
+                f'stroke-width="{1.1 * weight}" stroke-linejoin="round" stroke-linecap="round"')
+    if style == "garde":
+        return (f'fill="url(#{prefix}-gold)" stroke="{G["or_sombre"]}" '
+                f'stroke-width="{0.9 * weight}" stroke-linejoin="round"')
+    if style == "flat-gold":
+        return f'fill="{C["or_vieux"]}" stroke="none"'
+    if style == "flat-ink":
+        return f'fill="{C["encre"]}" stroke="none"'
+    if style == "flat-blue":
+        return f'fill="{C["bleu_roi"]}" stroke="none"'
+    if style == "flat-cream":
+        return f'fill="{C["creme"]}" stroke="none"'
+    raise ValueError(style)
+
+
+# --------------------------------------------------------------------------
+# motifs
+# --------------------------------------------------------------------------
+
+def fleur_paths():
+    """The fleur-de-lis on a 100 x 120 box, centre x = 50.
+
+    Drawn as heraldry draws it: a lance-shaped centre petal, two outer
+    petals that rise, roll over and curl back inward, a banded tie and
+    three short feet below. Returns a list of closed paths.
+    """
+    centre = ("M50,3 C53.5,10 60.5,20 62,33 C63.5,46 58.5,56 55.5,64 "
+              "L44.5,64 C41.5,56 36.5,46 38,33 C39.5,20 46.5,10 50,3 Z")
+    # right outer petal: springs from the tie, sweeps out and up, rolls
+    # over at the crown and curls back in to a pointed volute.
+    right = ("M56,66 C58,52 64,40 74,34 C83,29 94,31 97,41 "
+             "C99.5,49 95,57 88,58 C83,58.5 80.5,55 82,51.5 "
+             "C83.5,48.5 88,48.5 89.5,51 C91,46 87.5,40.5 81,41 "
+             "C72.5,41.5 64,52 61,67 Z")
+    left = mirror_path(right, 50)
+    band = ("M31,63 C38,61 44,61 50,61 C56,61 62,61 69,63 "
+            "C70.5,63.5 70.5,71.5 69,72 C62,74 56,74 50,74 "
+            "C44,74 38,74 31,72 C29.5,71.5 29.5,63.5 31,63 Z")
+    # feet: a centre drop and two little outward curls
+    foot_c = ("M45.5,74 C46,82 47.5,90 50,99 C52.5,90 54,82 54.5,74 Z")
+    foot_r = ("M57,74 C60,80 66,83 73,82 C78,81.5 80,86 77,89 "
+              "C75,91 71.5,90 71.5,87.5 C71.5,86 73,85 74.5,86 "
+              "C73,84.5 68,86.5 62,85 C59,84 57,80 56,75 Z")
+    foot_l = mirror_path(foot_r, 50)
+    return {"centre": centre, "right": right, "left": left, "band": band,
+            "foot_c": foot_c, "foot_r": foot_r, "foot_l": foot_l}
+
+
+def shade(paths, fine=False, opacity=0.8):
+    """Engraver's hatching on the shadow side of a group of shapes."""
+    pat = "p-hatch-fine" if fine else "p-hatch"
+    inner = "".join(f'<path d="{d}" fill="url(#{pat})"/>' for d in paths)
+    return f'<g mask="url(#p-shade)" opacity="{opacity}">{inner}</g>'
+
+
+def fleur(style="gilt", prefix="g", detail=True):
+    P = fleur_paths()
+    a = ink(style, prefix)
+    parts = []
+    for k in ("left", "right", "foot_l", "foot_r", "foot_c", "centre", "band"):
+        parts.append(f'<path d="{P[k]}" {a}/>')
+    if style == "engraved":
+        parts.append(shade([P[k] for k in ("left", "right", "centre", "foot_c", "foot_l", "foot_r")]))
+    if detail and style in ("gilt", "gilt-v", "garde", "engraved"):
+        line = C["or_sombre"] if style != "engraved" else C["encre"]
+        op = "0.55" if style != "engraved" else "0.9"
+        # midrib of the centre petal and the band's beading
+        parts.append(f'<path d="M50,10 C51,24 51.5,40 50,61" fill="none" stroke="{line}" '
+                     f'stroke-width="0.7" opacity="{op}" stroke-linecap="round"/>')
+        parts.append(f'<path d="M74,38 C68,44 63,54 60,64" fill="none" stroke="{line}" '
+                     f'stroke-width="0.6" opacity="{op}" stroke-linecap="round"/>')
+        parts.append(f'<path d="M26,38 C32,44 37,54 40,64" fill="none" stroke="{line}" '
+                     f'stroke-width="0.6" opacity="{op}" stroke-linecap="round"/>')
+        for x in (36, 43, 50, 57, 64):
+            parts.append(f'<circle cx="{x}" cy="67.5" r="1.5" fill="none" stroke="{line}" '
+                         f'stroke-width="0.55" opacity="{op}"/>')
+    return "\n".join(parts)
+
+
+def dagger_paths(length=150):
+    """A dagger pointing down, in a 40 x length box, tip at (20, length).
+
+    Blade with a central fuller, a crossguard whose quillons droop and
+    roll into small scrolls, a shell escutcheon at the centre of the
+    guard, a wire-bound grip and an urn pommel crowned by a bud.
+    """
+    L = length
+    grip_top, grip_bot = 17, 43
+    guard_y = 47
+    blade_top = 51
+    blade = (f"M13.5,{blade_top} C13.8,{blade_top + 30} 15.8,{L - 40} 20,{L} "
+             f"C24.2,{L - 40} 26.2,{blade_top + 30} 26.5,{blade_top} Z")
+    fuller = f"M20,{blade_top + 5} C20,{blade_top + 40} 20,{L - 50} 20,{L - 28}"
+    edge_l = f"M15.6,{blade_top + 3} C16,{blade_top + 32} 17.4,{L - 42} 19.6,{L - 6}"
+    edge_r = f"M24.4,{blade_top + 3} C24,{blade_top + 32} 22.6,{L - 42} 20.4,{L - 6}"
+    g = guard_y
+    # one half of the guard (right), mirrored for the left
+    guard_r = (f"M20,{g - 2.5} C27,{g - 3} 33,{g - 2.5} 37,{g - 0.5} "
+               f"C41,{g + 1.5} 42.5,{g + 6} 40.5,{g + 9} "
+               f"C38.8,{g + 11.4} 35.5,{g + 10.6} 35.6,{g + 8.2} "
+               f"C35.7,{g + 6.4} 37.8,{g + 5.9} 38.6,{g + 7.2} "
+               f"C39.2,{g + 4.6} 37,{g + 2.6} 33.5,{g + 2.4} "
+               f"C29,{g + 2.2} 24,{g + 3.2} 20,{g + 3.4} Z")
+    guard_l = mirror_path(guard_r, 20)
+    shell = (f"M20,{g - 6} C23.5,{g - 5.6} 25.5,{g - 2.5} 25,{g + 1.5} "
+             f"C24.6,{g + 4.6} 22.4,{g + 6.6} 20,{g + 7.2} "
+             f"C17.6,{g + 6.6} 15.4,{g + 4.6} 15,{g + 1.5} "
+             f"C14.5,{g - 2.5} 16.5,{g - 5.6} 20,{g - 6} Z")
+    shell_ribs = [f"M20,{g + 6} L{20 + dx},{g - 4.6 + abs(dx) * 0.35}" for dx in (-3.6, -1.8, 0, 1.8, 3.6)]
+    ricasso = (f"M13.5,{g + 3} L26.5,{g + 3} L26.5,{blade_top + 1} L13.5,{blade_top + 1} Z")
+    grip = (f"M16.8,{grip_top} C15.6,{grip_top + 9} 15.6,{grip_bot - 8} 16.6,{grip_bot} "
+            f"L23.4,{grip_bot} C24.4,{grip_bot - 8} 24.4,{grip_top + 9} 23.2,{grip_top} Z")
+    ferrule_lo = f"M15.2,{grip_bot - 1} L24.8,{grip_bot - 1} L25.6,{g - 3} L14.4,{g - 3} Z"
+    ferrule_hi = f"M15.6,{grip_top - 3} L24.4,{grip_top - 3} L23.6,{grip_top + 1} L16.4,{grip_top + 1} Z"
+    pommel = (f"M20,1.5 C21.8,1.5 22.6,3.2 22.2,4.6 C25.8,5 27.6,8 27.4,10.8 "
+              f"C27.2,13.6 24.8,{grip_top - 2.6} 20,{grip_top - 2.4} "
+              f"C15.2,{grip_top - 2.6} 12.8,13.6 12.6,10.8 C12.4,8 14.2,5 17.8,4.6 "
+              f"C17.4,3.2 18.2,1.5 20,1.5 Z")
+    wraps = [f"M16.3,{y} C18,{y + 0.4} 22,{y + 1.6} 23.7,{y + 2.2}"
+             for y in range(grip_top + 1, grip_bot - 2, 2)]
+    return {"blade": blade, "fuller": fuller, "edges": [edge_l, edge_r],
+            "guard": [guard_l, guard_r], "shell": shell, "shell_ribs": shell_ribs,
+            "ricasso": ricasso, "grip": grip, "ferrules": [ferrule_lo, ferrule_hi],
+            "pommel": pommel, "wraps": wraps, "length": L}
+
+
+def dagger(style="gilt", prefix="g", length=150):
+    D = dagger_paths(length)
+    engraved = style in ("engraved", "sanguine")
+    gold = ink(style if engraved else "gilt", prefix)
+    if engraved:
+        blade_ink = ink(style, prefix)
+        line = C["encre"] if style == "engraved" else C["sanguine"]
+    else:
+        blade_ink = (f'fill="url(#{prefix}-steel)" stroke="#3E444C" stroke-width="0.8" '
+                     f'stroke-linejoin="round"')
+        line = "#5E646C"
+    out = [f'<path d="{D["blade"]}" {blade_ink}/>']
+    for e in D["edges"]:
+        out.append(f'<path d="{e}" stroke="{line}" stroke-width="0.4" opacity="0.55" fill="none"/>')
+    out.append(f'<path d="{D["fuller"]}" stroke="{line}" stroke-width="1.1" opacity="0.6" fill="none"/>')
+    if style == "engraved":
+        out.append(shade([D["blade"]], fine=True))
+    out.append(f'<path d="{D["ricasso"]}" {gold}/>')
+    out.append(f'<path d="{D["grip"]}" {gold}/>')
+    wrap_c = C["or_sombre"] if not engraved else line
+    for w in D["wraps"]:
+        out.append(f'<path d="{w}" stroke="{wrap_c}" stroke-width="0.6" opacity="0.85" fill="none"/>')
+    for f_ in D["ferrules"]:
+        out.append(f'<path d="{f_}" {gold}/>')
+    for gq in D["guard"]:
+        out.append(f'<path d="{gq}" {gold}/>')
+    out.append(f'<path d="{D["shell"]}" {gold}/>')
+    rib_c = C["or_sombre"] if not engraved else line
+    for r_ in D["shell_ribs"]:
+        out.append(f'<path d="{r_}" stroke="{rib_c}" stroke-width="0.45" opacity="0.8" fill="none"/>')
+    out.append(f'<path d="{D["pommel"]}" {gold}/>')
+    out.append(f'<path d="M14,10 C17,11.6 23,11.6 26,10" stroke="{rib_c}" stroke-width="0.5" opacity="0.7" fill="none"/>')
+    return "\n".join(out)
+
+
+def blossom(cx, cy, r, style="gilt", prefix="g", petals=5, rot=-90):
+    """A small five-petalled flower (the One in a Million's flower)."""
+    out = []
+    if style in ("gilt", "garde"):
+        fill = f'fill="#F3E3E6" stroke="{C["amarante"]}" stroke-width="{0.12 * r}"'
+        heart = f'fill="url(#{prefix}-gold)"'
+    elif style == "engraved":
+        fill = f'fill="{C["creme"]}" stroke="{C["encre"]}" stroke-width="{0.1 * r}"'
+        heart = f'fill="{C["encre"]}"'
+    else:
+        fill = f'fill="none" stroke="{C["sanguine"]}" stroke-width="{0.12 * r}"'
+        heart = f'fill="{C["sanguine"]}"'
+    for i in range(petals):
+        a = math.radians(rot + i * 360 / petals)
+        px, py = cx + math.cos(a) * r * 0.55, cy + math.sin(a) * r * 0.55
+        out.append(f'<ellipse cx="{fmt(px)}" cy="{fmt(py)}" rx="{fmt(r * 0.42)}" ry="{fmt(r * 0.3)}" '
+                   f'transform="rotate({fmt(math.degrees(a))} {fmt(px)} {fmt(py)})" {fill}/>')
+    out.append(f'<circle cx="{fmt(cx)}" cy="{fmt(cy)}" r="{fmt(r * 0.22)}" {heart}/>')
+    return "\n".join(out)
+
+
+def leaf(x, y, length, angle, width=0.32, style="gilt", prefix="g", lobes=0):
+    """A pointed leaf from (x, y) along `angle` (degrees)."""
+    a = math.radians(angle)
+    ux, uy = math.cos(a), math.sin(a)
+    nx, ny = -uy, ux
+    pts_l, pts_r = [], []
+    steps = 14
+    for i in range(steps + 1):
+        t = i / steps
+        w = math.sin(math.pi * t) ** 0.8 * width * length * (1 - 0.15 * t)
+        if lobes:
+            w *= 1 + 0.18 * math.sin(t * math.pi * lobes * 2)
+        bend = 0.12 * length * math.sin(math.pi * t) * t
+        cx = x + ux * t * length + nx * bend
+        cy = y + uy * t * length + ny * bend
+        pts_l.append((cx + nx * w, cy + ny * w))
+        pts_r.append((cx - nx * w * 0.85, cy - ny * w * 0.85))
+    d = catmull(pts_l + pts_r[::-1][1:-1], closed=True)
+    vein_end = (x + ux * length * 0.85 + nx * 0.1 * length * 0.6,
+                y + uy * length * 0.85 + ny * 0.1 * length * 0.6)
+    line = C["or_sombre"] if style in ("gilt", "garde") else (
+        C["encre"] if style == "engraved" else C["sanguine"])
+    return (f'<path d="{d}" {ink(style, prefix, 0.8)}/>'
+            f'<path d="M{pt(x, y)} Q{pt(x + ux * length * 0.5 + nx * length * 0.06, y + uy * length * 0.5 + ny * length * 0.06)} '
+            f'{pt(*vein_end)}" fill="none" stroke="{line}" stroke-width="0.5" opacity="0.6"/>')
+
+
+def curl_curve(length, kappa, steps=160):
+    """Integrate a curve of the given length whose curvature at parameter
+    t in [0, 1] is kappa(t) (radians per unit length). Starts at the
+    origin heading along +x. Returns the list of points."""
+    ds = length / steps
+    x = y = 0.0
+    heading = 0.0
+    pts = [(x, y)]
+    for i in range(steps):
+        t = (i + 0.5) / steps
+        heading += kappa(t) * ds
+        x += math.cos(heading) * ds
+        y += math.sin(heading) * ds
+        pts.append((x, y))
+    return pts
+
+
+def place(pts, x, y, angle=0.0, scale=1.0, flip=False, centre=True):
+    """Move a curve so its midpoint (or start) sits at (x, y), rotated."""
+    if centre:
+        mx, my = pts[len(pts) // 2]
+        ax, ay = pts[-1][0] - pts[0][0], pts[-1][1] - pts[0][1]
+        base = math.atan2(ay, ax)
+    else:
+        mx, my = pts[0]
+        base = 0.0
+    a = math.radians(angle) - base
+    ca, sa = math.cos(a), math.sin(a)
+    out = []
+    for px, py in pts:
+        px, py = (px - mx) * scale, (py - my) * scale
+        if flip:
+            py = -py
+        out.append((x + px * ca - py * sa, y + px * sa + py * ca))
+    return out
+
+
+def _fit(pts, size):
+    xs = [p_[0] for p_ in pts]
+    ys = [p_[1] for p_ in pts]
+    w = max(max(xs) - min(xs), max(ys) - min(ys)) or 1
+    k = size / w
+    return [(px * k, py * k) for px, py in pts]
+
+
+def c_scroll(x, y, size, flip=False, style="gilt", prefix="g", weight=1.0,
+             angle=0.0, curl=(1.0, 0.8)):
+    """A rococo C-scroll centred on (x, y), about `size` across.
+
+    Curvature is gentle in the middle and grows exponentially toward each
+    end, so the stem arches and both ends roll inward into volutes, the
+    way a carver cuts them. `curl` sets how far each end rolls (rococo
+    likes them unequal); `flip` turns the C over.
+    """
+    L = 100.0
+    a, b = curl
+
+    def kappa(t):
+        u = 2 * t - 1
+        end = a if u < 0 else b
+        return 1.6 / L + end * 92.0 / L * math.exp(4.2 * (abs(u) - 1))
+
+    pts = _fit(curl_curve(L, kappa, 240), size)
+    pts = place(pts, x, y, angle, 1.0, flip)
+    n = len(pts)
+    widths = []
+    for i in range(n):
+        u = abs(2 * i / (n - 1) - 1)
+        widths.append(0.3 + size * 0.06 * weight * (1 - u ** 1.6) ** 1.2)
+    return f'<path d="{ribbon(pts, widths)}" {ink(style, prefix, weight)}/>'
+
+
+def s_scroll(x, y, size, style="gilt", prefix="g", weight=1.0, angle=0.0,
+             flip=False, curl=(1.0, 0.85)):
+    """An S-scroll: curvature changes sign along the stem, so the two
+    volutes roll to opposite sides."""
+    L = 100.0
+    a, b = curl
+
+    def kappa(t):
+        u = 2 * t - 1
+        end = a if u < 0 else b
+        sgn = 1 if u >= 0 else -1
+        return sgn * (0.8 / L + end * 88.0 / L * math.exp(4.2 * (abs(u) - 1)))
+
+    pts = _fit(curl_curve(L, kappa, 240), size)
+    pts = place(pts, x, y, angle, 1.0, flip)
+    n = len(pts)
+    widths = [0.3 + size * 0.05 * weight * (1 - abs(2 * i / (n - 1) - 1) ** 2.2) ** 1.3
+              for i in range(n)]
+    return f'<path d="{ribbon(pts, widths)}" {ink(style, prefix, weight)}/>'
+
+
+def acanthus(x, y, length, angle, curl=1, style="gilt", prefix="g", lobes=4):
+    """An acanthus leaf: lobed blade along a curving spine, tip rolled over."""
+    a0 = math.radians(angle)
+    spine = []
+    steps = 40
+    for i in range(steps + 1):
+        t = i / steps
+        a = a0 + curl * t * t * 2.2
+        if i == 0:
+            spine.append((x, y))
+        else:
+            px, py = spine[-1]
+            seg = length / steps
+            spine.append((px + math.cos(a) * seg, py + math.sin(a) * seg))
+    left, right = [], []
+    for i, (px, py) in enumerate(spine):
+        t = i / steps
+        if i == 0:
+            dx, dy = spine[1][0] - px, spine[1][1] - py
+        elif i == steps:
+            dx, dy = px - spine[i - 1][0], py - spine[i - 1][1]
+        else:
+            dx, dy = spine[i + 1][0] - spine[i - 1][0], spine[i + 1][1] - spine[i - 1][1]
+        L = math.hypot(dx, dy) or 1
+        nx, ny = -dy / L, dx / L
+        env = math.sin(math.pi * min(1, t * 1.15)) ** 0.7 * (1 - t * 0.55)
+        lobe = 0.55 + 0.45 * abs(math.sin(t * math.pi * lobes))
+        w = length * 0.22 * env * lobe
+        left.append((px + nx * w * curl, py + ny * w * curl))
+        right.append((px - nx * w * 0.6 * curl, py - ny * w * 0.6 * curl))
+    d = catmull(left + right[::-1][1:], closed=True)
+    line = C["or_sombre"] if style in ("gilt", "garde") else (
+        C["encre"] if style == "engraved" else C["sanguine"])
+    veins = catmull(spine[2:-3])
+    return (f'<path d="{d}" {ink(style, prefix, 0.85)}/>'
+            f'<path d="{veins}" fill="none" stroke="{line}" stroke-width="0.6" opacity="0.6"/>')
+
+
+def rocaille_shell(cx, cy, r, style="gilt", prefix="g", ribs=9, asym=0.25):
+    """An asymmetric rocaille shell: ribs fanning from a hinge, flame edge."""
+    out = []
+    pts = []
+    n = ribs * 2
+    for i in range(n + 1):
+        t = i / n
+        a = math.pi * (1.05 + t * 0.9) + asym * math.sin(t * math.pi) * 0.6
+        rr = r * (0.78 + 0.22 * (i % 2)) * (1 + asym * (t - 0.5))
+        pts.append((cx + math.cos(a) * rr, cy + math.sin(a) * rr * 0.92))
+    body = "M" + pt(cx, cy) + " " + catmull(pts)[1:].replace("M", "L", 1) + " Z"
+    out.append(f'<path d="{body}" {ink(style, prefix)}/>')
+    line = C["or_sombre"] if style in ("gilt", "garde") else (
+        C["encre"] if style == "engraved" else C["sanguine"])
+    for i in range(1, n, 2):
+        x, y = pts[i]
+        mx, my = lerp(cx, x, 0.5), lerp(cy, y, 0.5) - r * 0.04
+        out.append(f'<path d="M{pt(cx, cy)} Q{pt(mx, my)} {pt(x, y)}" fill="none" '
+                   f'stroke="{line}" stroke-width="0.7" opacity="0.7"/>')
+    out.append(f'<ellipse cx="{fmt(cx)}" cy="{fmt(cy)}" rx="{fmt(r * 0.16)}" ry="{fmt(r * 0.1)}" {ink(style, prefix)}/>')
+    return "\n".join(out)
+
+
+def garland(x1, y1, x2, y2, sag, style="gilt", prefix="g", n=9, size=6, seed=1):
+    """A swag of flowers and leaves hanging between two points: a leafy
+    rope first, then roses and small flowers set along it."""
+    import random
+    rnd = random.Random(seed)
+    out = []
+
+    def at(t):
+        return (lerp(x1, x2, t), lerp(y1, y2, t) + math.sin(math.pi * t) * sag)
+
+    def slope(t):
+        dx = (x2 - x1)
+        dy = (y2 - y1) + math.cos(math.pi * t) * math.pi * sag
+        return math.degrees(math.atan2(dy, dx))
+
+    leaves = n * 5
+    for i in range(leaves + 1):
+        t = i / leaves
+        x, y = at(t)
+        thick = 0.55 + 0.45 * math.sin(math.pi * t)
+        base = slope(t)
+        for k in (-1, 1):
+            out.append(leaf(x, y, size * 2.9 * thick, base + k * rnd.uniform(35, 70)
+                            + (0 if k > 0 else 180) * 0,
+                            0.3, style, prefix))
+    for i in range(n + 1):
+        t = i / n
+        x, y = at(t)
+        r = size * (0.7 + 0.55 * math.sin(math.pi * t)) * rnd.uniform(0.85, 1.1)
+        if i % 2 == 0:
+            out.append(rose(x, y, r, style, prefix))
+        else:
+            out.append(blossom(x, y + r * 0.2, r * 1.05, style, prefix, rot=rnd.uniform(0, 72)))
+    return "\n".join(out)
+
+
+def rose(cx, cy, r, style="gilt", prefix="g"):
+    a = ink(style, prefix, 0.7)
+    line = C["or_sombre"] if style in ("gilt", "garde") else (
+        C["encre"] if style == "engraved" else C["sanguine"])
+    return (f'<circle cx="{fmt(cx)}" cy="{fmt(cy)}" r="{fmt(r)}" {a}/>'
+            f'<path d="M{pt(cx - r * 0.55, cy)} A{fmt(r * 0.55)},{fmt(r * 0.55)} 0 1 1 {pt(cx + r * 0.3, cy + r * 0.45)}" '
+            f'fill="none" stroke="{line}" stroke-width="{fmt(r * 0.12)}" opacity="0.75"/>'
+            f'<path d="M{pt(cx - r * 0.2, cy - r * 0.05)} A{fmt(r * 0.25)},{fmt(r * 0.25)} 0 1 0 {pt(cx + r * 0.22, cy)}" '
+            f'fill="none" stroke="{line}" stroke-width="{fmt(r * 0.1)}" opacity="0.75"/>')
+
+
+# --------------------------------------------------------------------------
+# composites
+# --------------------------------------------------------------------------
+
+def emblem(style="gilt", prefix="g", egg=True):
+    """The regimental mark: a dagger, point down, balanced on the lily.
+
+    Box 120 x 270. The dagger's point rests on the tip of the lily's
+    centre petal. Behind the guard, very small, a single flower.
+    """
+    out = []
+    # lily, scaled 1.2, placed at the bottom
+    out.append(f'<g transform="translate(0,150) scale(1.2)">{fleur(style, prefix)}</g>')
+    # the lily's tip is at (50*1.2, 3*1.2+150) = (60, 153.6); dagger tip must touch it
+    length = 150
+    out_d = f'<g transform="translate(40,{153.6 - length + 0.4})">'
+    if egg:
+        # the flower tucked behind the guard, peeping out on the left
+        # tucked behind the left quillon: it reads as part of the scroll
+        # until you look closely
+        out_d += leaf(5, 46.5, 8, 200, 0.3, style, prefix)
+        out_d += blossom(1.2, 46.2, 3.4, style, prefix, rot=-40)
+    out_d += dagger(style, prefix, length) + "</g>"
+    out.append(out_d)
+    return "\n".join(out)
+
+
+def svg(width, height, body, defs="", bg=None, view=None):
+    view = view or "0 0 %s %s" % (fmt(width), fmt(height))
+    bgrect = f'<rect width="100%" height="100%" fill="{bg}"/>' if bg else ""
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" '
+            f'xmlns:xlink="http://www.w3.org/1999/xlink" width="{fmt(width)}" height="{fmt(height)}" '
+            f'viewBox="{view}">\n<defs>{defs}\n</defs>\n{bgrect}\n{body}\n</svg>\n')

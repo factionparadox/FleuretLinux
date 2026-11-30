@@ -1,0 +1,33 @@
+description="System V init: PID 1 for Fleuret, kept out of systemd's way under /usr/lib/sysvinit"
+url="https://github.com/slicer69/sysvinit"
+packager="Fleuret Linux"
+maintainer="Jesse Smith"
+contributors="Miquel van Smoorenburg"
+
+name=sysvinit
+version=3.15
+release=1
+source=(https://github.com/slicer69/sysvinit/archive/$version/sysvinit-$version.tar.gz)
+makedepends=(gcc make)
+
+build() {
+	cd sysvinit-$version
+	make -C src
+
+	# Everything lives in /usr/lib/sysvinit so nothing collides with the
+	# systemd package NuTyX still ships for its libraries. The familiar
+	# names (init, halt, reboot ...) are linked by the post-install script;
+	# fleuret-rc's pkgadd.conf keeps systemd's copies of them off the disk.
+	install -d $PKG/usr/lib/sysvinit
+	for b in init halt shutdown runlevel killall5 bootlogd fstab-decode; do
+		install -m755 src/$b $PKG/usr/lib/sysvinit/$b
+	done
+	ln -s init $PKG/usr/lib/sysvinit/telinit
+	ln -s halt $PKG/usr/lib/sysvinit/reboot
+	ln -s halt $PKG/usr/lib/sysvinit/poweroff
+	install -Dm644 src/initreq.h $PKG/usr/include/initreq.h
+	for m in init.8 halt.8 shutdown.8 runlevel.8 killall5.8 inittab.5; do
+		[ -f man/$m ] && install -Dm644 man/$m $PKG/usr/share/man/sysvinit/$m
+	done
+	true
+}

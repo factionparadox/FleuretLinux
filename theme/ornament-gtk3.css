@@ -1,0 +1,170 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ * Fleuret ornament layer for GTK 3, appended after the recoloured base.
+ * The same ideas as the GTK 4 layer, in GTK 3's selectors.
+ */
+
+/* ---- paper -------------------------------------------------------------- */
+window.background {
+  background-color: ${paper};
+  background-image: url("assets/paper.png");
+}
+.view, textview text, iconview {
+  background-image: none;
+}
+
+/* ---- the title bar ------------------------------------------------------ */
+headerbar,
+.titlebar:not(headerbar),
+window.csd > .titlebar {
+  background-color: ${paper_lo};
+  background-image: url("assets/${brocade}");
+  color: ${headerbar_fg};
+  border-bottom: 1px solid ${gold_lo};
+  box-shadow: inset 0 -2px ${gold}, inset 0 -3px ${gold_hi};
+}
+headerbar:backdrop,
+.titlebar:backdrop {
+  background-image: linear-gradient(alpha(${paper_lo}, 0.45), alpha(${paper_lo}, 0.45)),
+                    url("assets/${brocade}");
+}
+headerbar .title,
+.titlebar .title {
+  font-family: "EB Garamond", "Linux Libertine O", "Linux Libertine", Garamond, serif;
+  font-size: 1.14em;
+  font-weight: 600;
+  letter-spacing: 1px;
+  color: ${title_fg};
+}
+headerbar .subtitle {
+  font-family: "EB Garamond", "Linux Libertine O", serif;
+  font-style: italic;
+}
+
+/* ---- buttons -------------------------------------------------------------- */
+button.suggested-action,
+button.suggested-action:hover,
+button.suggested-action:active,
+button.suggested-action:checked {
+  background-color: ${accent};
+  background-image: none;
+  color: ${accent_fg};
+  box-shadow: inset 0 0 0 1px ${gold}, inset 0 0 0 2px alpha(${gold_hi}, 0.35);
+}
+button.suggested-action:hover { background-color: ${accent_hi}; }
+button.destructive-action,
+button.destructive-action:hover {
+  box-shadow: inset 0 0 0 1px ${gold};
+}
+
+/* ---- the lily is the tick ----------------------------------------------- */
+check:checked,
+checkbutton check:checked,
+treeview.view check:checked,
+menu menuitem check:checked {
+  background-color: ${accent};
+  background-image: none;
+  border-color: ${gold_lo};
+  color: ${accent_fg};
+  -gtk-icon-source: url("assets/${check}");
+  box-shadow: inset 0 0 0 1px alpha(${gold}, 0.9);
+}
+radio:checked,
+radiobutton radio:checked {
+  background-color: ${accent};
+  background-image: none;
+  border-color: ${gold_lo};
+  color: ${gold_hi};
+}
+
+/* ---- switches, sliders, progress --------------------------------------- */
+switch:checked {
+  background-color: ${accent};
+  background-image: none;
+  border-color: ${gold_lo};
+}
+switch:checked slider {
+  background-color: ${paper};
+  background-image: none;
+  border-color: ${gold};
+}
+progressbar progress,
+scale highlight,
+levelbar block.filled {
+  background-color: ${gold};
+  background-image: linear-gradient(to bottom, ${gold_hi}, ${gold} 55%, ${gold_lo});
+  border-color: ${gold_lo};
+}
+scrollbar slider {
+  background-color: alpha(${gold}, 0.65);
+}
+scrollbar slider:hover {
+  background-color: alpha(${gold}, 0.85);
+}
+
+/* ---- lists ------------------------------------------------------------- */
+row:selected,
+list row:selected,
+treeview.view:selected {
+  background-color: ${row_sel};
+  color: ${ink};
+  box-shadow: inset 3px 0 ${gold};
+}
+list row:selected label {
+  color: inherit;
+}
+
+/* ---- sidebars: marquetry under a veil ------------------------------------ */
+.sidebar,
+placessidebar.sidebar,
+stacksidebar.sidebar,
+.navigation-sidebar {
+  background-color: ${paper_lo};
+  background-image: linear-gradient(${sidebar_veil}, ${sidebar_veil}),
+                    url("assets/tile-marqueterie.png");
+}
+
+/* ---- popovers and menus ------------------------------------------------------ */
+popover.background,
+menu,
+.menu,
+.context-menu {
+  border: 1px solid ${gold};
+}
+menu menuitem:hover,
+.menu menuitem:hover {
+  box-shadow: inset 2px 0 ${gold};
+}
+
+/* ---- tooltips ------------------------------------------------------------ */
+tooltip.background,
+tooltip {
+  background-color: ${paper};
+  color: ${ink};
+  border: 1px solid ${gold};
+  border-radius: 3px;
+}
+tooltip label {
+  color: ${ink};
+}
+
+/* ---- tabs and frames --------------------------------------------------- */
+notebook > header tab:checked,
+notebook > header.top tab:checked {
+  box-shadow: inset 0 -3px ${gold};
+}
+notebook > header.bottom tab:checked { box-shadow: inset 0 3px ${gold}; }
+notebook > header.left tab:checked { box-shadow: inset -3px 0 ${gold}; }
+notebook > header.right tab:checked { box-shadow: inset 3px 0 ${gold}; }
+frame > border,
+.frame {
+  border-color: alpha(${gold}, 0.55);
+}
+
+/* ---- windows ------------------------------------------------------------ */
+decoration {
+  box-shadow: 0 0 0 1px alpha(${gold_lo}, 0.8), 0 3px 9px 1px alpha(black, 0.35);
+}
+decoration:backdrop {
+  box-shadow: 0 0 0 1px alpha(${gold_lo}, 0.45), 0 2px 6px 2px alpha(black, 0.12);
+}

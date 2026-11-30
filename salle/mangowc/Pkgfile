@@ -1,0 +1,23 @@
+description="MangoWM: a dwl-based Wayland compositor with scenefx effects and many layouts"
+url="https://github.com/DreamMaoMao/mangowc"
+packager="Fleuret Linux"
+maintainer="DreamMaoMao"
+
+name=mangowc
+version=0.19.6
+release=1
+source=(https://github.com/DreamMaoMao/mangowc/archive/$version/mangowc-$version.tar.gz)
+makedepends=(meson ninja wlroots scenefx wayland wayland-protocols libinput libxkbcommon
+             pcre2 cjson pango cairo mesa xorg-libdrm libxcb xcb-util-wm)
+
+build() {
+	cd mangowc-$version
+	meson setup build --prefix=/usr --sysconfdir=/etc --buildtype=release
+	ninja -C build
+	DESTDIR=$PKG ninja -C build install
+	# Fleuret ships its own session entry and config (fleuret-desktop)
+	rm -f $PKG/usr/share/wayland-sessions/mango.desktop
+	rm -rf $PKG/etc/mango   # fleuret-desktop owns /etc/mango/config.conf
+	rm -rf $PKG/usr/lib/systemd $PKG/usr/share/xdg-desktop-portal
+	true
+}

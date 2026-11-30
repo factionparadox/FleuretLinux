@@ -1,0 +1,34 @@
+{
+  "_comment": "Fleuret Linux palette. One source of truth for the art kit, GTK, Quickshell and Mango.",
+  "cour": {
+    "name": "Cour",
+    "bleu_roi": "#1F3A7A",
+    "bleu_france": "#2E5AAC",
+    "bleu_pale": "#C9D4EA",
+    "or_vieux": "#B08D3A",
+    "or_clair": "#E3C982",
+    "or_sombre": "#6E5420",
+    "creme": "#F4ECD8",
+    "papier": "#EADFC4",
+    "papier_ombre": "#D8C9A6",
+    "encre": "#2B2118",
+    "encre_douce": "#5A4A38",
+    "sanguine": "#B4543A",
+    "celadon": "#A9C2A4",
+    "amarante": "#8E2A55"
+  },
+  "garde": {
+    "name": "Garde",
+    "habit": "#1B2A55",
+    "habit_profond": "#111B38",
+    "habit_clair": "#2D4380",
+    "parement": "#A3232E",
+    "dentelle": "#F6F2E8",
+    "or_vieux": "#C29A44",
+    "or_clair": "#E8D08E",
+    "or_sombre": "#7A5C22",
+    "argent": "#C8CCD2",
+    "amarante": "#8E2A55",
+    "encre": "#0E1426"
+  }
+}

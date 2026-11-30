@@ -1,0 +1,31 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# /etc/rc.d/dbus — the system message bus.
+# Started without --systemd-activation, so bus activation uses each
+# service file's Exec= line through dbus-daemon-launch-helper.
+
+. /etc/rc.functions
+PIDFILE=/run/dbus/pid
+
+case $1 in
+start)
+	pid_alive $PIDFILE && exit 0
+	mkdir -p /run/dbus /var/lib/dbus
+	dbus-uuidgen --ensure
+	[ -s /etc/machine-id ] || cp /var/lib/dbus/machine-id /etc/machine-id
+	rm -f $PIDFILE
+	dbus-daemon --system --fork --nopidfile --print-pid=3 3>$PIDFILE
+	;;
+stop)
+	stop_pidfile $PIDFILE
+	;;
+restart)
+	$0 stop; sleep 1; $0 start
+	;;
+status)
+	if pid_alive $PIDFILE; then echo "dbus is running"; else echo "dbus is stopped"; exit 3; fi
+	;;
+*)
+	echo "usage: $0 start|stop|restart|status"; exit 2
+	;;
+esac

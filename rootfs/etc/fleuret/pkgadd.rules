@@ -1,0 +1,12 @@
+
+# Fleuret: sysvinit is PID 1
+# systemd stays installed for libsystemd, libudev, udevd, tmpfiles and
+# sysusers, but its PID-1 entry points never land on the disk.
+INSTALL         ^usr/bin/init$                 NO
+INSTALL         ^usr/bin/halt$                 NO
+INSTALL         ^usr/bin/poweroff$             NO
+INSTALL         ^usr/bin/reboot$               NO
+INSTALL         ^usr/bin/shutdown$             NO
+INSTALL         ^usr/bin/telinit$              NO
+INSTALL         ^usr/bin/runlevel$             NO
+INSTALL         ^usr/sbin/(init|halt|poweroff|reboot|shutdown|telinit|runlevel)$  NO

@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# forge — build Fleuret Linux: a NuTyX base image, the salle overlay,
+# the Fleuret configuration, a live system and a bootable ISO.
+#
+#   sudo ./forge            build everything that is not built yet
+#   sudo ./forge <stage>    run one stage again
+#   sudo ./forge chroot     a shell inside the image
+#   sudo ./forge clean      throw the work tree away (asks first)
+#
+# Stages, in order: bootstrap packages salle fleuret live iso
+#
+# Host needs: bash, git, curl, bsdtar (libarchive), chroot, mount, and
+# about 25 GB free. Everything else runs inside the image.
+
+set -euo pipefail
+
+REPO="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+. "$REPO/forge.d/config"
+[ -f "$REPO/forge.local" ] && . "$REPO/forge.local"
+. "$REPO/forge.d/lib.sh"
+# shellcheck source=/dev/null
+for s in "$REPO"/forge.d/[0-9]*.sh; do . "$s"; done
+
+STAGES=(bootstrap packages salle fleuret live iso)
+
+usage() {
+	sed -n '4,16p' "$0" | sed 's/^# \{0,1\}//'
+}
+
+cleanup() { umount_chroot "$ROOTFS" 2>/dev/null || true; }
+trap cleanup EXIT
+
+run_stage() {
+	local s=$1
+	msg "forge: $s"
+	"stage_$s"
+	stage_done "$s"
+}
+
+main() {
+	local cmd=${1:-all}
+	case $cmd in
+		-h|--help|help) usage; exit 0 ;;
+	esac
+	[ "$(id -u)" -eq 0 ] || die "forge needs root (try: sudo ./forge)"
+	mkdir -p "$WORK" "$OUT"
+	case $cmd in
+		all)
+			for s in "${STAGES[@]}"; do
+				if stage_is_done "$s"; then info "$s already done"; else run_stage "$s"; fi
+			done
+			msg "Fleuret is ready in $OUT"
+			;;
+		chroot)
+			mount_chroot "$ROOTFS"
+			chroot "$ROOTFS" env -i HOME=/root TERM="${TERM:-linux}" \
+				PATH=/usr/bin:/usr/sbin FLEURET=/fleuret PS1='(fleuret) \w \$ ' /usr/bin/bash -l
+			;;
+		clean)
+			if ask "Delete $WORK and everything built in it?"; then
+				umount_chroot "$ROOTFS"
+				rm -rf --one-file-system "$WORK"
+				msg "clean"
+			fi
+			;;
+		status)
+			for s in "${STAGES[@]}"; do
+				if stage_is_done "$s"; then echo "  ⚜ $s"; else echo "    $s"; fi
+			done
+			;;
+		*)
+			local found=
+			for s in "${STAGES[@]}"; do [ "$s" = "$cmd" ] && found=1; done
+			[ -n "$found" ] || { usage; exit 2; }
+			run_stage "$cmd"
+			;;
+	esac
+}
+
+main "$@"

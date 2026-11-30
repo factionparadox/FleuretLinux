@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Install Fleuret
+Name[fr]=Installer Fleuret
+GenericName=Installer
+Comment=Copy this live system onto your disk
+Exec=salut
+Icon=fleuret
+Categories=System;
+Keywords=install;installer;salut;

@@ -1,0 +1,17 @@
+description="Wallpaper tool for Wayland compositors"
+url="https://github.com/swaywm/swaybg"
+packager="Fleuret Linux"
+maintainer="swaywm"
+
+name=swaybg
+version=1.2.2
+release=1
+source=(https://github.com/swaywm/swaybg/releases/download/v$version/swaybg-$version.tar.gz)
+makedepends=(meson ninja wayland wayland-protocols cairo gdk-pixbuf)
+
+build() {
+	cd swaybg-$version
+	meson setup build --prefix=/usr --buildtype=release -Dman-pages=disabled
+	ninja -C build
+	DESTDIR=$PKG ninja -C build install
+}

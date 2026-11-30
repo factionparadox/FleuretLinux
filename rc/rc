@@ -1,0 +1,169 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# /etc/rc — Fleuret Linux system initialisation (run once by init).
+#
+# The order matters: kernel filesystems, then devices, then the real
+# root and the rest of /etc/fstab, then the bits packages expect
+# (users, tmpfiles, sysctl, machine-id) that systemd would normally do.
+#
+
+. /etc/rc.functions
+. /etc/rc.conf
+
+umask 022
+
+# ---------------------------------------------------------------- kernel fs
+mountpoint -q /proc    || mount -n -t proc     proc     /proc -o nosuid,noexec,nodev
+mountpoint -q /sys     || mount -n -t sysfs    sysfs    /sys  -o nosuid,noexec,nodev
+mountpoint -q /run     || mount -n -t tmpfs    run      /run  -o mode=0755,nosuid,nodev
+mountpoint -q /dev     || mount -n -t devtmpfs devtmpfs /dev  -o mode=0755,nosuid
+mkdir -p /dev/pts /dev/shm /run/lock /run/fleuret
+mountpoint -q /dev/pts || mount -n -t devpts   devpts   /dev/pts -o mode=0620,gid=5,nosuid,noexec
+mountpoint -q /dev/shm || mount -n -t tmpfs    shm      /dev/shm -o mode=1777,nosuid,nodev
+chmod 1777 /run/lock
+# One cgroup2 tree: elogind and piquet each look after their own branch.
+mountpoint -q /sys/fs/cgroup || mount -n -t cgroup2 cgroup2 /sys/fs/cgroup -o nsdelegate,nosuid,noexec,nodev
+if [ -d /sys/firmware/efi/efivars ] && ! mountpoint -q /sys/firmware/efi/efivars; then
+	mount -n -t efivarfs efivarfs /sys/firmware/efi/efivars -o nosuid,noexec,nodev
+fi
+for fs in /sys/kernel/security:securityfs /sys/kernel/debug:debugfs /sys/fs/pstore:pstore \
+          /sys/kernel/config:configfs /sys/fs/fuse/connections:fusectl; do
+	dir=${fs%%:*}; type=${fs##*:}
+	[ -d "$dir" ] && ! mountpoint -q "$dir" && mount -n -t "$type" "$type" "$dir" 2>/dev/null
+done
+ln -sfn /proc/self/fd /dev/fd
+ln -sfn /proc/self/fd/0 /dev/stdin
+ln -sfn /proc/self/fd/1 /dev/stdout
+ln -sfn /proc/self/fd/2 /dev/stderr
+
+step "Fleuret Linux — la beauté est une force"
+
+# The Saint-Michel plate: on the 29th of each month (the 28th in a
+# February without one) the console greets you; on 29 September,
+# the full motto.
+plate() {
+	[ -n "$RC_QUIET" ] && return 0
+	d=$(date +%d); m=$(date +%m)
+	last=$(date -d "$(date +%Y-%m-01) +1 month -1 day" +%d 2>/dev/null || echo 31)
+	if [ "$d" = "29" ] || { [ "$d" = "28" ] && [ "$last" = "28" ]; }; then
+		if [ "$m" = "09" ]; then
+			printf "${GOLD}   \342\232\234  Saint-Michel  \342\232\234   La beaut\303\251 est une force.  Qui ose gagne.${OFF}\n"
+		else
+			printf "${GOLD}   \342\232\234  Saint-Michel${OFF}\n"
+		fi
+	fi
+}
+plate
+
+# Make sure our sysvinit owns the familiar names (systemd's versions are
+# kept out by pkgadd.conf; this repairs anything a stray package left).
+for t in halt poweroff reboot shutdown init telinit runlevel; do
+	want=/usr/lib/sysvinit/$t
+	case $t in poweroff|reboot) want=/usr/lib/sysvinit/halt ;; telinit) want=/usr/lib/sysvinit/init ;; esac
+	[ -x "$want" ] || continue
+	[ "$(readlink /usr/bin/$t 2>/dev/null)" = "$want" ] && continue
+	mountpoint -q / && [ -w /usr/bin ] && ln -sfn "$want" /usr/bin/$t 2>/dev/null
+done
+
+# ---------------------------------------------------------------- devices
+step "Waking the devices"
+UDEVD=/usr/lib/systemd/systemd-udevd
+[ -x "$UDEVD" ] || UDEVD=$(command -v udevd)
+if [ -n "$UDEVD" ]; then
+	"$UDEVD" --daemon --resolve-names=never
+	udevadm trigger --action=add --type=subsystems
+	udevadm trigger --action=add --type=devices
+	udevadm settle --timeout=30 || warn "some devices were slow to settle"
+fi
+
+# ---------------------------------------------------------------- root and fstab
+if is_live; then
+	touch /run/fleuret/live
+	step "Live session: the root lives in memory"
+else
+	if [ ! -f /fastboot ] && grep -qs '^[^#].*[[:space:]]/[[:space:]]' /etc/fstab; then
+		step "Checking the root file system"
+		mount -n -o remount,ro / 2>/dev/null
+		fsck -T -C -a -A -M
+		case $? in
+			0|1) ;;
+			2|3) warn "the file system was repaired; rebooting"; sleep 3
+			     /usr/lib/sysvinit/reboot -f ;;
+			*) warn "file system errors need a hand; dropping to a shell"
+			   /usr/bin/sulogin -p; /usr/lib/sysvinit/reboot -f ;;
+		esac
+	fi
+	rm -f /fastboot /forcefsck
+	mount -n -o remount,rw /
+fi
+step "Mounting file systems"
+mount -a -O no_netdev
+swapon -a 2>/dev/null
+
+# /etc/mtab is the kernel's
+[ -L /etc/mtab ] || ln -sfn /proc/self/mounts /etc/mtab
+
+# ---------------------------------------------------------------- host basics
+[ -n "$HOSTNAME" ] || HOSTNAME=$(cat /etc/hostname 2>/dev/null)
+hostname "${HOSTNAME:-fleuret}"
+ip link set lo up 2>/dev/null
+
+if [ -n "$TIMEZONE" ] && [ -f "/usr/share/zoneinfo/$TIMEZONE" ]; then
+	ln -sfn "/usr/share/zoneinfo/$TIMEZONE" /etc/localtime
+fi
+if [ "$HARDWARECLOCK" = "localtime" ]; then
+	hwclock --hctosys --localtime 2>/dev/null
+else
+	hwclock --hctosys --utc 2>/dev/null
+fi
+
+if [ -n "$KEYMAP" ]; then loadkeys -q "$KEYMAP" 2>/dev/null; fi
+if [ -n "$FONT" ]; then
+	for tty in /dev/tty[1-6]; do setfont "$FONT" -C "$tty" 2>/dev/null; done
+fi
+
+# Kernel modules named in modules-load.d, as systemd would.
+for d in /usr/lib/modules-load.d /etc/modules-load.d; do
+	[ -d "$d" ] || continue
+	for f in "$d"/*.conf; do
+		[ -f "$f" ] || continue
+		grep -v '^[#;]' "$f" | while read -r mod; do
+			[ -n "$mod" ] && modprobe -q "$mod"
+		done
+	done
+done
+
+# Things packages expect from systemd. These tools work fine on their own.
+step "Preparing users, runtime files and machine identity"
+command -v systemd-sysusers >/dev/null && systemd-sysusers 2>/dev/null
+command -v systemd-tmpfiles >/dev/null && \
+	systemd-tmpfiles --create --remove --boot 2>/dev/null
+if command -v systemd-machine-id-setup >/dev/null; then
+	systemd-machine-id-setup >/dev/null 2>&1
+elif command -v dbus-uuidgen >/dev/null; then
+	dbus-uuidgen --ensure=/etc/machine-id
+fi
+sysctl -q --system 2>/dev/null
+
+# Login records
+: > /run/utmp
+chgrp utmp /run/utmp 2>/dev/null && chmod 0664 /run/utmp
+[ -f /var/log/wtmp ] || { : > /var/log/wtmp; chgrp utmp /var/log/wtmp 2>/dev/null; chmod 0664 /var/log/wtmp; }
+[ -f /var/log/btmp ] || { : > /var/log/btmp; chmod 0600 /var/log/btmp; }
+
+# Clean /tmp of the last session
+find /tmp -mindepth 1 -maxdepth 1 ! -name lost+found -exec rm -rf {} + 2>/dev/null
+mkdir -p /tmp/.X11-unix /tmp/.ICE-unix
+chmod 1777 /tmp /tmp/.X11-unix /tmp/.ICE-unix
+
+# The live medium sets itself up (fleuret-live package)
+if is_live && [ -x /etc/rc.live ]; then
+	/etc/rc.live
+fi
+
+# GRUB's plate for today (Saint-Michel on the 29th)
+command -v fleuret-plate >/dev/null && ! is_live && fleuret-plate boot
+
+dmesg > /var/log/dmesg.log 2>/dev/null
+exit 0

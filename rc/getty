@@ -1,0 +1,12 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# /usr/lib/fleuret/getty TTY — agetty, logging a user straight in when
+# /run/fleuret/autologin (the live session) or /etc/fleuret/autologin
+# (chosen in the installer) names one.
+TTY=${1:-tty1}
+for f in /run/fleuret/autologin /etc/fleuret/autologin; do
+	if [ -s "$f" ]; then
+		exec /usr/bin/agetty --autologin "$(head -n1 "$f")" --noclear "$TTY" linux
+	fi
+done
+exec /usr/bin/agetty --noclear 38400 "$TTY" linux

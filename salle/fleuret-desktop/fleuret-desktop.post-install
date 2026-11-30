@@ -1,0 +1,6 @@
+#!/bin/sh
+# NuTyX writes /etc/skel/.bash_profile itself; add our tty1 hand-off to it.
+P=/etc/skel/.bash_profile
+[ -f $P ] || printf '[ -f ~/.bashrc ] && . ~/.bashrc\n' > $P
+grep -q 'Fleuret: on the first console' $P || cat /usr/share/fleuret/skel/bash_profile >> $P
+true

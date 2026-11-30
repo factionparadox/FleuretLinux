@@ -1,0 +1,28 @@
+description="The Fleuret desktop: MangoWM session, theme switching, terminal and launcher dress"
+url="https://github.com/factionparadox/FleuretLinux"
+packager="Fleuret Linux"
+maintainer="Fleuret Linux"
+
+name=fleuret-desktop
+version=0.1.0
+release=1
+source=()
+run=(mangowc swaybg quickshell alacritty wofi dbus pipewire fleuret-gtk-theme fleuret-art font-eb-garamond)
+
+build() {
+	F=${FLEURET:-/fleuret}/desktop
+	for b in fleuret-session fleuret-autostart fleuret-theme; do
+		install -Dm755 $F/bin/$b $PKG/usr/bin/$b
+	done
+	install -Dm644 $F/mango/config.conf $PKG/etc/mango/config.conf
+	for t in cour garde; do
+		install -Dm644 $F/mango/$t.conf     $PKG/usr/share/fleuret/mango/$t.conf
+		install -Dm644 $F/alacritty/$t.toml $PKG/usr/share/fleuret/alacritty/$t.toml
+		install -Dm644 $F/wofi/$t.css       $PKG/usr/share/fleuret/wofi/$t.css
+	done
+	install -d $PKG/etc/xdg/fleuret/autostart.d
+	# defaults for new users
+	install -d $PKG/etc/skel
+	cp -a $F/skel/.config $PKG/etc/skel/
+	install -Dm644 $F/skel/.bash_profile.fleuret $PKG/usr/share/fleuret/skel/bash_profile
+}

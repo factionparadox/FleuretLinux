@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="140" height="90" viewBox="0 0 140 90">
+<defs>
+  <linearGradient id="g-gold" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#F7E7B4"/>
+    <stop offset="0.28" stop-color="#E3C982"/>
+    <stop offset="0.55" stop-color="#B08D3A"/>
+    <stop offset="0.8" stop-color="#94742C"/>
+    <stop offset="1" stop-color="#6E5420"/>
+  </linearGradient>
+  <linearGradient id="g-gold-v" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#F7E7B4"/>
+    <stop offset="0.4" stop-color="#E3C982"/>
+    <stop offset="0.7" stop-color="#B08D3A"/>
+    <stop offset="1" stop-color="#6E5420"/>
+  </linearGradient>
+  <linearGradient id="g-steel" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#8E959E"/>
+    <stop offset="0.42" stop-color="#F4F6F8"/>
+    <stop offset="0.5" stop-color="#C8CCD2"/>
+    <stop offset="1" stop-color="#6B727B"/>
+  </linearGradient>
+  <filter id="g-emboss" x="-10%" y="-10%" width="120%" height="120%">
+    <feGaussianBlur in="SourceAlpha" stdDeviation="0.6" result="b"/>
+    <feSpecularLighting in="b" surfaceScale="2.2" specularConstant="0.9"
+        specularExponent="22" lighting-color="#FFF6D8" result="s">
+      <feDistantLight azimuth="225" elevation="48"/>
+    </feSpecularLighting>
+    <feComposite in="s" in2="SourceAlpha" operator="in" result="s2"/>
+    <feComposite in="SourceGraphic" in2="s2" operator="arithmetic" k1="0" k2="1" k3="0.55" k4="0"/>
+  </filter>
+  <filter id="g-shadow" x="-20%" y="-20%" width="140%" height="140%">
+    <feGaussianBlur in="SourceAlpha" stdDeviation="1.4"/>
+    <feOffset dx="0.8" dy="1.4" result="o"/>
+    <feComponentTransfer><feFuncA type="linear" slope="0.45"/></feComponentTransfer>
+    <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <filter id="p-grain" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="3" seed="7" result="n"/>
+    <feColorMatrix in="n" type="matrix"
+      values="0 0 0 0 0.35  0 0 0 0 0.27  0 0 0 0 0.15  0 0 0 0.10 0" result="g"/>
+    <feTurbulence type="fractalNoise" baseFrequency="0.012" numOctaves="2" seed="10" result="m"/>
+    <feColorMatrix in="m" type="matrix"
+      values="0 0 0 0 0.45  0 0 0 0 0.33  0 0 0 0 0.16  0 0 0 0.16 -0.02" result="mottle"/>
+    <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="mottle"/><feMergeNode in="g"/></feMerge>
+  </filter>
+  <filter id="p-chalk" x="-5%" y="-5%" width="110%" height="110%">
+    <feTurbulence type="fractalNoise" baseFrequency="1.6" numOctaves="2" seed="7" result="t"/>
+    <feDisplacementMap in="SourceGraphic" in2="t" scale="1.6" xChannelSelector="R" yChannelSelector="G" result="d"/>
+    <feTurbulence type="fractalNoise" baseFrequency="2.4" numOctaves="1" seed="8" result="t2"/>
+    <feColorMatrix in="t2" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.6 1.25" result="mask"/>
+    <feComposite in="d" in2="mask" operator="in"/>
+  </filter>
+  <linearGradient id="p-shade-g" x1="0" y1="0" x2="1" y2="0.35">
+    <stop offset="0.38" stop-color="#000"/>
+    <stop offset="0.75" stop-color="#fff"/>
+  </linearGradient>
+  <mask id="p-shade" maskContentUnits="objectBoundingBox">
+    <rect width="1" height="1" fill="url(#p-shade-g)"/>
+  </mask>
+  <pattern id="p-hatch" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(38)">
+    <line x1="0" y1="0" x2="0" y2="3" stroke="#2B2118" stroke-width="0.55"/>
+  </pattern>
+  <pattern id="p-hatch-fine" width="2.2" height="2.2" patternUnits="userSpaceOnUse" patternTransform="rotate(-52)">
+    <line x1="0" y1="0" x2="0" y2="2.2" stroke="#2B2118" stroke-width="0.35"/>
+  </pattern>
+</defs>
+
+<path d="M70,80 28.21,73.91 C26.51,72.11 17.39,65.41 18.05,63.08 C18.71,60.76 30.73,62.77 32.17,59.95 C33.6,57.14 25.12,48.17 26.65,46.18 C28.19,44.2 38.96,50.23 41.39,48.04 C43.82,45.86 39.06,34.44 41.24,33.07 C43.42,31.7 51.42,41.11 54.49,39.82 C57.55,38.54 57.1,25.99 59.61,25.37 C62.12,24.76 66.28,36.42 69.55,36.13 C72.83,35.83 76.74,23.46 79.27,23.6 C81.79,23.74 81.59,36.35 84.71,36.97 C87.84,37.59 95.71,26.54 98.01,27.34 C100.31,28.14 95.78,40.39 98.49,41.78 C101.2,43.17 112.38,34.34 114.28,35.67 C116.19,37 107.78,47.77 109.92,49.75 C112.06,51.73 125.72,45.8 127.14,47.53 C128.57,49.25 116.97,57.69 118.45,60.1 C119.94,62.51 135.17,59.98 136.05,61.99 C136.93,64 125.79,70.47 123.74,72.17 Z" fill="url(#g-gold)" stroke="#6E5420" stroke-width="0.9" stroke-linejoin="round"/>
+<path d="M70,80 Q44.02,69.06 18.05,63.08" fill="none" stroke="#6E5420" stroke-width="0.7" opacity="0.7"/>
+<path d="M70,80 Q48.33,60.61 26.65,46.18" fill="none" stroke="#6E5420" stroke-width="0.7" opacity="0.7"/>
+<path d="M70,80 Q55.62,54.06 41.24,33.07" fill="none" stroke="#6E5420" stroke-width="0.7" opacity="0.7"/>
+<path d="M70,80 Q64.81,50.21 59.61,25.37" fill="none" stroke="#6E5420" stroke-width="0.7" opacity="0.7"/>
+<path d="M70,80 Q74.63,49.32 79.27,23.6" fill="none" stroke="#6E5420" stroke-width="0.7" opacity="0.7"/>
+<path d="M70,80 Q84,51.19 98.01,27.34" fill="none" stroke="#6E5420" stroke-width="0.7" opacity="0.7"/>
+<path d="M70,80 Q92.14,55.35 114.28,35.67" fill="none" stroke="#6E5420" stroke-width="0.7" opacity="0.7"/>
+<path d="M70,80 Q98.57,61.28 127.14,47.53" fill="none" stroke="#6E5420" stroke-width="0.7" opacity="0.7"/>
+<path d="M70,80 Q103.02,68.52 136.05,61.99" fill="none" stroke="#6E5420" stroke-width="0.7" opacity="0.7"/>
+<ellipse cx="70" cy="80" rx="9.92" ry="6.2" fill="url(#g-gold)" stroke="#6E5420" stroke-width="0.9" stroke-linejoin="round"/>
+</svg>

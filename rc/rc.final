@@ -1,0 +1,19 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# /etc/rc.final — the last script FleurInit runs. Every service is stopped
+# and every other process has gone; this puts the file systems away.
+# FleurInit then syncs and hands the machine to the kernel.
+
+. /etc/rc.subr
+
+if is_live; then      # the root is in memory: nothing to save
+	sync
+	exit 0
+fi
+swapoff -a 2>/dev/null
+sync
+umount -a -r -t noproc,nosysfs,nodevtmpfs,nodevpts,notmpfs,nocgroup2,noefivarfs,nosecurityfs,nodebugfs,nopstore,noconfigfs,nofusectl 2>/dev/null
+mount -n -o remount,ro / 2>/dev/null
+sync
+exit 0

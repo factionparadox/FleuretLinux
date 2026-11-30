@@ -7,15 +7,18 @@
  *   signals   SIGUSR1 halt, SIGUSR2 power off, SIGINT reboot (also
  *             Ctrl-Alt-Del), SIGTERM single user, SIGHUP reread /etc/ttys
  *   shutdown  stop the terminals, run /etc/rc.shutdown, ask everyone else
- *             to leave, unmount, and hand the machine back to the kernel
+ *             to leave, run /etc/rc.final, and hand the machine back to
+ *             the kernel
+ *
+ * It looks after processes and nothing else. Mounting, unmounting, the
+ * clock, the hostname: all of that is the rc scripts' work.
  *
  * It never parses anything it does not have to and never blocks on
  * anything but its own signal set, so a misbehaving script can delay a
  * shutdown but cannot wedge PID 1.
  *
  * It only ever runs as PID 1. The tests run it as PID 1 of a PID
- * namespace (FLEURINIT_TEST=1 keeps its hands off the console and the
- * mount table there).
+ * namespace (FLEURINIT_TEST=1 keeps its hands off the console there).
  *
  * La beauté est une force.
  */
@@ -30,10 +33,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
-#include <sys/mount.h>
 #include <sys/reboot.h>
 #include <sys/stat.h>
-#include <sys/swap.h>
 #include <sys/time.h>
 #include <sys/types.h>
 #include <sys/wait.h>
@@ -51,6 +52,7 @@
  * in tests, the environment */
 static const char *rc_path = "/etc/rc";
 static const char *rc_shutdown_path = "/etc/rc.shutdown";
+static const char *rc_final_path = "/etc/rc.final";
 static const char *ttys_path = "/etc/ttys";
 static const char *shell_path = "/bin/sh";
 static const char *sulogin_path = "/usr/bin/sulogin";
@@ -101,13 +103,8 @@ static void console(void)
 {
 	/* no O_CLOEXEC: if the kernel gave us no console, this is fd 0 itself */
 	int fd = open("/dev/console", O_RDWR | O_NOCTTY);
-	if (fd < 0) {
-		mkdir("/dev", 0755);
-		mount("devtmpfs", "/dev", "devtmpfs", MS_NOSUID, "mode=0755");
-		fd = open("/dev/console", O_RDWR | O_NOCTTY);
-	}
 	if (fd < 0)
-		return;
+		return;         /* keep whatever the kernel handed us */
 	dup2(fd, 0);
 	dup2(fd, 1);
 	dup2(fd, 2);
@@ -116,21 +113,6 @@ static void console(void)
 }
 
 /* ---------------------------------------------------------------- utmp */
-
-static void wtmp_record(short type, const char *line, const char *user)
-{
-	struct utmpx u;
-	struct timeval tv;
-	memset(&u, 0, sizeof u);
-	u.ut_type = type;
-	gettimeofday(&tv, NULL);
-	u.ut_tv.tv_sec = tv.tv_sec;
-	u.ut_tv.tv_usec = tv.tv_usec;
-	strncpy(u.ut_line, line, sizeof u.ut_line - 1);
-	strncpy(u.ut_user, user, sizeof u.ut_user - 1);
-	strncpy(u.ut_id, "~~", sizeof u.ut_id);
-	updwtmpx("/var/log/wtmp", &u);
-}
 
 /* a terminal's login has ended: mark its utmp entry dead, as login(1)
  * expects init to */
@@ -387,79 +369,6 @@ static void child_exited(pid_t pid, int status)
 
 /* ------------------------------------------------------------ shutdown */
 
-static int skip_fs(const char *type, const char *dir)
-{
-	static const char *api[] = { "proc", "sysfs", "devtmpfs", "devpts", "cgroup",
-		"cgroup2", "securityfs", "debugfs", "tracefs", "pstore", "efivarfs",
-		"bpf", "configfs", "fusectl", "mqueue", "hugetlbfs", "binfmt_misc",
-		"autofs", "rpc_pipefs", "nsfs", NULL };
-	for (int i = 0; api[i]; i++)
-		if (!strcmp(type, api[i]))
-			return 1;
-	return !strcmp(dir, "/dev") || !strcmp(dir, "/proc") || !strcmp(dir, "/sys");
-}
-
-/* /proc/self/mounts writes space, tab, newline and backslash as \ooo */
-static void unescape(char *s)
-{
-	char *o = s;
-	for (; *s; s++) {
-		if (s[0] == '\\' && s[1] >= '0' && s[1] <= '3' && s[2] >= '0' && s[2] <= '7' &&
-		    s[3] >= '0' && s[3] <= '7') {
-			*o++ = (char)(((s[1] - '0') << 6) | ((s[2] - '0') << 3) | (s[3] - '0'));
-			s += 3;
-		} else {
-			*o++ = *s;
-		}
-	}
-	*o = '\0';
-}
-
-static void unmount_all(void)
-{
-	/* swap first */
-	FILE *f = fopen("/proc/swaps", "re");
-	if (f) {
-		char line[512], dev[256];
-		if (fgets(line, sizeof line, f))   /* header */
-			while (fgets(line, sizeof line, f))
-				if (sscanf(line, "%255s", dev) == 1)
-					swapoff(dev);
-		fclose(f);
-	}
-	/* then file systems, newest mount first, a few passes */
-	for (int pass = 0; pass < 3; pass++) {
-		char *dirs[512], *types[512];
-		int n = 0;
-		f = fopen("/proc/self/mounts", "re");
-		if (!f)
-			return;
-		char dev[512], dir[512], type[64], rest[1024];
-		while (n < 512 && fscanf(f, "%511s %511s %63s %1023[^\n]", dev, dir, type, rest) == 4) {
-			unescape(dir);
-			dirs[n] = strdup(dir);
-			types[n] = strdup(type);
-			n++;
-		}
-		fclose(f);
-		int left = 0;
-		for (int i = n - 1; i >= 0; i--) {
-			if (!skip_fs(types[i], dirs[i]) && strcmp(dirs[i], "/") != 0) {
-				if (umount2(dirs[i], 0) != 0) {
-					mount(NULL, dirs[i], NULL, MS_REMOUNT | MS_RDONLY, NULL);
-					left++;
-				}
-			}
-			free(dirs[i]);
-			free(types[i]);
-		}
-		if (!left)
-			break;
-		sync();
-	}
-	mount(NULL, "/", NULL, MS_REMOUNT | MS_RDONLY, NULL);
-}
-
 static void go_down(enum action act)
 {
 	const char *what = act == ACT_HALT ? "halt" : act == ACT_POWEROFF ? "poweroff"
@@ -498,10 +407,13 @@ static void go_down(enum action act)
 	if (act == ACT_SINGLE)
 		act = pending;
 
-	wtmp_record(RUN_LVL, "~", "shutdown");
+	/* nobody is left but us: the file systems can be put away */
 	sync();
-	if (!test_mode)
-		unmount_all();
+	pid_t f = run_script(rc_final_path, what);
+	if (f > 0 && !wait_for(f, 60)) {
+		say("/etc/rc.final took more than 60 s; carrying on");
+		kill(-f, SIGKILL);
+	}
 	sync();
 	say("%s", act == ACT_REBOOT ? "à bientôt" : "bonne nuit");
 	int how = act == ACT_HALT ? RB_HALT_SYSTEM : act == ACT_POWEROFF ? RB_POWER_OFF
@@ -542,6 +454,7 @@ static void settings(void)
 	const char *v;
 	if ((v = getenv("FLEURINIT_RC"))) rc_path = v;
 	if ((v = getenv("FLEURINIT_RC_SHUTDOWN"))) rc_shutdown_path = v;
+	if ((v = getenv("FLEURINIT_RC_FINAL"))) rc_final_path = v;
 	if ((v = getenv("FLEURINIT_TTYS"))) ttys_path = v;
 	if ((v = getenv("FLEURINIT_SHELL"))) shell_path = v;
 	if ((v = getenv("FLEURINIT_SULOGIN"))) sulogin_path = v;
@@ -588,8 +501,6 @@ int main(int argc, char **argv)
 		reboot(RB_DISABLE_CAD);   /* Ctrl-Alt-Del arrives as SIGINT */
 
 	say("FleurInit %s — la beauté est une force", VERSION);
-	if (!test_mode)
-		wtmp_record(BOOT_TIME, "~", "reboot");
 	read_ttys();
 
 	if (wants_single(argc, argv)) {

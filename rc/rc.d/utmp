@@ -1,0 +1,21 @@
+#!/bin/sh
+# PROVIDE: utmp
+# REQUIRE: tmpfiles
+#
+# Start the login records afresh.
+
+. /etc/rc.subr
+name=utmp
+start_cmd=utmp_start
+stop_cmd=:
+
+utmp_start() {
+	: > /run/utmp
+	chgrp utmp /run/utmp 2>/dev/null && chmod 0664 /run/utmp
+	[ -f /var/log/wtmp ] || { : > /var/log/wtmp; chgrp utmp /var/log/wtmp 2>/dev/null; chmod 0664 /var/log/wtmp; }
+	[ -f /var/log/btmp ] || { : > /var/log/btmp; chmod 0600 /var/log/btmp; }
+	return 0
+}
+
+load_rc_config $name
+run_rc_command "$1"

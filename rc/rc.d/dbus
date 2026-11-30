@@ -1,6 +1,6 @@
 #!/bin/sh
 # PROVIDE: dbus
-# REQUIRE: sysprep
+# REQUIRE: BASE
 # KEYWORD: shutdown
 #
 # The system bus, without --systemd-activation: bus activation runs each

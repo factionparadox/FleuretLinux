@@ -1,0 +1,30 @@
+#!/bin/sh
+# PROVIDE: fsck
+# REQUIRE: udev
+# KEYWORD: nojail
+#
+# Check the file systems in /etc/fstab before they are mounted for
+# writing. Nothing to do on the live medium, where the root is in memory.
+
+. /etc/rc.subr
+name=fsck
+desc="File system check"
+start_cmd=fsck_start
+stop_cmd=:
+
+fsck_start() {
+	is_live && return 0
+	[ -f /fastboot ] && return 0
+	grep -qs '^[^#]*[[:space:]]/[[:space:]]' /etc/fstab || return 0
+	info "Checking the file systems."
+	mount -n -o remount,ro / 2>/dev/null
+	if checkyesno fsck_y_enable; then fsck -T -C -a -A -M; else fsck -T -C -A -M; fi
+	case $? in
+		0|1) ;;
+		2|3) warn "a file system was repaired; rebooting"; sleep 3; reboot -f ;;
+		*) stop_boot "a file system needs a hand: run fsck, then exit" ;;
+	esac
+}
+
+load_rc_config $name
+run_rc_command "$1"

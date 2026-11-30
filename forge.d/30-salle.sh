@@ -25,13 +25,17 @@ salle_stamp() {   # a hash of everything a port is built from
 stage_salle() {
 	mount_chroot "$ROOTFS"
 	mkdir -p "$SALLE_OUT"
-	info "the build tools (cards.devel)"
-	in_chroot "cards install cards.devel"
+	# cards.devel brings the compiler and pkgmk. NuTyX's meson does not ask
+	# for python or pkgconf, which it cannot run without.
+	info "the build tools"
+	in_chroot "cards install cards.devel python pkgconf make patch"
 	# a pkgmk.conf for salle: no splitting, keep it simple
 	in_chroot 'mkdir -p /var/tmp/salle'
 
-	local port stamp
-	for port in $(salle_ports); do
+	local port stamp ports=("$@")
+	[ ${#ports[@]} -gt 0 ] || mapfile -t ports < <(salle_ports)
+	for port in "${ports[@]}"; do
+		[ -f "$REPO/salle/$port/Pkgfile" ] || die "no port called $port in salle/"
 		stamp=$(salle_stamp "$port")
 		if [ -f "$SALLE_OUT/$port/.stamp" ] && [ "$(cat "$SALLE_OUT/$port/.stamp")" = "$stamp" ]; then
 			info "$port is up to date"
@@ -43,17 +47,13 @@ stage_salle() {
 		deps=$(bash -c '. "$1"; echo "${makedepends[*]:-} ${run[*]:-}"' _ "$REPO/salle/$port/Pkgfile")
 		if [ -n "$(words "$deps")" ]; then
 			in_chroot "
-				want=''
-				for d in $deps; do
-					want=\"\$want \$d\"
-					grep -qs \"^@\$d.devel.cards-\" /var/lib/pkg/depot/*/.REPO && want=\"\$want \$d.devel\"
-				done
-				# ports built earlier in this run are already installed
 				todo=''
-				for d in \$want; do pkginfo -i 2>/dev/null | grep -q \"^\$d \" || todo=\"\$todo \$d\"; done
+				# ports built earlier in this run are already installed
+				for d in $deps; do [ -d /var/lib/pkg/DB/\$d ] || todo=\"\$todo \$d\"; done
 				[ -z \"\$todo\" ] || cards install \$todo
 			"
 		fi
+		salle_devel
 		in_chroot "
 			set -e
 			rm -rf /var/tmp/salle/$port
@@ -70,6 +70,26 @@ stage_salle() {
 	umount_chroot "$ROOTFS"
 }
 
+# NuTyX keeps headers and .pc files in NAME.devel packages and does not
+# pull them in for you: wayland.devel needs libffi.devel, and nothing says
+# so. A build root simply has the .devel half of everything installed.
+# Repeated until it settles, since a .devel package can bring new packages.
+salle_devel() {
+	in_chroot '
+		while :; do
+			todo=""
+			for d in /var/lib/pkg/DB/*; do
+				n=${d##*/}
+				case $n in *.*) continue ;; esac
+				[ -d "$d.devel" ] && continue
+				grep -qs "^@$n\.devel\.cards-" /var/lib/pkg/depot/*/.REPO && todo="$todo $n.devel"
+			done
+			[ -n "$todo" ] || break
+			cards install $todo || exit 1
+		done
+	'
+}
+
 salle_install() {
 	local port=$1 f
 	mkdir -p "$ROOTFS/var/tmp/salle-pkgs"
@@ -82,7 +102,7 @@ salle_install() {
 			cd /var/tmp/salle-pkgs
 			n=\$(bsdtar -xOf '$name' .META 2>/dev/null | sed -n 's/^N//p' | head -1)
 			[ -n \"\$n\" ] || n=$port
-			if pkginfo -i | grep -q \"^\$n \"; then pkgadd -u '$name'; else pkgadd '$name'; fi
+			if [ -d /var/lib/pkg/DB/\$n ]; then pkgadd -u '$name'; else pkgadd '$name'; fi
 		"
 	done
 }

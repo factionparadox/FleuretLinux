@@ -1,9 +1,10 @@
 #!/bin/sh
-# PROVIDE: FILESYSTEMS mountlocal
+# PROVIDE: mountlocal
 # REQUIRE: root
 # KEYWORD: nojail
 #
-# Everything else in /etc/fstab, and swap. (FleurInit unmounts at the end.)
+# Mount everything else in /etc/fstab. (/etc/rc.final puts it all away
+# again.)
 
 . /etc/rc.subr
 name=mountlocal
@@ -13,7 +14,6 @@ stop_cmd=:
 
 mountlocal_start() {
 	mount -a -O no_netdev
-	swapon -a 2>/dev/null
 	[ -L /etc/mtab ] || ln -sfn /proc/self/mounts /etc/mtab
 	return 0
 }

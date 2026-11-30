@@ -1,0 +1,18 @@
+#!/bin/sh
+# PROVIDE: sysctl
+# REQUIRE: FILESYSTEMS modules
+#
+# Apply the kernel settings in sysctl.d.
+
+. /etc/rc.subr
+name=sysctl
+start_cmd=sysctl_start
+stop_cmd=:
+
+sysctl_start() {
+	sysctl -q --system 2>/dev/null
+	return 0
+}
+
+load_rc_config $name
+run_rc_command "$1"

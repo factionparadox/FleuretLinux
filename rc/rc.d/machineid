@@ -1,0 +1,23 @@
+#!/bin/sh
+# PROVIDE: machineid
+# REQUIRE: FILESYSTEMS
+#
+# Make sure the machine has an /etc/machine-id.
+
+. /etc/rc.subr
+name=machineid
+start_cmd=machineid_start
+stop_cmd=:
+
+machineid_start() {
+	[ -s /etc/machine-id ] && return 0
+	if command -v systemd-machine-id-setup >/dev/null; then
+		systemd-machine-id-setup >/dev/null 2>&1
+	elif command -v dbus-uuidgen >/dev/null; then
+		dbus-uuidgen --ensure=/etc/machine-id
+	fi
+	return 0
+}
+
+load_rc_config $name
+run_rc_command "$1"

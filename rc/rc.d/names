@@ -1,0 +1,24 @@
+#!/bin/sh
+# PROVIDE: names
+# REQUIRE: FILESYSTEMS
+#
+# FleurInit keeps the familiar names (init, halt, reboot ...) as links;
+# mend any that a package trod on.
+
+. /etc/rc.subr
+name=names
+start_cmd=names_start
+stop_cmd=:
+
+names_start() {
+	for _t in halt poweroff reboot shutdown; do
+		[ "$(readlink /usr/bin/$_t 2>/dev/null)" = /usr/lib/fleurinit/$_t ] ||
+			ln -sfn /usr/lib/fleurinit/$_t /usr/bin/$_t 2>/dev/null
+	done
+	[ "$(readlink /usr/bin/init 2>/dev/null)" = /usr/lib/fleurinit/fleurinit ] ||
+		ln -sfn /usr/lib/fleurinit/fleurinit /usr/bin/init 2>/dev/null
+	return 0
+}
+
+load_rc_config $name
+run_rc_command "$1"

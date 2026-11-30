@@ -1,0 +1,49 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# shutdown — warn everyone, wait, then ask for the machine to stop.
+#
+#   shutdown [-h|-P] [when] [message]    power off (the default)
+#   shutdown -H [when] [message]         halt without powering off
+#   shutdown -r [when] [message]         reboot
+#
+# when is 'now' (the default), '+minutes' or 'hh:mm'. Ctrl-C while it
+# waits cancels it. The stopping itself is poweroff, halt and reboot's job.
+
+usage() { echo "usage: shutdown [-h|-P|-H|-r] [now|+minutes|hh:mm] [message]" >&2; exit 2; }
+
+tool=poweroff
+while getopts hPHr opt; do
+	case $opt in
+		h|P) tool=poweroff ;;
+		H) tool=halt ;;
+		r) tool=reboot ;;
+		*) usage ;;
+	esac
+done
+shift $((OPTIND - 1))
+
+when=${1:-now}
+[ $# -gt 0 ] && shift
+case $when in
+	now) delay=0 ;;
+	+*[!0-9]*|+) usage ;;
+	+*) delay=$(( ${when#+} * 60 )) ;;
+	[0-9]:[0-9][0-9]|[0-9][0-9]:[0-9][0-9])
+		target=$(date -d "$when" +%s 2>/dev/null) || usage
+		now=$(date +%s)
+		[ "$target" -gt "$now" ] || target=$((target + 86400))
+		delay=$((target - now)) ;;
+	*) usage ;;
+esac
+
+[ "$(id -u)" -eq 0 ] || { echo "shutdown: only root can do that (try sudo shutdown)" >&2; exit 1; }
+
+case $tool in reboot) verb="reboot" ;; halt) verb="halt" ;; *) verb="power off" ;; esac
+if [ "$delay" -gt 0 ]; then
+	text="The system will $verb in $(( (delay + 59) / 60 )) min${*:+: $*}"
+	echo "⚜ $text"
+	command -v wall >/dev/null && wall "$text" 2>/dev/null
+	sleep "$delay"
+fi
+exec "/usr/lib/fleurinit/$tool"

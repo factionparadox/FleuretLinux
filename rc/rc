@@ -16,6 +16,7 @@ mountpoint -q /proc 2>/dev/null || mount -n -t proc proc /proc -o nosuid,noexec,
 load_rc_config
 
 umask 022
+info "Fleuret Linux — la beauté est une force"
 _skip="-s nostart"
 is_live || _skip="$_skip -s live"
 

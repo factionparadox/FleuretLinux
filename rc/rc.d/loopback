@@ -1,0 +1,19 @@
+#!/bin/sh
+# PROVIDE: loopback
+# REQUIRE: FILESYSTEMS
+#
+# Bring up the loopback interface. Everything else about the network is
+# NetworkManager's business.
+
+. /etc/rc.subr
+name=loopback
+start_cmd=loopback_start
+stop_cmd=:
+
+loopback_start() {
+	ip link set lo up 2>/dev/null
+	return 0
+}
+
+load_rc_config $name
+run_rc_command "$1"

@@ -1,28 +1,23 @@
 #!/bin/sh
 # PROVIDE: clock
-# REQUIRE: FILESYSTEMS
+# REQUIRE: localtime
 # KEYWORD: shutdown
 #
-# Time zone and the hardware clock: read at boot, written at shutdown.
+# The hardware clock: read at boot, written at shutdown.
 
 . /etc/rc.subr
 name=clock
 start_cmd=clock_start
 stop_cmd=clock_stop
 
-_mode() { checkyesno clock_localtime && echo --localtime || echo --utc; }
-
 clock_start() {
-	if [ -n "$timezone" ] && [ -f "/usr/share/zoneinfo/$timezone" ]; then
-		ln -sfn "/usr/share/zoneinfo/$timezone" /etc/localtime
-	fi
-	hwclock --hctosys "$(_mode)" 2>/dev/null
+	if checkyesno clock_localtime; then hwclock --hctosys --localtime; else hwclock --hctosys --utc; fi 2>/dev/null
 	return 0
 }
 
 clock_stop() {
 	is_live && return 0
-	hwclock --systohc "$(_mode)" 2>/dev/null
+	if checkyesno clock_localtime; then hwclock --systohc --localtime; else hwclock --systohc --utc; fi 2>/dev/null
 	return 0
 }
 

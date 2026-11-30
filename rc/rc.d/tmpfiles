@@ -1,0 +1,20 @@
+#!/bin/sh
+# PROVIDE: tmpfiles
+# REQUIRE: sysusers
+#
+# Create the runtime files and directories packages ask for, with
+# systemd's stand-alone tmpfiles tool.
+
+. /etc/rc.subr
+name=tmpfiles
+start_cmd=tmpfiles_start
+stop_cmd=:
+
+tmpfiles_start() {
+	command -v systemd-tmpfiles >/dev/null || return 0
+	systemd-tmpfiles --create --remove --boot 2>/dev/null
+	return 0
+}
+
+load_rc_config $name
+run_rc_command "$1"

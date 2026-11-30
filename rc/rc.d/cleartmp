@@ -1,0 +1,20 @@
+#!/bin/sh
+# PROVIDE: cleartmp
+# REQUIRE: FILESYSTEMS
+# BEFORE: tmpfiles
+#
+# Empty /tmp of the last session.
+
+. /etc/rc.subr
+name=cleartmp
+start_cmd=cleartmp_start
+stop_cmd=:
+
+cleartmp_start() {
+	find /tmp -mindepth 1 -maxdepth 1 ! -name lost+found -exec rm -rf {} + 2>/dev/null
+	mkdir -p /tmp/.X11-unix /tmp/.ICE-unix
+	chmod 1777 /tmp /tmp/.X11-unix /tmp/.ICE-unix
+}
+
+load_rc_config $name
+run_rc_command "$1"

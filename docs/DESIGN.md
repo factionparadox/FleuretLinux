@@ -102,6 +102,11 @@ engraved (with burin hatching), sanguine (red chalk) and Garde.
 
 ## Technical shape
 
+One job each, in the Unix manner: PID 1 only looks after processes; each
+rc.d script sets up one thing; `fleuret-theme` only records the choice
+and runs the parts in `theme.d`, each of which dresses one thing; the
+session starts whatever is in `autostart.d`.
+
 * NuTyX binaries and cards for everything. NuTyX's `install-nutyx`
   lays the base, and forge pins NuTyX's stable `os` collection.
 * FleurInit as PID 1: a small BSD-style init written for Fleuret. No

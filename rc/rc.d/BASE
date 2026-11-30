@@ -1,0 +1,6 @@
+#!/bin/sh
+# PROVIDE: BASE
+# REQUIRE: FILESYSTEMS hostname loopback localtime clock modules sysusers tmpfiles machineid sysctl utmp cleartmp names
+#
+# A placeholder: the system is itself (named, on time, with its users and
+# runtime files). Services REQUIRE this.

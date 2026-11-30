@@ -1,0 +1,5 @@
+#!/bin/sh
+# PROVIDE: FILESYSTEMS
+# REQUIRE: root mountlocal swap
+#
+# A placeholder: the file systems are mounted and writable.

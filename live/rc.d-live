@@ -1,6 +1,6 @@
 #!/bin/sh
 # PROVIDE: live
-# REQUIRE: sysprep
+# REQUIRE: BASE
 # BEFORE: DAEMON
 # KEYWORD: live
 #
@@ -16,6 +16,7 @@ LIVE_USER=fleuret
 
 live_start() {
 	is_live || return 0
+	: > /run/fleuret/live
 	if ! id "$LIVE_USER" >/dev/null 2>&1; then
 		useradd -m -G wheel,audio,video,input,users -s /usr/bin/bash -c "Fleuret" "$LIVE_USER"
 	fi

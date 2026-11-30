@@ -1,66 +1,29 @@
-#!/bin/bash
+#!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# fleuret-theme [cour|garde|toggle]  — dress the desktop for court or for
-# the guard: GTK 3 and 4, libadwaita, MangoWM's borders, the terminal and
-# the wallpaper, all at once.
+# fleuret-theme [cour|garde|toggle] — choose the desktop's dress.
 #
-#   fleuret-theme              show the current theme
+#   fleuret-theme              print the current theme
 #   fleuret-theme garde        switch to the Garde
 #   fleuret-theme toggle       the other one
+#
+# It records the choice and tells each part of the desktop. The parts are
+# the scripts in /usr/share/fleuret/theme.d and ~/.config/fleuret/theme.d:
+# each dresses one thing and is run as  SCRIPT cour|garde.
 
-set -u
-CONF="$HOME/.config"
-cur=$(cat "$CONF/fleuret/theme" 2>/dev/null || echo cour)
-wall_only=
-[ "${1:-}" = "--wallpaper-only" ] && { wall_only=1; shift; }
-want=${1:-}
+conf=${XDG_CONFIG_HOME:-$HOME/.config}/fleuret
+cur=$(cat "$conf/theme" 2>/dev/null || echo cour)
 
-if [ -z "$want" ]; then echo "$cur"; exit 0; fi
-[ "$want" = toggle ] && { [ "$cur" = cour ] && want=garde || want=cour; }
-case $want in cour|garde) ;; *) echo "usage: fleuret-theme [cour|garde|toggle]" >&2; exit 2 ;; esac
+case ${1:-} in
+	"") echo "$cur"; exit 0 ;;
+	toggle) if [ "$cur" = cour ]; then want=garde; else want=cour; fi ;;
+	cour|garde) want=$1 ;;
+	*) echo "usage: fleuret-theme [cour|garde|toggle]" >&2; exit 2 ;;
+esac
 
-wallpaper() {
-	local img=/usr/share/backgrounds/fleuret/wallpaper-$1-framework.png
-	[ -f "$img" ] || return 0
-	pkill -x swaybg 2>/dev/null
-	[ -n "${WAYLAND_DISPLAY:-}" ] && command -v swaybg >/dev/null &&
-		setsid swaybg -m fill -i "$img" >/dev/null 2>&1 &
-}
-
-if [ -n "$wall_only" ]; then wallpaper "$want"; exit 0; fi
-
-Name=Cour; [ "$want" = garde ] && Name=Garde
-dark=false; [ "$want" = garde ] && dark=true
-mkdir -p "$CONF/fleuret" "$CONF/gtk-3.0" "$CONF/gtk-4.0" "$CONF/alacritty" "$CONF/wofi"
-echo "$want" > "$CONF/fleuret/theme"
-
-for v in 3.0 4.0; do
-	f="$CONF/gtk-$v/settings.ini"
-	[ -f "$f" ] || printf '[Settings]\n' > "$f"
-	if grep -q '^gtk-theme-name' "$f"; then
-		sed -i "s/^gtk-theme-name=.*/gtk-theme-name=Fleuret-$Name/" "$f"
-	else
-		echo "gtk-theme-name=Fleuret-$Name" >> "$f"
-	fi
-	if grep -q '^gtk-application-prefer-dark-theme' "$f"; then
-		sed -i "s/^gtk-application-prefer-dark-theme=.*/gtk-application-prefer-dark-theme=$dark/" "$f"
-	else
-		echo "gtk-application-prefer-dark-theme=$dark" >> "$f"
-	fi
+mkdir -p "$conf"
+echo "$want" > "$conf/theme"
+for part in /usr/share/fleuret/theme.d/*.sh "$conf"/theme.d/*.sh; do
+	[ -x "$part" ] && "$part" "$want"
 done
-printf '@import url("file:///usr/share/themes/Fleuret-%s/gtk-4.0/libadwaita.css");\n' "$Name" > "$CONF/gtk-4.0/gtk.css"
-
-if command -v gsettings >/dev/null; then
-	gsettings set org.gnome.desktop.interface gtk-theme "Fleuret-$Name" 2>/dev/null
-	gsettings set org.gnome.desktop.interface color-scheme \
-		"$([ "$dark" = true ] && echo prefer-dark || echo prefer-light)" 2>/dev/null
-fi
-
-ln -sfn "/usr/share/fleuret/mango/$want.conf" "$CONF/fleuret/mango-theme.conf"
-ln -sfn "/usr/share/fleuret/alacritty/$want.toml" "$CONF/alacritty/theme.toml"
-ln -sfn "/usr/share/fleuret/wofi/$want.css" "$CONF/wofi/style.css"
-command -v mmsg >/dev/null && [ -n "${WAYLAND_DISPLAY:-}" ] && mmsg dispatch reload_config >/dev/null 2>&1
-
-wallpaper "$want"
-echo "⚜ $Name"
+echo "⚜ $want"

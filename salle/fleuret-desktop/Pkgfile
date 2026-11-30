@@ -20,7 +20,12 @@ build() {
 		install -Dm644 $F/alacritty/$t.toml $PKG/usr/share/fleuret/alacritty/$t.toml
 		install -Dm644 $F/wofi/$t.css       $PKG/usr/share/fleuret/wofi/$t.css
 	done
-	install -d $PKG/etc/xdg/fleuret/autostart.d
+	for f in $F/theme.d/*.sh; do
+		install -Dm755 $f $PKG/usr/share/fleuret/theme.d/$(basename $f)
+	done
+	for f in $F/autostart.d/*.sh; do
+		install -Dm755 $f $PKG/etc/xdg/fleuret/autostart.d/$(basename $f)
+	done
 	# defaults for new users
 	install -d $PKG/etc/skel
 	cp -a $F/skel/.config $PKG/etc/skel/

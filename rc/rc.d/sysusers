@@ -1,0 +1,20 @@
+#!/bin/sh
+# PROVIDE: sysusers
+# REQUIRE: FILESYSTEMS
+#
+# Create the system users and groups packages ask for, with systemd's
+# stand-alone sysusers tool.
+
+. /etc/rc.subr
+name=sysusers
+start_cmd=sysusers_start
+stop_cmd=:
+
+sysusers_start() {
+	command -v systemd-sysusers >/dev/null || return 0
+	systemd-sysusers 2>/dev/null
+	return 0
+}
+
+load_rc_config $name
+run_rc_command "$1"

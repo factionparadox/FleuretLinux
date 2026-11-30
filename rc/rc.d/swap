@@ -1,0 +1,19 @@
+#!/bin/sh
+# PROVIDE: swap
+# REQUIRE: mountlocal
+# KEYWORD: nojail
+#
+# Turn on the swap in /etc/fstab.
+
+. /etc/rc.subr
+name=swap
+start_cmd=swap_start
+stop_cmd=:
+
+swap_start() {
+	swapon -a 2>/dev/null
+	return 0
+}
+
+load_rc_config $name
+run_rc_command "$1"

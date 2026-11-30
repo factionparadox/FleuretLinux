@@ -48,9 +48,15 @@ for example:
 
 ## FleurInit
 
-FleurInit does what a BSD init does and nothing more: it runs `/etc/rc`,
+FleurInit looks after processes and nothing else: it runs `/etc/rc`,
 keeps the logins in `/etc/ttys` alive, reaps orphans, and stands the
-machine down when signalled. There are no runlevels and no `inittab`.
+machine down when signalled. It never mounts or unmounts anything; that
+is the rc scripts' work. There are no runlevels and no `inittab`.
+
+Each piece does one job. Every `/etc/rc.d` script sets up one thing
+(`hostname`, `loopback`, `localtime`, `clock`, `fsck`, `root`, `swap`,
+`sysusers`, `tmpfiles` ...). `halt`, `poweroff` and `reboot` only signal
+PID 1; `shutdown` is a script that warns, waits and then calls them.
 
 | | |
 |---|---|
@@ -65,13 +71,13 @@ machine down when signalled. There are no runlevels and no `inittab`.
 If `/etc/rc` fails (a root file system `fsck` cannot mend, say), you get
 a single-user shell instead of a dead machine. A shutdown runs
 `/etc/rc.shutdown` with a time limit, asks every process to leave, then
-unmounts. Adding `single` to the kernel line in GRUB boots to the shell.
+runs `/etc/rc.final`, which puts the file systems away. Adding `single` to the kernel line in GRUB boots to the shell.
 
 ```sh
 sudo make -C fleurinit check
 ```
 
-That runs FleurInit as PID 1 of a PID namespace, 19 tests in all. It has
+That runs FleurInit as PID 1 of a PID namespace, 20 tests in all. It has
 also been booted in QEMU under the NuTyX kernel with the real rc scripts.
 
 ## How FleurInit and systemd share the house
@@ -130,7 +136,7 @@ piquet/           the unit runner and its tests
 fleurinit/        PID 1, halt/reboot/poweroff/shutdown, rcorder, tests
 rc/               rc, rc.subr, rc.d scripts, rc.conf, ttys, service, sysrc
 initramfs/        live-init.sh: the patches to NuTyX's initramfs init
-desktop/          Mango config, session, fleuret-theme, skel
+desktop/          Mango config, session, theme.d and autostart.d parts, skel
 salut/            the graphical installer and its root backend
 live/             the live session hooks
 theme/            GTK theme builder and ornament layers
@@ -142,7 +148,7 @@ art/              palette, generators, sources and renders
 Tested so far:
 * the NuTyX bootstrap
 * the systemd hand-over in `pkgadd`
-* FleurInit: 19 tests as a real PID 1, and a QEMU boot to login and
+* FleurInit: 20 tests as a real PID 1, and a QEMU boot to login and
   power-off under the NuTyX kernel
 * piquet's 15 tests, plus real NuTyX unit files
 * the live-init patches against NuTyX's shipped `init.in`

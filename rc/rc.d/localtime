@@ -1,0 +1,20 @@
+#!/bin/sh
+# PROVIDE: localtime
+# REQUIRE: FILESYSTEMS
+#
+# Point /etc/localtime at the time zone named in rc.conf.
+
+. /etc/rc.subr
+name=localtime
+start_cmd=localtime_start
+stop_cmd=:
+
+localtime_start() {
+	if [ -n "$timezone" ] && [ -f "/usr/share/zoneinfo/$timezone" ]; then
+		ln -sfn "/usr/share/zoneinfo/$timezone" /etc/localtime
+	fi
+	return 0
+}
+
+load_rc_config $name
+run_rc_command "$1"

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# FleurInit: PID 1, the halt family and rcorder.
+# FleurInit: PID 1, halt/poweroff/reboot, shutdown and rcorder.
 
 CC      ?= cc
 CFLAGS  ?= -O2 -pipe
@@ -24,8 +24,8 @@ rcorder: rcorder.c
 
 install: all
 	install -d $(DESTDIR)$(LIBDIR) $(DESTDIR)$(PREFIX)/bin
-	install -m755 fleurinit halt rcorder $(DESTDIR)$(LIBDIR)/
-	for t in poweroff reboot shutdown; do ln -sf halt $(DESTDIR)$(LIBDIR)/$$t; done
+	install -m755 fleurinit halt rcorder shutdown $(DESTDIR)$(LIBDIR)/
+	for t in poweroff reboot; do ln -sf halt $(DESTDIR)$(LIBDIR)/$$t; done
 	ln -sf $(LIBDIR)/rcorder $(DESTDIR)$(PREFIX)/bin/rcorder
 
 check: all

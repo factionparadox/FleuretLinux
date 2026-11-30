@@ -6,6 +6,8 @@
 #
 #   sudo ./forge            build everything that is not built yet
 #   sudo ./forge <stage>    run one stage again
+#   sudo ./forge salle mangowc quickshell
+#                           build only the named ports
 #   sudo ./forge chroot     a shell inside the image
 #   sudo ./forge clean      throw the work tree away (asks first)
 #
@@ -26,7 +28,7 @@ for s in "$REPO"/forge.d/[0-9]*.sh; do . "$s"; done
 STAGES=(bootstrap packages salle fleuret live iso)
 
 usage() {
-	sed -n '4,16p' "$0" | sed 's/^# \{0,1\}//'
+	sed -n '4,18p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 cleanup() { umount_chroot "$ROOTFS" 2>/dev/null || true; }
@@ -34,9 +36,11 @@ trap cleanup EXIT
 
 run_stage() {
 	local s=$1
-	msg "forge: $s"
-	"stage_$s"
-	stage_done "$s"
+	shift
+	msg "forge: $s $*"
+	"stage_$s" "$@"
+	# a stage run on part of its work (./forge salle mangowc) is not done
+	[ $# -gt 0 ] || stage_done "$s"
 }
 
 main() {
@@ -74,7 +78,8 @@ main() {
 			local found=
 			for s in "${STAGES[@]}"; do [ "$s" = "$cmd" ] && found=1; done
 			[ -n "$found" ] || { usage; exit 2; }
-			run_stage "$cmd"
+			shift
+			run_stage "$cmd" "$@"
 			;;
 	esac
 }

@@ -1,5 +1,5 @@
 #!/bin/sh
 # PROVIDE: DAEMON
-# REQUIRE: FILESYSTEMS sysprep dbus
+# REQUIRE: BASE dbus
 #
 # A placeholder: scripts that only need "the system is up" REQUIRE this.

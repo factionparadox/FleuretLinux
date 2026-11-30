@@ -55,6 +55,9 @@ class InitTest(unittest.TestCase):
         write(self.d + "/rc.shutdown", """
             echo "rc.shutdown $1" >> %s
             """ % self.log)
+        write(self.d + "/rc.final", """
+            echo "rc.final $1, $(pgrep -x sleep | wc -l) stragglers" >> %s
+            """ % self.log)
 
     def tearDown(self):
         shutil.rmtree(self.d, ignore_errors=True)
@@ -66,6 +69,7 @@ class InitTest(unittest.TestCase):
     def boot(self, *args, stdin="", timeout=40, env=None):
         e = dict(os.environ, FLEURINIT_TEST="1", FLEURINIT_RC=self.d + "/rc",
                  FLEURINIT_RC_SHUTDOWN=self.d + "/rc.shutdown",
+                 FLEURINIT_RC_FINAL=self.d + "/rc.final",
                  FLEURINIT_TTYS=self.d + "/ttys", FLEURINIT_SULOGIN="/nonexistent")
         e.update(env or {})
         t = time.time()
@@ -100,6 +104,9 @@ class InitTest(unittest.TestCase):
         # everyone else is asked to leave after rc.shutdown has run
         self.assertGreater(self.lines.index("daemon got TERM"),
                            self.lines.index("rc.shutdown poweroff"))
+        # rc.final runs last, when the daemons and gettys (all of which
+        # sleep in these tests) are gone
+        self.assertEqual(self.lines[-1], "rc.final poweroff, 0 stragglers")
 
     def test_reboot_and_halt(self):
         for tool, sig in (("reboot", signal.SIGHUP), ("halt", signal.SIGINT)):
@@ -153,8 +160,9 @@ class InitTest(unittest.TestCase):
         code = self.boot(stdin="echo single-user shell >> %s\nexit\n" % self.log,
                          env={"GETTY_LIFE": "30"})
         self.ended_by(code, signal.SIGHUP)
+        # going to single user leaves the file systems alone: no rc.final
         want = ["rc autoboot", "rc.shutdown single", "daemon got TERM", "single-user shell",
-                "rc autoboot", "rc.shutdown reboot"]
+                "rc autoboot", "rc.shutdown reboot", "rc.final reboot, 0 stragglers"]
         got = [x for x in self.lines if not x.startswith("getty")]
         self.assertEqual(got, want)
 
@@ -188,10 +196,20 @@ class InitTest(unittest.TestCase):
         self.assertIn("PID 1", r.stderr)
 
     def test_halt_will_not_signal_another_init(self):
-        os.symlink(SRC + "/halt", self.d + "/shutdown")
         r = subprocess.run([self.d + "/reboot"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 1)
         self.assertIn("not FleurInit", r.stderr)
+
+
+class ShutdownTest(unittest.TestCase):
+    """shutdown only parses and waits; the stopping is poweroff's job."""
+
+    def run_(self, *args):
+        return subprocess.run(["sh", SRC + "/shutdown"] + list(args), capture_output=True, text=True)
+
+    def test_bad_arguments(self):
+        for args in (["-x"], ["tomorrow"], ["+soon"], ["25:99"]):
+            self.assertEqual(self.run_(*args).returncode, 2, args)
 
 
 class RcorderTest(unittest.TestCase):
@@ -240,8 +258,11 @@ class RcorderTest(unittest.TestCase):
         shutil.copy(REPO + "/live/rc.d-live", self.d + "/live")
         o = self.order()
         self.assertEqual(self.err, "")
-        for first, then in (("kernfs", "udev"), ("udev", "root"), ("root", "mountlocal"),
-                            ("mountlocal", "sysprep"), ("sysprep", "dbus"), ("dbus", "elogind"),
+        for first, then in (("kernfs", "udev"), ("udev", "fsck"), ("fsck", "root"),
+                            ("root", "mountlocal"), ("mountlocal", "FILESYSTEMS"),
+                            ("FILESYSTEMS", "hostname"), ("sysusers", "tmpfiles"),
+                            ("cleartmp", "tmpfiles"), ("tmpfiles", "BASE"),
+                            ("BASE", "dbus"), ("dbus", "elogind"),
                             ("elogind", "piquet"), ("live", "DAEMON"), ("piquet", "LOGIN"),
                             ("console", "LOGIN")):
             self.assertLess(o.index(first), o.index(then), "%s before %s: %s" % (first, then, o))

@@ -34,7 +34,6 @@ kernfs_start() {
 	ln -sfn /proc/self/fd/0 /dev/stdin
 	ln -sfn /proc/self/fd/1 /dev/stdout
 	ln -sfn /proc/self/fd/2 /dev/stderr
-	info "Fleuret Linux — la beauté est une force"
 }
 
 load_rc_config $name

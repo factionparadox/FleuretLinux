@@ -4,7 +4,7 @@
 # /etc/rc.shutdown — run by FleurInit before the end (halt, poweroff,
 # reboot) or before single user. Scripts marked 'shutdown' are stopped in
 # the reverse of their start order. FleurInit then asks every remaining
-# process to leave and unmounts the file systems itself.
+# process to leave and runs /etc/rc.final.
 
 . /etc/rc.subr
 load_rc_config

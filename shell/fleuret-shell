@@ -19,6 +19,13 @@
 # unless you keep one of your own in ~/.config/quickshell/fleuret.
 conf=${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/fleuret
 [ -f "$conf/shell.qml" ] || conf=/usr/share/fleuret/shell
+# Qt gives the compositor a tenth of a second to say a frame was shown,
+# and otherwise takes the window for hidden; when the answer does come
+# it draws the whole window again, and waits again. Where a frame takes
+# longer than that to draw (a VM without a graphics card) it never
+# ends: a locked screen kept two processors busy doing nothing. Two
+# seconds is patience enough, and costs a machine that is quick nothing.
+export QT_WAYLAND_FRAME_CALLBACK_TIMEOUT=${QT_WAYLAND_FRAME_CALLBACK_TIMEOUT:-2000}
 # tray programs name their icons; draw them from the icon theme Fleuret ships
 export QS_ICON_THEME=${QS_ICON_THEME:-Papirus}
 call() { exec qs -p "$conf" ipc call "$@"; }

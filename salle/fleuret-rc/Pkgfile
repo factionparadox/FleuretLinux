@@ -5,7 +5,7 @@ maintainer="Fleuret Linux"
 
 name=fleuret-rc
 version=0.1.0
-release=1
+release=3
 source=()
 run=(fleurinit elogind piquet dbus util-linux procps-ng kbd)
 

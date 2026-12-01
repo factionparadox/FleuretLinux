@@ -24,8 +24,12 @@ piquet_start() {
 	info "Posting the guard (piquet)."
 	mkdir -p /run/piquet /var/log/piquet
 	setsid "$command" daemon </dev/null >>/var/log/piquet/piquet.log 2>&1 &
+	# The boot goes on as soon as the guard is posted (its pid file is
+	# written just before it starts the units). It does not wait for the
+	# units themselves: they start one after another, one of them waits
+	# for the network, and nothing between here and the login needs them.
 	n=0
-	until piquet status >/dev/null 2>&1; do
+	until [ -s "$pidfile" ]; do
 		[ $n -ge 300 ] && { warn "piquet took too long to come up"; return 1; }
 		sleep 0.1; n=$((n + 1))
 	done

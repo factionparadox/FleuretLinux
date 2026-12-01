@@ -21,7 +21,13 @@ _skip="-s nostart"
 is_live || _skip="$_skip -s live"
 
 # shellcheck disable=SC2086
+# When each script was begun, in seconds since the kernel started, is
+# kept in /run/fleuret/boot.times: the place to look when a boot is slow.
+_times=
 for _rc_elem in $(rcorder $_skip /etc/rc.d/* /usr/local/etc/rc.d/* 2>/dev/null); do
+	read -r _up _ < /proc/uptime
+	_times="$_times$_up ${_rc_elem##*/}
+"
 	run_rc_script "$_rc_elem" faststart
 	# a script that cannot let the boot go on (a root file system fsck
 	# could not mend) calls stop_boot; FleurInit then opens a single-user
@@ -31,6 +37,9 @@ for _rc_elem in $(rcorder $_skip /etc/rc.d/* /usr/local/etc/rc.d/* 2>/dev/null);
 		exit 1
 	fi
 done
+
+read -r _up _ < /proc/uptime
+mkdir -p /run/fleuret && printf '%s%s done\n' "$_times" "$_up" > /run/fleuret/boot.times
 
 [ -x /etc/rc.local ] && /etc/rc.local
 exit 0

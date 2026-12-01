@@ -157,24 +157,29 @@ Item {
         color: root.lock.note !== "" && !root.lock.busy ? Theme.alert : Theme.inkSoft
     }
 
-    TextInput {
+    // The keys are taken as they come and nothing is drawn for them but
+    // the lilies: a text field would blink a cursor nobody can see, and
+    // redraw the whole plate twice a second for as long as the screen
+    // is locked. Left alone, the lock is still; it redraws once a minute.
+    Item {
         id: input
         focus: true
-        width: 1
-        height: 1
-        opacity: 0
-        enabled: !root.lock.busy
-        onTextEdited: { root.lock.note = ""; root.lock.typed = text }
-        onAccepted: root.lock.submit()
-        Keys.onEscapePressed: { text = ""; root.lock.typed = "" }
-        Connections {
-            target: root.lock
-            function onTypedChanged() {
-                if (input.text !== root.lock.typed)
-                    input.text = root.lock.typed;
+        Keys.onPressed: event => {
+            event.accepted = true;
+            if (root.lock.busy)
+                return;
+            if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                root.lock.submit();
+            } else if (event.key === Qt.Key_Escape) {
+                root.lock.typed = "";
+            } else if (event.key === Qt.Key_Backspace) {
+                root.lock.note = "";
+                root.lock.typed = root.lock.typed.slice(0, -1);
+            } else if (event.text.length > 0 && event.text.charCodeAt(0) >= 32 && event.text.charCodeAt(0) !== 127) {
+                root.lock.note = "";
+                root.lock.typed += event.text;
             }
         }
         Component.onCompleted: forceActiveFocus()
-        onEnabledChanged: if (enabled) forceActiveFocus()
     }
 }

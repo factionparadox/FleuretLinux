@@ -42,21 +42,40 @@ stage_live() {
 
 	info "squashing the image (zstd)"
 	rm -f "$ISO_STAGE/boot/fleuret.sfs"
+	# What the build needed and a running system does not stays behind:
+	#   - the packages cards downloaded (they are installed already)
+	#   - the .devel halves, headers and static libraries the ports were
+	#     built against, and their records, so cards knows they are not
+	#     there ('cards install NAME.devel' brings one back)
+	#   - the ports' build trees, interface descriptions and Ruby's
+	#     manual (both only read when building), NuTyX's own wallpapers
+	local leave="$ROOTFS/tmp/iso-leave" db="$ROOTFS/var/lib/pkg/DB" d
+	mkdir -p "$ROOTFS/tmp/iso-boot"
+	{
+		printf '%s\n' 'var/tmp/*' 'var/lib/pkg/depot/*/*.cards-*' '... *.a' \
+			'usr/share/gir-1.0' 'usr/share/ri' 'usr/share/backgrounds/nutyx'
+		for d in "$db"/*.devel; do
+			[ -d "$d" ] || continue
+			echo "var/lib/pkg/DB/${d##*/}"
+			# files only: a directory may be shared with the other half
+			{ grep -v '/$' "$d/files" || true; } | sed 's/[][*?\\]/\\&/g'
+		done
+	} > "$leave"
+	info "left out of the live image: $(grep -c . "$leave") paths, $(ls -d "$db"/*.devel 2>/dev/null | wc -l) .devel halves"
 	# Squash from inside the image, with its own squashfs-tools. NuTyX's
 	# live init uses the usual top-level directories; /boot rides along
 	# for the installer, which copies this same image to disk.
 	mount_chroot "$ROOTFS"
-	mkdir -p "$ROOTFS/tmp/iso-boot"
 	in_chroot "
 		set -e
 		cd /
 		dirs=''
 		for d in boot opt bin etc lib lib64 root run sbin usr var home srv; do [ -e /\$d ] && dirs=\"\$dirs \$d\"; done
 		mksquashfs \$dirs /tmp/iso-boot/fleuret.sfs -comp zstd -Xcompression-level 15 \\
-			-noappend -no-progress -wildcards \\
-			-e 'var/tmp/salle' 'var/tmp/salle-pkgs' 'var/lib/pkg/depot/*/*.cards.tar*'
+			-noappend -no-progress -wildcards -ef /tmp/iso-leave
 	"
 	umount_chroot "$ROOTFS"
+	rm -f "$leave"
 	mv "$ROOTFS/tmp/iso-boot/fleuret.sfs" "$ISO_STAGE/boot/fleuret.sfs"
 	info "live image: $(du -h "$ISO_STAGE/boot/fleuret.sfs" | cut -f1)"
 }

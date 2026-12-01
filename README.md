@@ -41,6 +41,11 @@ for example:
 3. **salle**: builds the overlay ports with `pkgmk` inside the image.
 4. **fleuret**: identity, GRUB defaults, `piquet` services.
 5. **live**: the squashfs, and a live initramfs derived from NuTyX's.
+   What only the build needed stays out of it: the package archives
+   cards downloaded, the `.devel` halves the ports were built against,
+   static libraries. The image is 1.6 GB and unpacks to 4.7 GB (the
+   build root is 8.8 GB). `cards install NAME.devel` brings a
+   development half back on an installed system.
 6. **iso**: a hybrid ISO that boots on UEFI (themed GRUB) and BIOS.
 
 `sudo ./forge chroot` gives you a shell inside the image, and
@@ -209,8 +214,10 @@ Tested so far:
   clean power-off
 * the live session in a VM (`tests/vm-desktop.sh session`): the live
   user is logged in on tty1, elogind gives it a session and the seat,
-  MangoWM starts by itself with the wallpaper, sound and Xwayland, and
-  the installer opens in the Cour theme
+  MangoWM starts by itself with the wallpaper and sound, Xwayland
+  stays asleep until an X program asks for it, and the installer opens
+  in the Cour theme. This is run on the tree unpacked from the live
+  image, so on what is shipped and not on the build root
 
 * the shell in that same session, in both dresses: the bar, the cabinet,
   the launcher, the session menu, a notification, the polkit agent
@@ -241,6 +248,16 @@ What stands behind those pages, and how far each has been run:
 | clipboard | wl-clipboard (our port), `fleuret-clip` | text and a picture copied, kept, and listed in the panel. Putting one back with `Enter` is not exercised |
 | tray | the shell's own menu | a test program takes a place in the tray; its menu opens with a tick, a greyed row, a rule and a menu within the menu; a row taken reaches the program |
 | sleep and idle | elogind | sleep is offered (the VM cannot hibernate, so that is hidden); the idle lock fires after five minutes, and the time is changed through the kept preferences. Sleep itself, the lock on a closed lid, the power key and the charge ceiling need the real machine: untested |
+
+Measured in that VM (emulated, and drawn in software, so only the
+proportions mean anything): left locked and alone the shell takes 2% of
+a processor and MangoWM 1%. It had been 115% and 87%: where a frame
+takes longer to draw than Qt will wait to hear it was shown, Qt draws
+it again without end, and the lock's hidden text field set that off
+twice a second. The shell now waits longer and the lock keeps no text
+field. A machine with a graphics card never met this; a VM without one
+did. `/run/fleuret/boot.times` says when each boot script was begun;
+waiting for devices (udev) is the longest step.
 
 Not yet run end to end:
 * the ISO (the squashfs, the live initramfs and GRUB from the medium)

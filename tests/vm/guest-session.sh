@@ -91,10 +91,22 @@ if waitfor '[ "$(Q tray count)" = 1 ]' 40; then
 else
 	say "tray EMPTY ($(tail -n 1 /root/tray-item.log))"
 fi
+# Xwayland is to sleep until an X program asks, and then to answer
+pgrep -x Xwayland >/dev/null && say "xwayland RUNNING before it was asked for" || say "xwayland asleep"
+xd=$(tr '\0' '\n' < /proc/$(pgrep -x qs | head -n 1)/environ | sed -n 's/^DISPLAY=//p')
+R "DISPLAY=$xd timeout 60 xset q" >/dev/null 2>&1 && pgrep -x Xwayland >/dev/null &&
+	say "xwayland woke for an X program" || say "xwayland DID NOT wake (display '$xd')"
+# where the boot spent its time: the six slowest steps
+[ -r /run/fleuret/boot.times ] && say "boot: $(awk 'NR>1 {printf "%.1f %s\n", $1-t, n} {t=$1; n=$2}' /run/fleuret/boot.times | sort -rn | head -6 | tr '\n' ';') ready at $(tail -n 1 /run/fleuret/boot.times | cut -d' ' -f1)"
 say "power: sleep $(Q power canSleep), hibernate $(Q power canHibernate)"
 grep -q "failed to register listener" $H/.cache/fleuret/session.log && say "polkit agent NO" || say "polkit agent yes"
 Q lock lock; sleep 10
 say "lock $(Q lock isLocked)"
+# left alone, the lock is to be still: how much of a processor the shell
+# and the compositor take over twenty seconds
+ticks() { for n in qs mango; do sed 's/.*) //' /proc/$(pgrep -x $n | head -n 1)/stat | awk '{print $12 + $13}'; done | tr '\n' ' '; }
+t1=$(ticks); sleep 20; t2=$(ticks)
+say "locked and idle: shell $(echo "$t1 $t2" | awk '{s = ($3-$1)/20; m = ($4-$2)/20; printf "%d%%, mango %d%% of a processor: %s", s, m, (s < 20 && m < 20) ? "still" : "NOT still"}')"
 echo "VM-KEYS x ret"; sleep 30
 say "wrong password: locked $(Q lock isLocked)"
 echo "VM-KEYS l y s 1"; sleep 6; shot cour-lock

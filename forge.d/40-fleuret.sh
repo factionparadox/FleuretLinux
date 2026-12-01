@@ -77,4 +77,25 @@ stage_fleuret() {
 	# which everyone can read; move them where only root can.
 	in_chroot 'pwconv && grpconv && chmod 600 /etc/shadow /etc/gshadow'
 	umount_chroot "$ROOTFS"
+
+	# The initramfs NuTyX's kernel package ships lacks libgcc_s, which its
+	# udev needs to cancel a thread: something in it aborts at every boot
+	# ("libgcc_s.so.1 must be installed for pthread_cancel to work") and
+	# the root device is then found only after a wait. Put the library in.
+	local ird
+	for ird in "$r"/boot/initrd-stable "$r"/boot/initrd-[0-9]*; do
+		[ -f "$ird" ] || continue
+		in_chroot "
+			set -e
+			zstd -dc /boot/${ird##*/} | cpio -t 2>/dev/null | grep -q 'usr/lib/libgcc_s.so.1' && exit 0
+			d=\$(mktemp -d /var/tmp/initrd.XXXXXX)
+			cd \$d
+			zstd -dc /boot/${ird##*/} | cpio -id --quiet 2>/dev/null
+			cp /usr/lib/libgcc_s.so.1 usr/lib/
+			find . | cpio -o -H newc --quiet | zstd -17 -q > /boot/${ird##*/}.new
+			mv /boot/${ird##*/}.new /boot/${ird##*/}
+			cd / && rm -rf \$d
+		"
+		info "libgcc_s added to ${ird##*/}"
+	done
 }

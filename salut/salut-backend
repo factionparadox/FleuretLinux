@@ -240,8 +240,9 @@ def configure(cfg, root, esp):
            % (home, u["name"], theme, u["name"], home), check=False)
 
     progress(0.84, "Removing the live session's helpers")
-    chroot("pkgrm %s 2>/dev/null || true" % " ".join(LIVE_ONLY), check=False)
-    chroot("rm -f /etc/sudoers.d/90-live /etc/machine-id /var/lib/dbus/machine-id")
+    for pkg in LIVE_ONLY:        # pkgrm takes one package at a time
+        chroot("pkgrm %s" % pkg, check=False)
+    chroot("rm -f /etc/sudoers.d/90-live /etc/polkit-1/rules.d/00-live.rules /etc/machine-id /var/lib/dbus/machine-id")
     chroot("userdel -r fleuret 2>/dev/null || true", check=False)
 
 

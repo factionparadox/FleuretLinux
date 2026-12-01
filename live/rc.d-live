@@ -21,8 +21,21 @@ live_start() {
 		useradd -m -G wheel,audio,video,input,users -s /usr/bin/bash -c "Fleuret" "$LIVE_USER"
 	fi
 	passwd -d "$LIVE_USER" >/dev/null 2>&1
-	echo "$LIVE_USER ALL=(ALL:ALL) NOPASSWD: ALL" > /etc/sudoers.d/90-live
-	chmod 440 /etc/sudoers.d/90-live
+	# The last rule that matches is the one sudo follows, and /etc/sudoers
+	# ends with the wheel group's, which asks for a password the live
+	# user has not got. So this goes at the very end of that file. It is
+	# written on the live medium's overlay: an installed system is copied
+	# from the image underneath and never sees it.
+	grep -q "^$LIVE_USER ALL=(ALL:ALL) NOPASSWD: ALL\$" /etc/sudoers ||
+		echo "$LIVE_USER ALL=(ALL:ALL) NOPASSWD: ALL" >> /etc/sudoers
+	# polkit likewise, for the installer's disks and the network
+	mkdir -p /etc/polkit-1/rules.d
+	{
+		echo "// Fleuret's live medium: its one user may do anything. Never installed."
+		echo "polkit.addRule(function(action, subject) {"
+		echo "    if (subject.user == \"$LIVE_USER\") return polkit.Result.YES;"
+		echo "});"
+	} > /etc/polkit-1/rules.d/00-live.rules
 	echo "$LIVE_USER" > /run/fleuret/autologin
 	command hostname fleuret-live
 	info "Live session ready: bienvenue."

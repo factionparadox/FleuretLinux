@@ -5,7 +5,7 @@ maintainer="Fleuret Linux"
 
 name=fleurinit
 version=0.1.0
-release=1
+release=2
 source=()
 makedepends=(gcc make)
 

@@ -5,7 +5,7 @@ maintainer="Fleuret Linux"
 
 name=fleuret-art
 version=0.1.0
-release=2
+release=3
 source=()
 makedepends=(grub font-eb-garamond)
 

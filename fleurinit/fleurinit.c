@@ -32,6 +32,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mount.h>
 #include <sys/ioctl.h>
 #include <sys/reboot.h>
 #include <sys/stat.h>
@@ -103,6 +104,15 @@ static void console(void)
 {
 	/* no O_CLOEXEC: if the kernel gave us no console, this is fd 0 itself */
 	int fd = open("/dev/console", O_RDWR | O_NOCTTY);
+	if (fd < 0) {
+		/* We came through an initramfs whose switch_root did not carry
+		 * /dev across (busybox's does not): the root's own /dev is an
+		 * empty directory, and what we were handed is the initramfs's
+		 * /dev/null. Mount the kernel's /dev and try again; rc.d/kernfs
+		 * finds it mounted and leaves it. */
+		mount("devtmpfs", "/dev", "devtmpfs", MS_NOSUID, "mode=0755");
+		fd = open("/dev/console", O_RDWR | O_NOCTTY);
+	}
 	if (fd < 0)
 		return;         /* keep whatever the kernel handed us */
 	dup2(fd, 0);

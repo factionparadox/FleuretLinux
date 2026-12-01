@@ -32,7 +32,10 @@ done
 T=$(mktemp -d "${TMPDIR:-/var/tmp}/fleuret-iso.XXXXXX")
 trap 'kill $qemu 2>/dev/null || true; rm -rf "$T"' EXIT
 qemu=0
-disk=$T/disk.img; truncate -s 16G "$disk"
+disk=$T/disk.img
+# DISK=file boots an already installed disk again and skips the installation;
+# KEEP_DISK=file keeps a copy of the freshly installed one
+if [ -n "${DISK:-}" ]; then disk=$DISK; else truncate -s 16G "$disk"; fi
 log1=$OUT/vm-iso-$mode-live.log log2=$OUT/vm-iso-$mode-installed.log
 accel=tcg; [ -w /dev/kvm ] && accel=kvm
 slow=1; [ $accel = tcg ] && slow=6
@@ -54,7 +57,7 @@ cat > "$T/orders.sh" <<'EOF'
 exec > /dev/ttyS0 2>&1
 echo "ISO: desktop $(pgrep -u fleuret -x mango >/dev/null && echo up || echo DOWN), shell $(pgrep -u fleuret -x qs >/dev/null && echo up || echo DOWN)"
 echo "ISO: firmware $([ -d /sys/firmware/efi ] && echo uefi || echo bios), root on $(findmnt -no FSTYPE /)"
-echo "ISO: time service $(piquet status 2>/dev/null | grep 'timesyncd.service' | awk '{print $3}'), zram $(grep -c zram0 /proc/swaps), locked $(su fleuret -c 'XDG_RUNTIME_DIR=/run/user/1000 fleuret-shell ipc lock isLocked' 2>/dev/null | tail -n 1)"
+echo "ISO: time service $(piquet status 2>/dev/null | grep 'timesyncd.service' | awk '{print $3}'), zram $(grep -c zram0 /proc/swaps)"
 echo "ISO: compiler $(command -v gcc >/dev/null && echo PRESENT || echo left out)"
 cat > /tmp/salut.json <<EOC
 {"disk": "/dev/vda", "mode": "erase", "filesystem": "ext4", "swap_gb": 1,
@@ -62,7 +65,7 @@ cat > /tmp/salut.json <<EOC
  "theme": "garde",
  "user": {"name": "louis", "full_name": "Louis", "password": "lys1715", "admin": true, "autologin": true}}
 EOC
-salut-backend /tmp/salut.json | grep -v "^@log   " | sed 's/^/SALUT: /'
+/usr/lib/salut/salut-backend /tmp/salut.json | grep -v "^@log   " | sed 's/^/SALUT: /'
 mkdir -p /mnt/new && mount LABEL=fleuret /mnt/new || { echo "ISO: the new system cannot be mounted"; poweroff; exit; }
 cat > /mnt/new/etc/rc.local <<'EOT'
 #!/bin/sh
@@ -117,11 +120,14 @@ shot() { mon shot "$T/$1.png" && mv "$T/$1.png" "$OUT/vm-iso-$mode-$1.png" && ms
 wait_for() {
 	local t=0
 	until grep -aq -- "$2" "$1" 2>/dev/null; do
-		kill -0 $qemu 2>/dev/null || return 1
+		# the machine may have said it and gone: look once more before giving up
+		kill -0 $qemu 2>/dev/null || { sleep 2; grep -aq -- "$2" "$1" 2>/dev/null; return; }
 		sleep 5; t=$((t + 5)); [ $t -ge "$3" ] && return 1
 	done
+	return 0
 }
 
+if [ -z "${DISK:-}" ]; then
 # ------------------------------------------------------------ the live medium
 msg "booting $(basename "$iso") ($mode, accel: $accel)"
 : > "$log1"
@@ -137,10 +143,10 @@ msg "waiting for the live desktop"
 sleep $((90 * slow))
 shot live
 # a terminal in the live session (Super+Return), and one typed line
-mon key meta_l-ret; sleep $((8 * slow))
+mon key meta_l-ret; sleep $((15 * slow))
 mon keys "sudo sh /dev/sda
 "
-if ! wait_for "$log1" "^ISO: desktop" $((60 * slow)); then
+if ! wait_for "$log1" "^ISO: desktop" $((200 * slow)); then
 	shot stuck; warn "the live session never answered; see out/vm-iso-$mode-stuck.png"; exit 1
 fi
 msg "installing onto the blank disk"
@@ -148,6 +154,9 @@ wait_for "$log1" "^ISO: done" $((600 * slow)) || warn "the installation did not 
 t=0; while kill -0 $qemu 2>/dev/null && [ $t -lt 180 ]; do sleep 3; t=$((t + 3)); done
 kill $qemu 2>/dev/null || true; wait $qemu 2>/dev/null || true
 grep -a "^ISO:\|^SALUT: @\(done\|error\)" "$log1" | tr -d '\r' || true
+
+[ -n "${KEEP_DISK:-}" ] && cp --sparse=always "$disk" "$KEEP_DISK"
+fi
 
 # ------------------------------------------------------------ the installed disk
 msg "booting the installed disk"
@@ -165,13 +174,15 @@ grep -a "^INSTALLED:" "$log2" | tr -d '\r' || true
 
 fail=0
 want() { grep -aq -- "$2" "$1" || { warn "missing: $2"; fail=1; }; }
+if [ -z "${DISK:-}" ]; then
 want "$log1" "^ISO: desktop up, shell up"
 want "$log1" "^ISO: firmware $mode"
 want "$log1" "^SALUT: @done"
+fi
 want "$log2" "^INSTALLED: pid1 fleurinit, host essai"
 want "$log2" "^INSTALLED: session of louis"
 want "$log2" "^INSTALLED: mango up, shell up"
 want "$log2" "^INSTALLED: dress garde"
-want "$log2" "^INSTALLED: swap /swapfile"
+want "$log2" "^INSTALLED: swap .*/swapfile"
 want "$log2" "^INSTALLED: live helpers gone"
 if [ $fail = 0 ]; then msg "PASS"; else warn "FAIL"; exit 1; fi

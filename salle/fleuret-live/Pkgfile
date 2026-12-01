@@ -5,7 +5,7 @@ maintainer="Fleuret Linux"
 
 name=fleuret-live
 version=0.1.0
-release=2
+release=3
 source=()
 run=(fleuret-rc salut)
 

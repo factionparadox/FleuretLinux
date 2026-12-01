@@ -79,30 +79,47 @@ Empire is part of the regiment's history and is fair game.
 
 ## The shell
 
-The bar is a console table seen from the front. From the top down: a
-string of marquetry, a band of damask, a gilt rule, and lace hanging
-from the rule in scallops like the edge of a valance. A carved bracket
-with a shell turns each end. In the middle hangs the cartouche, the
-table's apron: scrolls at its corners, a rocaille shell at the dip, and
-a swag of flowers caught up to the rule on either side. The hour sits in
-the band and the date in the apron; the shell is allowed to spill over
-the window beneath it.
+The shell is cabinet work, and it is built in layers the way a Louis XV
+commode is: veneer, then stringing, then the ground, then gilt-bronze
+mounts standing proud of all of it.
 
-Everything on it is set in EB Garamond; there are no icon fonts. Tags
-are Roman numerals, the one in view inside a small gilt medallion;
-readings are a word and a number (*Son 62*); a bud between two leaves
-does the work of every separator.
+* **The mounts** (scrolls, shells, swags, lace, frames) are lit from the
+  upper left as rounded relief, with a glint, and each throws a soft
+  shadow down and to the right. This is done once, in the art kit
+  (`kit.relief`), so every piece is lit the same way.
+* **Marquetry.** Parquetry in tumbling blocks (three veneers, so the flat
+  band reads as little steps) runs along the top of the bar and borders
+  the launcher, the notifications and the lock screen's tablets; a
+  trellis with flowers borders the lock screen. Cour is tulipwood,
+  kingwood and satinwood. Garde is Boulle work: brass on ebony and red
+  tortoiseshell.
+* **Stringing.** Wherever marquetry meets a ground there are two fillets,
+  ebony and boxwood.
+* **Grounds** are damask (palmettes in an ogival lattice, with no lily
+  in it: this covers whole panels, and the lily is kept for where it
+  means something). They sit below the marquetry, in its shadow.
+* **Lettering** is EB Garamond throughout; the hour is cut into the
+  surface. There are no icon fonts: tags are Roman numerals, the one in
+  view in a gilt medallion; readings are a word and a number; a bud
+  between two leaves is every separator.
 
-The launcher is one carved frame on a damask ground: a crest with a
-shell and two unequal scrolls, swags hung from it to the corners, a bud
-half way up each side, a shell beneath. Notifications are the same frame
-small, cut in nine so it fits any text. The lock screen is a plate: the
-emblem, with a tablet either side for the hour and the date, like the
-supporters of a shield, and a carved piece in each corner of the screen.
+The bar is a console table seen from the front: parquetry, stringing, a
+rail of damask, a gilt rule, and lace hanging from the rule in scallops.
+A bracket with a shell turns each end. The cartouche hangs from the
+middle like the table's apron, with a shell at its dip and a swag of
+flowers either side; the hour is in the rail and the date in the apron.
+The bar throws a shadow on the desktop, and the apron's shell spills
+over the window beneath it.
 
-The damask under all of it is palmettes in an ogival lattice, with no
-lily in it: this ground covers whole panels, and the lily is kept for
-where it means something. Both dresses use the same compositions.
+The launcher is one framed panel: crest, swags, a bud half way up each
+side, a shell beneath. Notifications are the same frame small. The lock
+screen is a plate: the emblem, a tablet either side for the hour and the
+date like the supporters of a shield, and a carved piece in each corner.
+Both dresses use the same compositions.
+
+MangoWM's own shadows are kept for windows only. It gives a layer a
+plain rectangle, which is wrong for carved pieces, so the shell paints
+its shadows itself.
 
 ## The plates
 

@@ -29,8 +29,9 @@ Row {
             Image {
                 visible: tag.modelData.active
                 anchors.centerIn: parent
-                width: 34
-                height: 28
+                width: 38
+                height: 34
+                anchors.verticalCenterOffset: 1
                 source: Theme.art + "medaillon-" + Theme.name + ".png"
             }
             Text {

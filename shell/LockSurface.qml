@@ -27,24 +27,57 @@ Item {
         source: Theme.walls + "lock-" + Theme.name + "-framework.png"
         asynchronous: false
     }
+    // a border of marquetry round the whole screen, with its stringing
+    // and the shadow it throws inward
+    readonly property real edge: Math.round(30 * k)
+    Repeater {
+        model: ["top", "bottom", "left", "right"]
+        Item {
+            id: side
+            required property string modelData
+            readonly property bool flat: modelData === "top" || modelData === "bottom"
+            x: modelData === "right" ? root.width - root.edge : 0
+            y: modelData === "bottom" ? root.height - root.edge : 0
+            width: flat ? root.width : root.edge
+            height: flat ? root.edge : root.height
+            Image {
+                anchors.fill: parent
+                fillMode: Image.Tile
+                horizontalAlignment: Image.AlignLeft
+                verticalAlignment: Image.AlignTop
+                source: Theme.art + "tile-treillage-" + Theme.name + ".png"
+            }
+        }
+    }
+    Rectangle {
+        x: root.edge; y: root.edge
+        width: root.width - 2 * root.edge; height: root.height - 2 * root.edge
+        color: "transparent"
+        border { color: Theme.ebony; width: Math.max(1, 2 * root.k) }
+    }
+    Rectangle {
+        x: root.edge + 3 * root.k; y: root.edge + 3 * root.k
+        width: root.width - 2 * root.edge - 6 * root.k; height: root.height - 2 * root.edge - 6 * root.k
+        color: "transparent"
+        border { color: Theme.gold; width: Math.max(1, 1.5 * root.k) }
+    }
+    Shade { x: root.edge; y: root.edge; width: root.width - 2 * root.edge; height: 16 * root.k; strength: 0.4 }
+    Shade { x: root.edge; y: root.edge; width: 14 * root.k; height: root.height - 2 * root.edge; from: "left"; strength: 0.35 }
+
     // a carved piece in each corner of the screen
     Repeater {
         model: [[0, 0], [1, 0], [0, 1], [1, 1]]
         Image {
             required property var modelData
-            readonly property real side: 150 * root.k
-            x: modelData[0] ? root.width - side - 14 * root.k : 14 * root.k
-            y: modelData[1] ? root.height - side - 14 * root.k : 14 * root.k
+            readonly property real side: 170 * root.k
+            x: modelData[0] ? root.width - side - 4 * root.k : 4 * root.k
+            y: modelData[1] ? root.height - side - 4 * root.k : 4 * root.k
             width: side
             height: side
-            source: Theme.art + "corner-gilt@2x.png"
+            source: Theme.art + "coin-" + Theme.name + "@2x.png"
             mipmap: true
-            transform: Scale {
-                origin.x: side / 2
-                origin.y: side / 2
-                xScale: modelData[0] ? -1 : 1
-                yScale: modelData[1] ? -1 : 1
-            }
+            mirror: modelData[0] === 1
+            mirrorVertically: modelData[1] === 1
         }
     }
 
@@ -54,9 +87,11 @@ Item {
         y: root.at(0.40) - height / 2
         text: Qt.formatDateTime(clock.date, "HH:mm")
         font.family: Theme.serif
-        font.pixelSize: 110 * root.k
+        font.pixelSize: 100 * root.k
         font.weight: Font.Medium
         color: Theme.ink
+        style: Text.Raised
+        styleColor: Theme.cut
     }
     // the date, in the right one
     Column {
@@ -74,7 +109,7 @@ Item {
         Image {
             anchors.horizontalCenter: parent.horizontalCenter
             width: 240 * root.k
-            height: width * 26 / 360
+            height: width * 30 / 360
             source: Theme.art + "flourish-" + Theme.name + "@2x.png"
             mipmap: true
         }
@@ -108,7 +143,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         y: root.at(0.83)
         width: 520 * root.k
-        height: width * 26 / 360
+        height: width * 30 / 360
         source: Theme.art + "flourish-" + Theme.name + "@2x.png"
         mipmap: true
     }

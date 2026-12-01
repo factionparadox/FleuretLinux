@@ -179,6 +179,61 @@ def defs_gilt(prefix="g"):
   </filter>"""
 
 
+def _relief_filter(fid, k):
+    """Gilt bronze, not gold paint: the shape is lit from the upper left
+    as a rounded relief (its alpha, blurred, is the height map), given a
+    glint, and casts a soft shadow down and to the right. k scales it
+    for bigger carving."""
+    return f"""
+  <filter id="{fid}" x="-20%" y="-60%" width="140%" height="230%" color-interpolation-filters="sRGB">
+    <feGaussianBlur in="SourceAlpha" stdDeviation="{fmt(1.1 * k)}" result="bump"/>
+    <feDiffuseLighting in="bump" surfaceScale="{fmt(4 * k)}" diffuseConstant="1.05" lighting-color="#FFFFFF" result="diff">
+      <feDistantLight azimuth="225" elevation="52"/></feDiffuseLighting>
+    <feComposite in="SourceGraphic" in2="diff" operator="arithmetic" k1="0.85" k2="0.32" k3="0" k4="0" result="lit"/>
+    <feSpecularLighting in="bump" surfaceScale="{fmt(4 * k)}" specularConstant="0.5" specularExponent="22" lighting-color="#FFF4CC" result="spec">
+      <feDistantLight azimuth="225" elevation="52"/></feSpecularLighting>
+    <feComposite in="spec" in2="SourceAlpha" operator="in" result="specIn"/>
+    <feComposite in="lit" in2="SourceAlpha" operator="in" result="litIn"/>
+    <feGaussianBlur in="SourceAlpha" stdDeviation="{fmt(1.7 * k)}" result="sb"/>
+    <feOffset in="sb" dx="{fmt(1.4 * k)}" dy="{fmt(2.4 * k)}" result="so"/>
+    <feFlood flood-color="#150E06" flood-opacity="0.55"/><feComposite in2="so" operator="in" result="shadow"/>
+    <feMerge><feMergeNode in="shadow"/><feMergeNode in="litIn"/><feMergeNode in="specIn"/></feMerge>
+  </filter>"""
+
+
+def defs_relief():
+    """Filters for depth: relief and relief-2 for carving, ombre for the
+    shadow a flat piece throws, flou-N to blur a shape into a shadow."""
+    out = _relief_filter("relief", 1.0) + _relief_filter("relief-2", 1.9)
+    out += """
+  <filter id="ombre" x="-30%" y="-10%" width="170%" height="125%">
+    <feGaussianBlur in="SourceAlpha" stdDeviation="3.2" result="sb"/><feOffset in="sb" dx="2.4" dy="4.2" result="so"/>
+    <feFlood flood-color="#150E06" flood-opacity="0.5"/><feComposite in2="so" operator="in" result="shadow"/>
+    <feMerge><feMergeNode in="shadow"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>"""
+    for n in (2, 4, 8, 14):
+        out += (f'\n  <filter id="flou-{n}" x="-30%" y="-30%" width="160%" height="160%">'
+                f'<feGaussianBlur stdDeviation="{n}"/></filter>')
+    return out
+
+
+def relief(body, big=False):
+    return f'<g filter="url(#relief{"-2" if big else ""})">{body}</g>'
+
+
+_ids = [0]
+
+
+def inset_shadow(d, width=10, blur=4, opacity=0.5, dx=1.5, dy=2.5):
+    """The shadow a raised frame throws onto the ground inside it: the
+    outline d, stroked dark, blurred, shifted and kept inside d."""
+    _ids[0] += 1
+    cid = "clip%d" % _ids[0]
+    return (f'<clipPath id="{cid}"><path d="{d}"/></clipPath>'
+            f'<g clip-path="url(#{cid})"><path d="{d}" fill="none" stroke="#150E06" stroke-opacity="{opacity}" '
+            f'stroke-width="{fmt(width)}" filter="url(#flou-{blur})" transform="translate({fmt(dx)},{fmt(dy)})"/></g>')
+
+
 def defs_paper(prefix="p", tone=None, seed=7):
     tone = tone or C["papier"]
     return f"""

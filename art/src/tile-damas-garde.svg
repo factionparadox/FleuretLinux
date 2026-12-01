@@ -63,6 +63,38 @@
   <pattern id="p-hatch-fine" width="2.2" height="2.2" patternUnits="userSpaceOnUse" patternTransform="rotate(-52)">
     <line x1="0" y1="0" x2="0" y2="2.2" stroke="#2B2118" stroke-width="0.35"/>
   </pattern>
+  <filter id="relief" x="-20%" y="-60%" width="140%" height="230%" color-interpolation-filters="sRGB">
+    <feGaussianBlur in="SourceAlpha" stdDeviation="1.1" result="bump"/>
+    <feDiffuseLighting in="bump" surfaceScale="4" diffuseConstant="1.05" lighting-color="#FFFFFF" result="diff">
+      <feDistantLight azimuth="225" elevation="52"/></feDiffuseLighting>
+    <feComposite in="SourceGraphic" in2="diff" operator="arithmetic" k1="0.85" k2="0.32" k3="0" k4="0" result="lit"/>
+    <feSpecularLighting in="bump" surfaceScale="4" specularConstant="0.5" specularExponent="22" lighting-color="#FFF4CC" result="spec">
+      <feDistantLight azimuth="225" elevation="52"/></feSpecularLighting>
+    <feComposite in="spec" in2="SourceAlpha" operator="in" result="specIn"/>
+    <feComposite in="lit" in2="SourceAlpha" operator="in" result="litIn"/>
+    <feGaussianBlur in="SourceAlpha" stdDeviation="1.7" result="sb"/>
+    <feOffset in="sb" dx="1.4" dy="2.4" result="so"/>
+    <feFlood flood-color="#150E06" flood-opacity="0.55"/><feComposite in2="so" operator="in" result="shadow"/>
+    <feMerge><feMergeNode in="shadow"/><feMergeNode in="litIn"/><feMergeNode in="specIn"/></feMerge>
+  </filter>
+  <filter id="relief-2" x="-20%" y="-60%" width="140%" height="230%" color-interpolation-filters="sRGB">
+    <feGaussianBlur in="SourceAlpha" stdDeviation="2.09" result="bump"/>
+    <feDiffuseLighting in="bump" surfaceScale="7.6" diffuseConstant="1.05" lighting-color="#FFFFFF" result="diff">
+      <feDistantLight azimuth="225" elevation="52"/></feDiffuseLighting>
+    <feComposite in="SourceGraphic" in2="diff" operator="arithmetic" k1="0.85" k2="0.32" k3="0" k4="0" result="lit"/>
+    <feSpecularLighting in="bump" surfaceScale="7.6" specularConstant="0.5" specularExponent="22" lighting-color="#FFF4CC" result="spec">
+      <feDistantLight azimuth="225" elevation="52"/></feSpecularLighting>
+    <feComposite in="spec" in2="SourceAlpha" operator="in" result="specIn"/>
+    <feComposite in="lit" in2="SourceAlpha" operator="in" result="litIn"/>
+    <feGaussianBlur in="SourceAlpha" stdDeviation="3.23" result="sb"/>
+    <feOffset in="sb" dx="2.66" dy="4.56" result="so"/>
+    <feFlood flood-color="#150E06" flood-opacity="0.55"/><feComposite in2="so" operator="in" result="shadow"/>
+    <feMerge><feMergeNode in="shadow"/><feMergeNode in="litIn"/><feMergeNode in="specIn"/></feMerge>
+  </filter>
+  <filter id="flou-2" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2"/></filter>
+  <filter id="flou-4" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="4"/></filter>
+  <filter id="flou-8" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="8"/></filter>
+  <filter id="flou-14" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="14"/></filter>
 </defs>
 
 <rect width="96" height="96" fill="#1B2A55"/>

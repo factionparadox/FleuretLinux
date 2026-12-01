@@ -3,7 +3,7 @@
 import QtQuick
 
 Image {
-    width: 24
-    height: 10
+    width: 26
+    height: 14
     source: Theme.art + "fleuron-" + Theme.name + ".png"
 }

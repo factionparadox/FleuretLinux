@@ -25,6 +25,8 @@ Item {
             text: parent.parent.value
             font.family: Theme.serif
             font.pixelSize: 16
+            style: Text.Raised
+            styleColor: Theme.cut
             color: parent.parent.warn ? Theme.alert : Theme.ink
         }
     }

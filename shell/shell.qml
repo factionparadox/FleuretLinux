@@ -4,6 +4,7 @@
 //   Launcher       the lily launcher
 //   Lock           the lock screen
 //   Notifications  what applications have to say
+// Fleuron and Shade are the small parts they share.
 // Theme holds the colours of the current dress; Session what is open.
 import Quickshell
 

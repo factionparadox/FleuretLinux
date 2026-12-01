@@ -64,27 +64,29 @@ PanelWindow {
 
     MouseArea { anchors.fill: parent; onClicked: Session.launcher = false }
 
-    // the frame is one carved piece (art/launcher-*.png): the panel is
-    // 500 x 570 inside it, 40 from its left and 96 from its top
+    // The frame is one piece of cabinet work (art/launcher-*.png), its
+    // shadow painted with it: the panel is 500 x 570, 46 from the left
+    // and 96 from the top, and the damask field is sunk 30 inside that,
+    // within a border of marquetry.
     Item {
         id: card
         anchors.centerIn: parent
-        width: 580
-        height: 720
+        width: 600
+        height: 740
         scale: Math.min(1, (win.height - 40) / height)
 
         Image {
             anchors.fill: parent
             source: Theme.art + "launcher-" + Theme.name + ".png"
         }
-        MouseArea { x: 40; y: 96; width: 500; height: 570 }      // clicks on the panel stay on it
+        MouseArea { x: 46; y: 96; width: 500; height: 570 }      // clicks on the panel stay on it
 
         Item {
             id: inner
-            x: 40 + 30
-            y: 96 + 30
-            width: 500 - 60
-            height: 570 - 56
+            x: 46 + 30 + 14
+            y: 96 + 30 + 8
+            width: 500 - 60 - 28
+            height: 570 - 60 - 16
 
             Image {
                 id: lily
@@ -125,7 +127,7 @@ PanelWindow {
                 id: rule
                 anchors { top: query.bottom; topMargin: 2; horizontalCenter: parent.horizontalCenter }
                 width: 360
-                height: 26
+                height: 30
                 source: Theme.art + "flourish-" + Theme.name + ".png"
             }
             ListView {
@@ -136,10 +138,19 @@ PanelWindow {
                 model: win.results
                 boundsBehavior: Flickable.StopAtBounds
                 highlightMoveDuration: 120
+                // the row in hand is a raised slip of gilt: lit along its
+                // top edge, dark along the bottom, a shadow under it
                 highlight: Item {
-                    Rectangle { anchors.fill: parent; color: Theme.goldLight; opacity: Theme.garde ? 0.18 : 0.42 }
-                    Rectangle { width: parent.width; height: 1; color: Theme.gold }
-                    Rectangle { y: parent.height - 1; width: parent.width; height: 1; color: Theme.gold }
+                    Shade { y: parent.height; width: parent.width; height: 5; strength: 0.3 }
+                    Rectangle {
+                        anchors.fill: parent
+                        gradient: Gradient {
+                            GradientStop { position: 0; color: Qt.rgba(Theme.goldLight.r, Theme.goldLight.g, Theme.goldLight.b, Theme.garde ? 0.34 : 0.62) }
+                            GradientStop { position: 1; color: Qt.rgba(Theme.gold.r, Theme.gold.g, Theme.gold.b, Theme.garde ? 0.30 : 0.42) }
+                        }
+                    }
+                    Rectangle { width: parent.width; height: 1; color: Theme.goldLight }
+                    Rectangle { y: parent.height - 1; width: parent.width; height: 1; color: Theme.goldDark }
                 }
                 delegate: Item {
                     id: row

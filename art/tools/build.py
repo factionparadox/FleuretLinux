@@ -22,7 +22,7 @@ ART = os.path.dirname(HERE)
 SRC = os.path.join(ART, "src")
 PNG = os.path.join(ART, "png")
 
-DEFS = kit.defs_gilt() + kit.defs_paper()
+DEFS = kit.defs_gilt() + kit.defs_paper() + kit.defs_relief()
 OUT = {}
 
 
@@ -86,33 +86,44 @@ def ornament_set():
 DRESS = (("cour", "gilt", C["creme"], "#E9DDBF"), ("garde", "garde", G["habit"], "#22346A"))
 
 
-def shell_set():
-    one, two = ("", 1), ("@2x", 2)
+def cubes_def(pid, name, scale=1.0):
+    """The parquetry as a fill, at any scale."""
+    return (f'<pattern id="{pid}" width="14" height="24" patternUnits="userSpaceOnUse" '
+            f'patternTransform="scale({fmt(scale)})">{cp.cube_tile(cp.WOODS[name])}</pattern>')
 
+
+def shell_set():
     def both(name, w, h, body, defs=DEFS):
-        put(name, w, h, body, defs, renders=((one[0], w * one[1]), (two[0], w * two[1])))
+        put(name, w, h, body, defs, renders=(("", w), ("@2x", w * 2)))
 
     for name, style, ground, figure in DRESS:
+        woods = cp.WOODS[name]
         tile = cp.damask_tile(96, ground=ground, figure=figure)
         both("tile-damas-" + name, 96, 96, tile)
-        defs = DEFS + cp.pattern_def("damas", None, 96, tile)
+        both("tile-cubes-" + name, 14, 24, cp.cube_tile(woods))
+        both("tile-treillage-" + name, 48, 48, cp.marquetry_tile(48, wood=woods))
+        defs = DEFS + cp.pattern_def("damas", None, 96, tile) + cubes_def("cubes", name) + cubes_def("cubes-l", name, 1.5)
         fill = "url(#damas)"
         # the bar
-        both("dentelle-" + name, 32, 24, f'<g transform="translate(0,2)">{cp.frieze(32, style)}</g>')
-        both("apron-" + name, 500, 52,
+        both("dentelle-" + name, 32, 26, f'<g transform="translate(0,2)">{cp.frieze(32, style)}</g>')
+        both("apron-" + name, 500, 58,
              f'<g transform="translate(100,0)">{cp.apron(300, 22, style, inner=fill)}</g>', defs)
-        both("bracket-" + name, 130, 36, cp.bracket(style))
-        both("medaillon-" + name, 34, 28, f'<g transform="translate(17,14)">{cp.medallion(34, 28, style)}</g>')
-        both("fleuron-" + name, 24, 10, f'<g transform="translate(12,5)">{cp.fleuron(style)}</g>')
+        both("bracket-" + name, 132, 42, cp.bracket(style))
+        both("medaillon-" + name, 38, 34,
+             f'<g transform="translate(19,16)">{cp.medallion(34, 28, style, inner=ground)}</g>')
+        both("fleuron-" + name, 26, 14, f'<g transform="translate(13,6)">{cp.fleuron(style)}</g>')
         # panels
-        both("flourish-" + name, 360, 26, f'<g transform="translate(180,11)">{cp.flourish(360, style)}</g>')
-        both("crest-" + name, 124, 44, f'<g transform="translate(62,31)">{cp.crest(30, style)}</g>')
-        # cut in nine and stretched, so its ground is plain; the damask is
-        # laid inside it by the shell
+        both("flourish-" + name, 360, 30, f'<g transform="translate(180,12)">{cp.flourish(360, style)}</g>')
+        both("crest-" + name, 124, 48, f'<g transform="translate(62,31)">{cp.crest(30, style)}</g>')
+        both("coin-" + name, 104, 104, f'<g transform="translate(4,4)">{kit.relief(cp.corner(96, style))}</g>')
+        # cut in nine and stretched, so its ground is one plain wood; the
+        # marquetry and the damask are laid inside it by the shell
         both("plaque-" + name, 184, 124,
-             f'<g transform="translate(12,12)">{cp.plaque(160, 100, style, inner=ground)}</g>')
-        both("launcher-" + name, 580, 720,
-             f'<g transform="translate(40,96)">{cp.panel(500, 570, style, inner=fill, crest_sc=74, u=1.9)}</g>', defs)
+             f'<g transform="translate(12,12)">{cp.plaque(160, 100, style, inner=woods["mid"])}</g>')
+        both("launcher-" + name, 600, 740,
+             f'<g transform="translate(46,96)">'
+             f'{cp.panel(500, 570, style, inner=fill, crest_sc=74, u=1.9, band="url(#cubes-l)", bw=30, woods=woods, shadow=True)}</g>',
+             defs)
 
 
 # --------------------------------------------------------------------------
@@ -230,11 +241,12 @@ def wallpaper_garde(w, h):
     return "".join(b)
 
 
-def tablets(w, h, style, fill):
+def tablets(w, h, name, style):
     """The lock screen's two tablets, one either side of the emblem like
     the supporters of a shield: the shell writes the hour in the left
     one and the date in the right. Their centres are 0.37 h from the
-    middle, at the emblem's height; each is 0.317 h by 0.187 h."""
+    middle, at the emblem's height; each is 0.317 h by 0.187 h. Cabinet
+    work: a marquetry border, then damask sunk inside it."""
     k = h / 600
     pw, ph = 190, 112
     out = []
@@ -242,8 +254,15 @@ def tablets(w, h, style, fill):
         x = w / 2 + side * 0.37 * h - pw * k / 2
         y = 0.40 * h - ph * k / 2
         out.append(f'<g transform="translate({fmt(x)},{fmt(y)}) scale({fmt(k)})">'
-                   f'{cp.panel(pw, ph, style, inner=fill, crest_sc=30, swags=False)}</g>')
+                   f'{cp.panel(pw, ph, style, inner="url(#damas-" + name + ")", crest_sc=30, swags=False, band="url(#cubes-" + name + ")", bw=10, woods=cp.WOODS[name], shadow=True)}</g>')
     return "".join(out)
+
+
+def lit_emblem(cx, cy, height):
+    """The gilt emblem with the shadow it throws on the plate."""
+    s = height / EH
+    return (f'<g transform="translate({fmt(cx - EW * s / 2)},{fmt(cy - EH * s / 2)}) scale({fmt(s)})">'
+            f'<g filter="url(#ombre)">{kit.emblem("gilt")}</g></g>')
 
 
 def lock_garde(w, h):
@@ -251,8 +270,8 @@ def lock_garde(w, h):
     motto on a ribbon, amaranth used once."""
     b = [f'<rect width="{w}" height="{h}" fill="{G["habit_profond"]}"/>',
          f'<rect width="{w}" height="{h}" fill="url(#seme-garde)" opacity="0.35"/>']
-    b.append(emblem_at(w / 2, h * 0.4, h * 0.5, "gilt"))
-    b.append(tablets(w, h, "garde", "url(#damas-garde)"))
+    b.append(lit_emblem(w / 2, h * 0.4, h * 0.5))
+    b.append(tablets(w, h, "garde", "garde"))
     rw = h * 0.5
     y = h * 0.72
     ribbon = (f"M{fmt(w / 2 - rw / 2)},{fmt(y)} C{fmt(w / 2 - rw / 4)},{fmt(y - h * 0.02)} "
@@ -260,6 +279,7 @@ def lock_garde(w, h):
               f"L{fmt(w / 2 + rw / 2 + h * 0.03)},{fmt(y + h * 0.05)} L{fmt(w / 2 + rw / 2 - h * 0.01)},{fmt(y + h * 0.045)} "
               f"C{fmt(w / 2 + rw / 4)},{fmt(y + h * 0.025)} {fmt(w / 2 - rw / 4)},{fmt(y + h * 0.025)} "
               f"{fmt(w / 2 - rw / 2 + h * 0.01)},{fmt(y + h * 0.045)} L{fmt(w / 2 - rw / 2 - h * 0.03)},{fmt(y + h * 0.05)} Z")
+    b.append(f'<path d="{ribbon}" fill="#150E06" opacity="0.35" transform="translate({fmt(h * 0.003)},{fmt(h * 0.007)})"/>')
     b.append(f'<path d="{ribbon}" fill="{G["amarante"]}" stroke="{G["or_sombre"]}" stroke-width="{fmt(h * 0.002)}"/>')
     b.append(cp.text(w / 2, y + h * 0.028, "Qui ose gagne", h * 0.026, G["dentelle"], spacing=h * 0.005, caps=True))
     return "".join(b)
@@ -273,8 +293,8 @@ def lock_cour(w, h):
          f'<rect width="{w}" height="{h}" fill="url(#brocart-papier)" opacity="0.7"/>',
          f'<rect width="{w}" height="{h}" fill="{C["papier"]}" filter="url(#p-grain)" opacity="0.5"/>',
          plate_rules(w, h, h * 0.035, C["encre_douce"])]
-    b.append(emblem_at(w / 2, h * 0.4, h * 0.5, "gilt"))
-    b.append(tablets(w, h, "gilt", "url(#damas-cour)"))
+    b.append(lit_emblem(w / 2, h * 0.4, h * 0.5))
+    b.append(tablets(w, h, "cour", "gilt"))
     rw = h * 0.56
     y = h * 0.72
     ribbon = (f"M{fmt(w / 2 - rw / 2)},{fmt(y)} C{fmt(w / 2 - rw / 4)},{fmt(y - h * 0.02)} "
@@ -282,6 +302,7 @@ def lock_cour(w, h):
               f"L{fmt(w / 2 + rw / 2 + h * 0.03)},{fmt(y + h * 0.05)} L{fmt(w / 2 + rw / 2 - h * 0.01)},{fmt(y + h * 0.045)} "
               f"C{fmt(w / 2 + rw / 4)},{fmt(y + h * 0.025)} {fmt(w / 2 - rw / 4)},{fmt(y + h * 0.025)} "
               f"{fmt(w / 2 - rw / 2 + h * 0.01)},{fmt(y + h * 0.045)} L{fmt(w / 2 - rw / 2 - h * 0.03)},{fmt(y + h * 0.05)} Z")
+    b.append(f'<path d="{ribbon}" fill="#150E06" opacity="0.35" transform="translate({fmt(h * 0.003)},{fmt(h * 0.007)})"/>')
     b.append(f'<path d="{ribbon}" fill="{C["bleu_roi"]}" stroke="{C["or_sombre"]}" stroke-width="{fmt(h * 0.002)}"/>')
     b.append(cp.text(w / 2, y + h * 0.028, "La beauté est une force", h * 0.026, C["creme"], spacing=h * 0.004, caps=True))
     return "".join(b)
@@ -323,6 +344,7 @@ def plate_set():
     pdefs += cp.pattern_def("seme-garde", None, 60, cp.seme_tile(60))
     for name, _style, ground, figure in DRESS:
         pdefs += cp.pattern_def("damas-" + name, None, 96, cp.damask_tile(96, ground=ground, figure=figure))
+        pdefs += cubes_def("cubes-" + name, name)
     put("grub-background", 1920, 1080, grub_background(1920, 1080), pdefs, renders=(("", 1920),))
     put("isolinux-splash", 640, 480, isolinux_splash(640, 480), pdefs, renders=(("", 640),))
     put("grub-select", 40, 36,

@@ -31,6 +31,10 @@ Singleton {
     readonly property color accent: garde ? g.or_clair : c.bleu_roi
     readonly property color alert: garde ? g.parement : c.sanguine
     readonly property color urgent: garde ? g.amarante : c.sanguine      // used rarely
+    // woods and what a letter cut into the surface catches the light with
+    readonly property color ebony: garde ? "#0E0806" : "#3A2616"
+    readonly property color boxwood: garde ? "#E8D08E" : "#EAD7A4"
+    readonly property color cut: garde ? Qt.rgba(0, 0, 0, 0.55) : Qt.rgba(1, 1, 1, 0.75)
     readonly property color veil: garde ? Qt.rgba(0.05, 0.08, 0.15, 0.55) : Qt.rgba(0.17, 0.13, 0.09, 0.35)
 
     FileView {

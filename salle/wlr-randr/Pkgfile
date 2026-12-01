@@ -1,0 +1,18 @@
+description="Lists and sets outputs (mode, scale, position) under a wlroots compositor"
+url="https://gitlab.freedesktop.org/emersion/wlr-randr"
+packager="Fleuret Linux"
+maintainer="Simon Ser"
+
+name=wlr-randr
+version=0.5.0
+release=1
+source=(https://gitlab.freedesktop.org/emersion/wlr-randr/-/archive/v$version/wlr-randr-$version.tar.gz)
+makedepends=(meson ninja wayland)
+run=(wayland)
+
+build() {
+	cd wlr-randr-$version
+	meson setup build --prefix=/usr --buildtype=release
+	ninja -C build
+	DESTDIR=$PKG ninja -C build install
+}

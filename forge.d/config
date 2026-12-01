@@ -52,7 +52,7 @@ xorg-xwayland xorg-xkeyboard-config xorg-xkbcomp seatd mesa vulkan-icd-loader cj
 gdk-pixbuf librsvg jemalloc"
 
 # Units piquet starts at boot (NuTyX packages ship these unit files)
-PIQUET_ENABLE="NetworkManager.service bluetooth.service upower.service
+PIQUET_ENABLE="systemd-timesyncd.service NetworkManager.service bluetooth.service upower.service
 power-profiles-daemon.service polkit.service polkit-agent-helper.socket
 udisks2.service acpid.service"
 

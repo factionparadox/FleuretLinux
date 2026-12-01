@@ -1,0 +1,36 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# fleuret-mount — mounts a USB stick or a card when it is put in, and
+# has the shell say so. The session runs it; it sits waiting on udev.
+#
+# Only file systems on things that can be taken out (USB, card readers)
+# are mounted, under /run/media/YOU, by asking udisks2: no password, no
+# root. Taking it out again is the file manager's eject, or
+#   udisksctl unmount -b /dev/sdX1
+# Set FLEURET_AUTOMOUNT=no in the environment to have none of this.
+[ "${FLEURET_AUTOMOUNT:-yes}" = no ] && exit 0
+command -v udisksctl >/dev/null || exit 0
+command -v udevadm >/dev/null || exit 0
+
+consider() {   # /dev/NAME
+	dev=$1
+	[ -b "$dev" ] || return 0
+	props=$(udevadm info --query=property --name="$dev" 2>/dev/null) || return 0
+	echo "$props" | grep -q '^ID_FS_USAGE=filesystem$' || return 0
+	echo "$props" | grep -Eq '^ID_BUS=usb$|^ID_DRIVE_FLASH_SD=1$|^ID_DRIVE_MEDIA_FLASH_SD=1$|^ID_USB_DRIVER=' || return 0
+	echo "$props" | grep -q '^UDISKS_IGNORE=1$' && return 0
+	findmnt -rno TARGET "$dev" >/dev/null 2>&1 && return 0
+	out=$(udisksctl mount --no-user-interaction -b "$dev" 2>&1) || return 0
+	where=${out##* at }; where=${where%.}
+	label=$(echo "$props" | sed -n 's/^ID_FS_LABEL=//p'); [ -n "$label" ] || label=${dev##*/}
+	fleuret-shell ipc say word "$label" "$where" >/dev/null 2>&1
+}
+
+# what is already in when the session starts
+for dev in /dev/sd?[0-9]* /dev/mmcblk?p[0-9]*; do consider "$dev"; done
+# and what comes later
+udevadm monitor --udev --subsystem-match=block 2>/dev/null | while read -r _ _ action path _; do
+	case $action in add|change) ;; *) continue ;; esac
+	consider "/dev/${path##*/}"
+done

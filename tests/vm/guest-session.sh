@@ -67,6 +67,9 @@ case $(Q status power) in secteur|"") say "battery MISSING" ;; *) say "battery f
 say "bluetooth $(Q status bluetooth)"
 before=$(Q status profile); powerprofilesctl set power-saver 2>/dev/null; sleep 3
 [ "$(Q status profile)" = PowerSaver ] && say "profile set (was $before)" || say "profile NOT set ($(Q status profile))"
+# under that profile the shell asks MangoWM to stop its shadows and animations
+waitfor 'grep -q "^animations=0" $H/.config/fleuret/mango-power.conf 2>/dev/null' 20 && pgrep -x mango >/dev/null &&
+	say "economy: mango draws plainly" || say "economy NOT applied"
 tour cour
 for page in reseau bluetooth energie; do Q cabinet page $page; sleep 7; shot "cour-$page"; Q cabinet page $page; done
 # the things of every day: a picture of the screen, the clipboard's
@@ -91,6 +94,33 @@ if waitfor '[ "$(Q tray count)" = 1 ]' 40; then
 else
 	say "tray EMPTY ($(tail -n 1 /root/tray-item.log))"
 fi
+# the machine under the desktop: swap in memory, the clock kept, held packages
+grep -q '^/dev/zram0 ' /proc/swaps && say "zram swap on ($(awk '/zram0/ {print int($3/1024)}' /proc/swaps) MB)" || say "zram swap OFF"
+piquet status 2>/dev/null | grep -q "systemd-timesyncd.service *active" && say "time service running" || say "time service NOT running ($(piquet status 2>/dev/null | grep timesync | tr -s ' '))"
+[ -f /usr/share/fleuret/held/polkit.cards-* ] 2>/dev/null && grep -qx 'csalle' /var/lib/pkg/DB/polkit/META && say "held polkit in place" || say "held polkit MISSING"
+# the screen: its scale, and its sleep
+say "display: $(R fleuret-display list | head -n 1)"
+R "fleuret-display scale 2"; sleep 12
+R wlr-randr | grep -q "Scale: 2\.0" && say "display scaled to 2" || say "display NOT scaled ($(R wlr-randr | grep Scale))"
+[ "$(Q display scale)" = 2 ] && say "the shell knows the scale" || say "the shell DOES NOT know the scale ($(Q display scale))"
+shot cour-scale2
+R "fleuret-display scale auto"; sleep 10
+R wlr-randr | grep -q "Scale: 1\.0" && say "display back to its own scale" || say "display STILL scaled"
+R "fleuret-display off"; sleep 4; off=$(R wlopm | head -n 1); R "fleuret-display on"; sleep 6
+case "$off" in *off*) say "screen sleeps and wakes ($(R wlopm | head -n 1))" ;; *) say "screen DID NOT sleep ($off)" ;; esac
+# a USB stick put in while the session runs
+echo "VM-MON device_add usb-storage,drive=stick,id=clef"
+waitfor 'findmnt -rno TARGET LABEL=CLEF >/dev/null 2>&1' 60 && say "usb stick mounted at $(findmnt -rno TARGET LABEL=CLEF)" || say "usb stick NOT mounted"
+# the launcher open and left alone: how busy that keeps the machine
+Q launcher toggle; sleep 12
+t1=$(for n in qs mango; do sed 's/.*) //' /proc/$(pgrep -x $n | head -n 1)/stat | awk '{print $12 + $13}'; done | tr '\n' ' '); sleep 20
+t2=$(for n in qs mango; do sed 's/.*) //' /proc/$(pgrep -x $n | head -n 1)/stat | awk '{print $12 + $13}'; done | tr '\n' ' ')
+say "launcher open and idle: shell $(echo "$t1 $t2" | awk '{printf "%d%%, mango %d%%", ($3-$1)/20, ($4-$2)/20}') of a processor"
+Q launcher toggle; sleep 4
+# the shell dies: it is started again
+pkill -x qs; sleep 3
+waitfor 'pgrep -u $U -x qs >/dev/null 2>&1' 40 && say "shell came back" || say "shell STAYED DOWN"
+sleep 25
 # Xwayland is to sleep until an X program asks, and then to answer
 pgrep -x Xwayland >/dev/null && say "xwayland RUNNING before it was asked for" || say "xwayland asleep"
 xd=$(tr '\0' '\n' < /proc/$(pgrep -x qs | head -n 1)/environ | sed -n 's/^DISPLAY=//p')
@@ -107,6 +137,10 @@ say "lock $(Q lock isLocked)"
 ticks() { for n in qs mango; do sed 's/.*) //' /proc/$(pgrep -x $n | head -n 1)/stat | awk '{print $12 + $13}'; done | tr '\n' ' '; }
 t1=$(ticks); sleep 20; t2=$(ticks)
 say "locked and idle: shell $(echo "$t1 $t2" | awk '{s = ($3-$1)/20; m = ($4-$2)/20; printf "%d%%, mango %d%% of a processor: %s", s, m, (s < 20 && m < 20) ? "still" : "NOT still"}')"
+# the shell dies while the screen is locked: it comes back locked
+pkill -x qs; sleep 3
+waitfor 'pgrep -u $U -x qs >/dev/null 2>&1' 40; sleep 30
+say "after the shell died locked: locked $(Q lock isLocked)"
 echo "VM-KEYS x ret"; sleep 30
 say "wrong password: locked $(Q lock isLocked)"
 echo "VM-KEYS l y s 1"; sleep 6; shot cour-lock

@@ -11,6 +11,8 @@
 //   clipboard toggle | isOpen   what has been copied
 //   capture taken FILE          fleuret-capture reports a picture
 //   power sleep | hibernate | canSleep | canHibernate | lockAfter | sleepAfter
+//   say word WHAT UNDER         a word on the screen for a moment
+//   display scale | asleep | economy | night
 //   tray count | menu N | choose TEXT   the tray's programs; open the Nth
 //                               one's menu; take the row that reads TEXT
 pragma Singleton
@@ -61,6 +63,24 @@ Singleton {
         const again = trayMenu === handle;
         launcher = cabinet = leaving = clip = false;
         trayX = x; trayScreen = screen; trayMenu = again ? null : handle;
+    }
+    // That the screen is locked is written down, so that a shell started
+    // again after dying comes back locked: MangoWM keeps the screen shut
+    // meanwhile, and only a shell that asks for the password can open it.
+    readonly property string lockNote: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/fleuret-locked"
+    onLockedChanged: Quickshell.execDetached(["sh", "-c", locked ? ": > \"$1\"" : "unlink \"$1\" 2>/dev/null; true", "sh", lockNote])
+    Process {
+        running: true
+        command: ["test", "-e", root.lockNote]
+        onExited: code => { if (code === 0) root.locked = true }
+    }
+    // The live medium's user has no password, and whoever is trying it
+    // or reading the installer should not find the screen locked on them.
+    property bool live: false
+    Process {
+        running: true
+        command: ["test", "-e", "/run/fleuret/live"]
+        onExited: code => root.live = code === 0
     }
     function lock() { launcher = cabinet = leaving = clip = false; trayMenu = null; locked = true }
     function sleep() { Power.sleep() }
@@ -124,6 +144,17 @@ Singleton {
         function lockAfter(): int { return Prefs.lockAfter }
         function sleepAfter(): int { return Prefs.sleepAfter }
     }
+    IpcHandler {            // a word on the screen for a moment, from a script
+        target: "say"
+        function word(what: string, under: string): void { Notes.keep("Fleuret", what, under); root.say(what, under) }
+    }
+    IpcHandler {
+        target: "display"
+        function scale(): string { return Display.chosen }
+        function asleep(): bool { return Display.asleep }
+        function economy(): bool { return Display.economy }
+        function night(): bool { return Prefs.nightLight }
+    }
     IpcHandler {
         target: "tray"
         function count(): int { return SystemTray.items.values.length }
@@ -145,6 +176,8 @@ Singleton {
         target: "light"
         function up(): void { Light.step(0.05); root.show("light") }
         function down(): void { Light.step(-0.05); root.show("light") }
+        function keysUp(): void { Light.stepKeys(0.34) }
+        function keysDown(): void { Light.stepKeys(-0.34) }
     }
     IpcHandler {
         target: "music"

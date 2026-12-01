@@ -1,0 +1,15 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# fleuret-upgrade — bring the system up to date.
+#
+# It is 'cards sync' and 'cards upgrade', and then Fleuret's own builds
+# of the packages it shares a name with NuTyX for are put back (see
+# /etc/rc.d/held). cards will list Fleuret's ports as "unmaintained":
+# that only means NuTyX does not carry them. It does not remove them.
+[ "$(id -u)" -eq 0 ] || exec sudo "$0" "$@"
+cards sync || exit 1
+cards upgrade "$@"
+status=$?
+service held onestart 2>/dev/null || /etc/rc.d/held onestart
+exit $status

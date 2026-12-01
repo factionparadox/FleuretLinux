@@ -13,3 +13,6 @@ INSTALL         ^usr/sbin/(init|halt|poweroff|reboot|shutdown|telinit|runlevel)$
 # elogind answers on logind's bus name; systemd's loginctl refuses to run
 # without systemd as PID 1, so elogind's is the one linked into /usr/bin.
 INSTALL         ^usr/bin/loginctl$             NO
+# /etc/defaults holds the shipped defaults (rc.conf there is not the
+# user's; /etc/rc.conf is): an upgrade must be able to bring new ones.
+UPGRADE         ^etc/defaults/.*$              YES

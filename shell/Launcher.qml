@@ -123,6 +123,9 @@ PanelWindow {
             }
             TextInput {
                 id: query
+            // a steady cursor: a blinking one redraws the whole screen twice a
+            // second for as long as the panel is open
+            cursorDelegate: Rectangle { width: 2; color: Theme.ink; visible: parent.cursorVisible }
                 anchors { top: lily.bottom; topMargin: 8; left: parent.left; right: parent.right; leftMargin: 30; rightMargin: 30 }
                 horizontalAlignment: TextInput.AlignHCenter
                 font.family: Theme.serif

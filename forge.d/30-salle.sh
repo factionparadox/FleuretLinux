@@ -99,5 +99,15 @@ salle_install() {
 			[ -n \"\$n\" ] || n=$port
 			if [ -d /var/lib/pkg/DB/\$n ]; then pkgadd -u '$name'; else pkgadd '$name'; fi
 		"
+		# A port that shares its name with a NuTyX package (salle/PORT/HELD
+		# says so) is kept in the image, so that rc.d/held can put it back
+		# after an upgrade has replaced it. Not its development half.
+		if [ -e "$REPO/salle/$port/HELD" ]; then
+			case $name in *.devel.cards-*|*.doc.cards-*|*.man.cards-*) ;; *)
+				mkdir -p "$ROOTFS/usr/share/fleuret/held"
+				rm -f "$ROOTFS/usr/share/fleuret/held/${name%%.cards-*}".cards-*
+				cp "$f" "$ROOTFS/usr/share/fleuret/held/" ;;
+			esac
+		fi
 	done
 }

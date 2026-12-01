@@ -16,6 +16,7 @@
 //   Theme          the colours of the current dress
 //   Session        what is open, and the commands from outside
 //   Sound, Light, Net, Power, Notes, Sys   the things the panels read and set
+//   Display        the screen's scale, night light, sleep and thrift
 //   Prefs          what the user chose, kept between sessions
 //   Idle           locks an unattended screen, and may put the machine to sleep
 // Shared parts: Cabinet, Gauge, Bouton, Label, Fleuron, Shade.

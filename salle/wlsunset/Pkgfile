@@ -1,0 +1,18 @@
+description="Warms the colour of the screen in the evening (the night light)"
+url="https://github.com/kennylevinsen/wlsunset"
+packager="Fleuret Linux"
+maintainer="Kenny Levinsen"
+
+name=wlsunset
+version=0.4.0
+release=1
+source=(https://github.com/kennylevinsen/wlsunset/archive/$version/wlsunset-$version.tar.gz)
+makedepends=(meson ninja wayland wayland-protocols)
+run=(wayland)
+
+build() {
+	cd wlsunset-$version
+	meson setup build --prefix=/usr --buildtype=release -Dman-pages=disabled
+	ninja -C build
+	DESTDIR=$PKG ninja -C build install
+}

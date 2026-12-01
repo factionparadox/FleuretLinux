@@ -1,0 +1,71 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# fleuret-display [COMMAND] — how large things are drawn, and the
+# screen's own power.
+#
+#   fleuret-display              set every screen's scale (the session does this)
+#   fleuret-display list         each screen: its size, its dots per inch, its scale
+#   fleuret-display scale N      draw N times as large (1, 1.25, 1.5, 1.75, 2, ...), and keep it
+#   fleuret-display scale auto   go back to the scale worked out from the screen
+#   fleuret-display off | on     put the screens to sleep, wake them
+#
+# Left to itself a screen's scale comes from how fine it is: 2 from 240
+# dots per inch (the Framework 13's 2880x1920 panel has 257), 1.5 from
+# 185, 1.25 from 150, otherwise 1. A screen that does not say how big it
+# is gets 1. "scale" takes a screen's name as a last word (eDP-1) to set
+# that one alone; the choice is kept in ~/.config/fleuret/display.
+conf=${XDG_CONFIG_HOME:-$HOME/.config}/fleuret/display
+
+# NAME WIDTH-PX WIDTH-MM SCALE for each screen that is on
+screens() {
+	wlr-randr 2>/dev/null | awk '
+		/^[^ ]/ { if (name != "") print name, px, mm, sc; name = $1; px = 0; mm = 0; sc = 1 }
+		/Physical size:/ { split($3, a, "x"); mm = a[1] }
+		/current/ { split($1, a, "x"); px = a[1] }
+		/Scale:/ { sc = $2 }
+		END { if (name != "") print name, px, mm, sc }'
+}
+# the scale a screen WIDTH-PX wide and WIDTH-MM across asks for
+natural() {
+	awk -v px="$1" -v mm="$2" 'BEGIN {
+		if (mm <= 0 || px <= 0) { print 1; exit }
+		dpi = px / (mm / 25.4)
+		print (dpi >= 240) ? 2 : (dpi >= 185) ? 1.5 : (dpi >= 150) ? 1.25 : 1 }'
+}
+# what the user chose for screen NAME, if anything
+chosen() {
+	[ -r "$conf" ] || return 0
+	awk -v n="$1" '$1 == n { s = $2 } $1 == "*" && s == "" { all = $2 } END { print (s != "") ? s : all }' "$conf"
+}
+apply() {
+	screens | while read -r name px mm now; do
+		want=$(chosen "$name"); [ -n "$want" ] || want=$(natural "$px" "$mm")
+		awk -v a="$want" -v b="$now" 'BEGIN { exit (a + 0 == b + 0) ? 0 : 1 }' ||
+			wlr-randr --output "$name" --scale "$want"
+	done
+}
+
+command -v wlr-randr >/dev/null || { echo "fleuret-display: wlr-randr is not installed" >&2; exit 1; }
+case ${1:-apply} in
+apply) apply ;;
+list)
+	screens | while read -r name px mm now; do
+		dpi=$(awk -v px="$px" -v mm="$mm" 'BEGIN { if (mm > 0) printf "%d", px / (mm / 25.4); else printf "?" }')
+		how=$(chosen "$name"); [ -n "$how" ] && how=chosen || how=auto
+		echo "$name: $px px across, $mm mm, $dpi dpi, scale $now ($how)"
+	done ;;
+scale)
+	n=${2:-}; who=${3:-*}
+	mkdir -p "${conf%/*}"
+	old=$(grep -v "^$(printf '%s' "$who" | sed 's/[*.]/\\&/g') " "$conf" 2>/dev/null)
+	case $n in
+		auto) printf '%s\n' "$old" | grep . > "$conf" ;;
+		[1-4]|[1-3].[0-9]|[1-3].[0-9][0-9]) { printf '%s\n' "$old" | grep .; echo "$who $n"; } > "$conf" ;;
+		*) echo "fleuret-display: a scale is a number from 1 to 4, or auto" >&2; exit 2 ;;
+	esac
+	apply ;;
+off) wlopm --off '*' ;;
+on)  wlopm --on '*' ;;
+*) sed -n '3,17p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+esac

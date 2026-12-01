@@ -146,6 +146,8 @@ PanelWindow {
                     Reading { visible: Sound.mic; label: "Micro"; value: Sound.mic ? Sound.source.audio.volume : 0; onMoved: to => Sound.setMic(to) }
                     Reading { visible: Light.available; label: "Lumière"; value: Light.level; onMoved: to => Light.set(to) }
                     Note { visible: !Light.available; text: "Cet écran n'a pas de rétroéclairage réglable." }
+                    Reading { visible: Light.hasKeys; label: "Clavier"; value: Light.keysLevel; onMoved: to => Light.setKeys(to) }
+                    Line { name: "Échelle de l'écran"; state: Display.chosen === "auto" ? "selon l'écran" : "× " + Display.chosen; onClicked: Display.next() }
                     Grid {
                         anchors.horizontalCenter: parent.horizontalCenter
                         columns: 2
@@ -153,6 +155,7 @@ PanelWindow {
                         Bouton { text: Sound.muted ? "Son coupé" : "Couper le son"; on: Sound.muted; onClicked: Sound.mute() }
                         Bouton { text: "Silence"; on: Notes.silence; onClicked: Notes.silence = !Notes.silence }
                         Bouton { text: "En éveil"; on: Session.awake; onClicked: Session.awake = !Session.awake }
+                        Bouton { text: "Veilleuse"; on: Prefs.nightLight; onClicked: Prefs.nightLight = !Prefs.nightLight }
                         Bouton { text: Theme.garde ? "La Garde" : "La Cour"; onClicked: Quickshell.execDetached(["fleuret-theme", "toggle"]) }
                     }
                     Heading { text: "La musique" }
@@ -325,6 +328,11 @@ PanelWindow {
                         name: "Verrouiller après"
                         state: win.minutes(Prefs.lockAfter)
                         onClicked: Prefs.lockAfter = win.after([1, 2, 5, 10, 15, 30, 0], Prefs.lockAfter)
+                    }
+                    Line {
+                        name: "Éteindre l'écran après"
+                        state: win.minutes(Prefs.screenOffAfter)
+                        onClicked: Prefs.screenOffAfter = win.after([0, 2, 5, 10, 15, 30], Prefs.screenOffAfter)
                     }
                     Line {
                         visible: Power.canSleep

@@ -235,6 +235,21 @@ Tested so far:
 ![The Garde launcher](docs/screenshots/shell-launcher-garde.jpg)
 ![The Garde lock screen](docs/screenshots/shell-lock-garde.jpg)
 
+### The laptop under the desktop
+
+| | what happens | by |
+|---|---|---|
+| a fine screen | each screen is scaled to its fineness when the session starts and when one is plugged in: 2 from 240 dots per inch (the Framework 13's 2880×1920 panel has 257), 1.5 from 185, 1.25 from 150. The cabinet's *Échelle de l'écran* line, or `fleuret-display scale 1.75`, keeps another | `fleuret-display`, wlr-randr |
+| left alone | the screen locks after 5 minutes, goes dark after 10, and the machine may sleep; the Énergie page sets all three. The live medium never locks by itself | the shell, wlopm |
+| the evening | *Veilleuse* in the cabinet warms the screen's colours from 19:30 to 07:00 | wlsunset |
+| memory short | swap kept compressed in memory, half of it and at most 8 GB, ahead of any swap on disk (`sysrc zram_enable=NO` to have none). Salut can add a swap file | `rc.d/zram` |
+| on the battery | the sound card, PCIe links and idle USB devices (not keyboards or mice) are let sleep, and under the *Économie* profile MangoWM draws no shadows and runs no animations | `power-source`, the shell |
+| a USB stick | mounted under `/run/media/YOU` when it is put in, and the shell says where | `fleuret-mount`, udisks2 |
+| the clock | kept by systemd's time service, run by piquet | systemd-timesyncd |
+| the shell dies | it is started again, and if the screen was locked it comes back locked | the session |
+| an upgrade | `fleuret-upgrade` is `cards sync` and `cards upgrade`. cards calls Fleuret's ports "unmaintained" (NuTyX does not carry them) and leaves them alone. polkit shares its name with NuTyX's, so Fleuret's build is kept in the image and put back, then and at each boot, if an upgrade replaced it | `rc.d/held` |
+| the keyboard's light | a slider in the cabinet and the two keys, where the keyboard has one | elogind |
+
 What stands behind those pages, and how far each has been run:
 
 | | service | in the VM |
@@ -259,10 +274,22 @@ field. A machine with a graphics card never met this; a VM without one
 did. `/run/fleuret/boot.times` says when each boot script was begun;
 waiting for devices (udev) is the longest step.
 
-Not yet run end to end:
-* the ISO (the squashfs, the live initramfs and GRUB from the medium)
-* an installation with salut onto a disk
-* the Framework hardware
+* the ISO, from its boot loader to an installed system
+  (`tests/vm-iso.sh bios`): ISOLINUX, the live desktop from the
+  squashfs, an installation by salut's backend onto a blank disk, and
+  that disk booted on its own with the new user logged in
+
+Not there, or not run:
+* the Framework itself: sleep, the lid, the power key, the charge
+  ceiling, the backlight, the keyboard's light, Wi-Fi and Bluetooth with
+  real radios, the battery savings
+* the night light (a VM's screen has no colour table to warm)
+* firmware updates and the fingerprint reader: NuTyX carries neither
+  fwupd nor fprintd, and Fleuret does not port them yet
+* hibernation: the swap file is made, but nothing yet tells the kernel
+  where to resume from
+* the installer's own window driven by hand; the test drives its
+  backend, which is what the window calls
 
 ## Credits
 

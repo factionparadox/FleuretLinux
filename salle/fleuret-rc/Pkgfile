@@ -5,7 +5,7 @@ maintainer="Fleuret Linux"
 
 name=fleuret-rc
 version=0.1.0
-release=3
+release=5
 source=()
 run=(fleurinit elogind piquet dbus util-linux procps-ng kbd)
 
@@ -27,4 +27,8 @@ build() {
 	install -Dm644 $F/rootfs/etc/fleuret/pkgadd.rules $PKG/usr/share/fleuret/pkgadd.rules
 	install -Dm755 $F/rc/getty $PKG/usr/lib/fleuret/getty
 	install -Dm755 $F/rc/fleuret-plate $PKG/usr/bin/fleuret-plate
+	install -Dm755 $F/rc/fleuret-upgrade $PKG/usr/bin/fleuret-upgrade
+	install -Dm755 $F/rc/power-source $PKG/usr/lib/fleuret/power-source
+	install -Dm644 $F/rc/timesyncd-fleuret.conf $PKG/usr/lib/systemd/system/systemd-timesyncd.service.d/10-fleuret.conf
+	install -Dm644 $F/rc/60-fleuret-power.rules $PKG/usr/lib/udev/rules.d/60-fleuret-power.rules
 }

@@ -1,0 +1,34 @@
+#!/bin/sh
+# PROVIDE: held
+# REQUIRE: FILESYSTEMS
+# BEFORE: dbus
+#
+# A few of Fleuret's packages carry the same name as one of NuTyX's but
+# are built differently: polkit, which must find sessions through
+# elogind. 'cards upgrade' knows nothing of that and will put NuTyX's
+# build back when NuTyX rebuilds it. Fleuret's builds are kept in
+# /usr/share/fleuret/held; at each boot, any that is no longer the one
+# installed is installed again. (fleuret-upgrade does the same straight
+# after an upgrade, so there is no boot spent with the wrong one.)
+
+. /etc/rc.subr
+name=held
+desc="Fleuret's own builds of shared packages"
+start_cmd=held_start
+stop_cmd=:
+
+held_start() {
+	[ -d /usr/share/fleuret/held ] || return 0
+	for _a in /usr/share/fleuret/held/*.cards-*; do
+		[ -f "$_a" ] || continue
+		_n=${_a##*/}; _n=${_n%%.cards-*}
+		[ -d "/var/lib/pkg/DB/$_n" ] || continue      # not installed: leave it so
+		grep -qx 'csalle' "/var/lib/pkg/DB/$_n/META" && continue   # ours: built in the salle
+		info "Putting Fleuret's build of $_n back."
+		pkgadd -u -f "$_a" >/dev/null 2>&1 || warn "could not reinstall $_n from $_a"
+	done
+	return 0
+}
+
+load_rc_config $name
+run_rc_command "$1"

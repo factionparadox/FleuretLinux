@@ -5,13 +5,13 @@ maintainer="Fleuret Linux"
 
 name=fleuret-desktop
 version=0.1.0
-release=6
+release=7
 source=()
-run=(mangowc swaybg fleuret-shell alacritty dbus pipewire fleuret-gtk-theme fleuret-art font-eb-garamond grim slurp wl-clipboard)
+run=(mangowc swaybg fleuret-shell alacritty dbus pipewire fleuret-gtk-theme fleuret-art font-eb-garamond grim slurp wl-clipboard wlr-randr wlopm wlsunset)
 
 build() {
 	F=${FLEURET:-/fleuret}/desktop
-	for b in fleuret-session fleuret-autostart fleuret-theme fleuret-capture fleuret-clip; do
+	for b in fleuret-session fleuret-autostart fleuret-theme fleuret-capture fleuret-clip fleuret-display fleuret-mount; do
 		install -Dm755 $F/bin/$b $PKG/usr/bin/$b
 	done
 	install -Dm644 $F/mango/config.conf  $PKG/etc/mango/config.conf

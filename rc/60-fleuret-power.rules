@@ -1,0 +1,3 @@
+# Fleuret: when the charger goes in or out (and when it is first seen,
+# at boot), let the idle parts of the machine sleep or wake.
+SUBSYSTEM=="power_supply", ATTR{type}=="Mains", ACTION=="add|change", RUN+="/usr/lib/fleuret/power-source"

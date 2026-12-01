@@ -1,0 +1,45 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# power-source — run by udev when the charger goes in or out, and when
+# it is first seen at boot. On the battery it asks the idle parts of the
+# machine to sleep; on the mains it lets them be. power-profiles-daemon
+# looks after the processor; this is the rest. Nothing here is needed
+# for the machine to work, and every write is allowed to fail.
+#
+#   sound card      asleep after a second of silence (on battery)
+#   PCIe links      deepest saving the firmware allows (on battery)
+#   disk writes     gathered for 15 s instead of 5 (on battery)
+#   NMI watchdog    off (on battery)
+#   USB devices     may sleep when idle, except keyboards, mice and
+#                   tablets (set on battery, and then left so)
+# Turn it off with: sysrc power_source_enable=NO
+[ -r /etc/rc.conf ] && . /etc/rc.conf 2>/dev/null
+case ${power_source_enable:-YES} in [Nn][Oo]) exit 0 ;; esac
+
+mains=1
+for s in /sys/class/power_supply/*; do
+	[ "$(cat "$s/type" 2>/dev/null)" = Mains ] || continue
+	mains=$(cat "$s/online" 2>/dev/null || echo 1)
+	break
+done
+put() { [ -w "$2" ] && echo "$1" > "$2" 2>/dev/null; return 0; }
+
+if [ "$mains" = 1 ]; then
+	put 0 /sys/module/snd_hda_intel/parameters/power_save
+	put default /sys/module/pcie_aspm/parameters/policy
+	put 500 /proc/sys/vm/dirty_writeback_centisecs
+	put 1 /proc/sys/kernel/nmi_watchdog
+else
+	put 1 /sys/module/snd_hda_intel/parameters/power_save
+	put powersupersave /sys/module/pcie_aspm/parameters/policy
+	put 1500 /proc/sys/vm/dirty_writeback_centisecs
+	put 0 /proc/sys/kernel/nmi_watchdog
+	for d in /sys/bus/usb/devices/*; do
+		[ -e "$d/power/control" ] || continue
+		# leave alone anything one types or points with
+		grep -qs '^03$' "$d"/*/bInterfaceClass 2>/dev/null && continue
+		put auto "$d/power/control"
+	done
+fi
+exit 0

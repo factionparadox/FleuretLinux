@@ -78,7 +78,12 @@ live=; [ $mode = session ] && live=' live'
 # The session test gets a network card and a sound card, so that the
 # shell's network and sound have something real behind them (the guest
 # adds a battery and a Wi-Fi radio itself, from the kernel's test modules).
-hardware=; [ $mode = session ] && hardware="-nic user,model=virtio-net-pci -audiodev none,id=snd -device intel-hda -device hda-duplex,audiodev=snd"
+hardware=
+if [ $mode = session ]; then
+	# a USB stick, formatted and labelled, that the guest asks to have put in
+	truncate -s 64M "$T/stick.img"; mke2fs -q -t ext4 -L CLEF "$T/stick.img"
+	hardware="-nic user,model=virtio-net-pci -audiodev none,id=snd -device intel-hda -device hda-duplex,audiodev=snd -device qemu-xhci -drive if=none,id=stick,file=$T/stick.img,format=raw"
+fi
 msg "booting (accel: $accel); the serial log is $log"
 : > "$log"
 qemu-system-x86_64 -M q35,accel=$accel -m 3072 -smp 2 -display none -no-reboot \
@@ -88,7 +93,7 @@ qemu-system-x86_64 -M q35,accel=$accel -m 3072 -smp 2 -display none -no-reboot \
 	-serial "file:$log" -monitor "unix:$T/mon,server,nowait" &
 qemu=$!
 
-limit=${VM_TIMEOUT:-1500} t=0 shots_done=0 keys_sent=0
+limit=${VM_TIMEOUT:-2100} t=0 shots_done=0 keys_sent=0 mon_sent=0
 while kill -0 $qemu 2>/dev/null; do
 	# the guest asks for a screenshot with a line "VM-SHOT name"
 	shots_seen=$(grep -ac "^VM-SHOT " "$log" || true)
@@ -118,6 +123,16 @@ for key in sys.argv[2:]:
 s.close()
 EOP
 	done
+	# and for a word to QEMU itself (plugging something in) with "VM-MON command"
+	mon_seen=$(grep -ac "^VM-MON " "$log" || true)
+	while [ "$mon_sent" -lt "$mon_seen" ]; do
+		mon_sent=$((mon_sent + 1))
+		python3 - "$T/mon" "$(grep -a "^VM-MON " "$log" | sed -n "${mon_sent}p" | tr -d '\r' | cut -d' ' -f2-)" <<'EOP'
+import socket, sys, time
+s = socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); time.sleep(0.5); s.recv(65536)
+s.sendall((sys.argv[2] + "\n").encode()); time.sleep(1); s.close()
+EOP
+	done
 	sleep 2; t=$((t + 2))
 	if [ $t -ge "$limit" ]; then warn "the VM took more than $limit s; stopping it"; kill $qemu; break; fi
 done
@@ -128,7 +143,7 @@ fail=0
 if [ $mode = stack ]; then
 	wants=("VM: pid1 /usr/lib/fleurinit/fleurinit" "VM: mango up" "VM: panel up" "VM: mango still running" "VM: xwayland ok" "reboot: Power down")
 else
-	wants=("VM: pid1 /usr/lib/fleurinit/fleurinit" "VM: mango up as fleuret" "Type=wayland Active=yes" "VM: runtime dir /run/user/" "VM: wallpaper up" "VM: salut still running" "VM: shell up" "VM: network filaire" "VM: wifi card found" "VM: sound card found" "VM: battery found" "VM: profile set" "VM: launcher true" "VM: cabinet true" "VM: session menu true" "VM: capture taken" "VM: clipboard kept the text" "VM: clipboard kept the picture" "VM: clipboard panel true" "VM: tray menu true" "VM: tray menu row taken" "VM: idle lock off for the test" "VM: power: sleep true" "of a processor: still" "VM: xwayland asleep" "VM: xwayland woke for an X program" "VM: polkit agent yes" "VM: lock true" "VM: wrong password: locked true" "VM: right password: locked false" "VM: mango still running" "reboot: Power down")
+	wants=("VM: pid1 /usr/lib/fleurinit/fleurinit" "VM: mango up as fleuret" "Type=wayland Active=yes" "VM: runtime dir /run/user/" "VM: wallpaper up" "VM: salut still running" "VM: shell up" "VM: network filaire" "VM: wifi card found" "VM: sound card found" "VM: battery found" "VM: profile set" "VM: launcher true" "VM: cabinet true" "VM: session menu true" "VM: capture taken" "VM: clipboard kept the text" "VM: clipboard kept the picture" "VM: clipboard panel true" "VM: tray menu true" "VM: tray menu row taken" "VM: idle lock off for the test" "VM: power: sleep true" "of a processor: still" "VM: economy: mango draws plainly" "VM: zram swap on" "VM: time service running" "VM: held polkit in place" "VM: display scaled to 2" "VM: the shell knows the scale" "VM: display back to its own scale" "VM: screen sleeps and wakes" "VM: usb stick mounted" "VM: shell came back" "VM: after the shell died locked: locked true" "VM: xwayland asleep" "VM: xwayland woke for an X program" "VM: polkit agent yes" "VM: lock true" "VM: wrong password: locked true" "VM: right password: locked false" "VM: mango still running" "reboot: Power down")
 fi
 for want in "${wants[@]}"; do
 	grep -aq -- "$want" "$log" || { warn "missing: $want"; fail=1; }

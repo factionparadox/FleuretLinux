@@ -78,6 +78,9 @@ PanelWindow {
         }
         TextInput {
             id: query
+            // a steady cursor: a blinking one redraws the whole screen twice a
+            // second for as long as the panel is open
+            cursorDelegate: Rectangle { width: 2; color: Theme.ink; visible: parent.cursorVisible }
             anchors.horizontalCenter: parent.horizontalCenter
             y: 40
             width: parent.width - 80

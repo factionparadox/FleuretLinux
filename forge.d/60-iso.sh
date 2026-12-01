@@ -61,11 +61,11 @@ stage_iso() {
 	  KERNEL /boot/kernel
 	  APPEND initrd=/boot/initrd-live $cmd quiet loglevel=3
 	LABEL toram
-	  MENU LABEL Fleuret Linux - copied into memory
+	  MENU LABEL Fleuret Linux - run from memory
 	  KERNEL /boot/kernel
 	  APPEND initrd=/boot/initrd-live $cmd toram quiet loglevel=3
 	LABEL verbose
-	  MENU LABEL Fleuret Linux - every line of the boot
+	  MENU LABEL Fleuret Linux - a boot that tells all
 	  KERNEL /boot/kernel
 	  APPEND initrd=/boot/initrd-live $cmd testiso rootdelay=5
 	EOF

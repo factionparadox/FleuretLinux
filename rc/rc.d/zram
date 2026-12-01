@@ -1,0 +1,36 @@
+#!/bin/sh
+# PROVIDE: zram
+# REQUIRE: FILESYSTEMS udev
+# BEFORE: swap
+#
+# Swap kept compressed in memory: when memory runs short, what has not
+# been used lately is squeezed rather than written to disk, which is
+# quicker and spares the disk. Half the memory, at most 8 GB, ahead of
+# any swap on disk. Turn it off with: sysrc zram_enable=NO
+
+. /etc/rc.subr
+name=zram
+desc="Compressed swap in memory"
+rcvar=zram_enable
+start_cmd=zram_start
+stop_cmd=zram_stop
+
+zram_start() {
+	[ -e /dev/zram0 ] || modprobe -q zram || { warn "no zram in this kernel"; return 0; }
+	[ -e /sys/block/zram0/disksize ] || return 0
+	grep -q '^/dev/zram0 ' /proc/swaps && return 0
+	_kb=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)
+	_mb=$((_kb / 2048)); [ $_mb -gt 8192 ] && _mb=8192
+	echo zstd > /sys/block/zram0/comp_algorithm 2>/dev/null
+	echo "${_mb}M" > /sys/block/zram0/disksize || return 0
+	mkswap -q /dev/zram0 && swapon -p 100 /dev/zram0
+}
+
+zram_stop() {
+	grep -q '^/dev/zram0 ' /proc/swaps && swapoff /dev/zram0
+	[ -e /sys/block/zram0/reset ] && echo 1 > /sys/block/zram0/reset
+	return 0
+}
+
+load_rc_config $name
+run_rc_command "$1"

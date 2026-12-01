@@ -1,0 +1,18 @@
+description="Turns outputs off and on again without unplugging them from the compositor"
+url="https://sr.ht/~leon_plickat/wlopm"
+packager="Fleuret Linux"
+maintainer="Leon Henrik Plickat"
+
+name=wlopm
+version=1.0.0
+release=1
+source=(https://git.sr.ht/~leon_plickat/wlopm/archive/v$version.tar.gz)
+makedepends=(wayland)
+run=(wayland)
+
+build() {
+	cd wlopm-$version
+	make PREFIX=/usr
+	install -d $PKG/usr/share/bash-completion/completions
+	make PREFIX=/usr DESTDIR=$PKG install
+}

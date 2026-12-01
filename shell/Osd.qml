@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// A word and a gauge at the foot of the screen for a moment, when the
+// volume or the backlight is changed from the keyboard.
+import Quickshell
+import Quickshell.Wayland
+import QtQuick
+
+PanelWindow {
+    id: win
+    visible: false
+    anchors.bottom: true
+    margins.bottom: 70
+    implicitWidth: 380
+    implicitHeight: 116
+    exclusionMode: ExclusionMode.Ignore
+    color: "transparent"
+    mask: Region {}                      // nothing here takes a click
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.namespace: "fleuret-osd"
+
+    readonly property bool sound: Session.osd === "sound"
+    Connections {
+        target: Session
+        function onOsdTickChanged() { win.visible = true; away.restart() }
+    }
+    Timer { id: away; interval: 1600; onTriggered: win.visible = false }
+
+    Cabinet {
+        anchors.fill: parent
+        crest: false
+        Label {
+            x: 14; y: 8
+            text: win.sound ? (Sound.muted ? "Son coupé" : "Son") : "Lumière"
+            size: 16
+            font.italic: true
+        }
+        Label {
+            anchors.right: parent.right; anchors.rightMargin: 14; y: 6
+            text: Math.round((win.sound ? Sound.volume : Light.level) * 100)
+            size: 19
+            style: Text.Raised; styleColor: Theme.cut
+        }
+        Gauge {
+            x: 6; y: 30
+            width: parent.width - 12
+            live: false
+            value: win.sound ? (Sound.muted ? 0 : Sound.volume) : Light.level
+        }
+    }
+}

@@ -86,7 +86,7 @@ Variants {
                         smooth: true
                         mipmap: true
                     }
-                    MouseArea { anchors.fill: parent; onClicked: Session.launcher = !Session.launcher }
+                    MouseArea { anchors.fill: parent; onClicked: Session.only("launcher") }
                 }
                 Tags {
                     monitor: bar.screen
@@ -108,8 +108,29 @@ Variants {
                     color: Theme.inkSoft
                 }
             }
-            Status {
-                anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter; verticalCenterOffset: 4 }
+            // the right end: the tray, the readings (a click opens the
+            // cabinet), and the shell that opens the session menu
+            Row {
+                anchors { right: parent.right; rightMargin: 10; top: parent.top; topMargin: band.inlay + 2 }
+                height: parent.height - band.inlay - 7
+                spacing: 10
+                Tray { height: parent.height }
+                Item {
+                    width: status.width
+                    height: parent.height
+                    Status { id: status; anchors.verticalCenter: parent.verticalCenter }
+                    MouseArea { anchors.fill: parent; onClicked: Session.only("cabinet") }
+                }
+                Item {
+                    width: 36
+                    height: parent.height
+                    Image {
+                        anchors.centerIn: parent
+                        width: 36; height: 32
+                        source: Theme.art + "coquille-" + Theme.name + ".png"
+                    }
+                    MouseArea { anchors.fill: parent; onClicked: Session.only("leaving") }
+                }
             }
         }
 
@@ -118,7 +139,7 @@ Variants {
             x: 124
             y: band.height - 3
             width: Math.max(0, Math.floor((clock.x + 10 - x) / bar.lace) * bar.lace)
-            height: 26
+            height: 28
             fillMode: Image.TileHorizontally
             horizontalAlignment: Image.AlignLeft
             source: Theme.art + "dentelle-" + Theme.name + ".png"
@@ -127,7 +148,7 @@ Variants {
             x: bar.width - 124 - width
             y: band.height - 3
             width: Math.max(0, Math.floor((bar.width - 124 - (clock.x + clock.width - 10)) / bar.lace) * bar.lace)
-            height: 26
+            height: 28
             fillMode: Image.TileHorizontally
             horizontalAlignment: Image.AlignRight
             source: Theme.art + "dentelle-" + Theme.name + ".png"
@@ -135,18 +156,19 @@ Variants {
         // the brackets
         Image {
             y: band.height - 2
-            width: 132
-            height: 42
+            width: 136
+            height: 50
             source: Theme.art + "bracket-" + Theme.name + ".png"
         }
         Image {
             x: bar.width - width
             y: band.height - 2
-            width: 132
-            height: 42
+            width: 136
+            height: 50
             mirror: true
             source: Theme.art + "bracket-" + Theme.name + ".png"
         }
+        IdleInhibitor { window: bar; enabled: Session.awake }
         Clock {
             id: clock
             bandHeight: band.height

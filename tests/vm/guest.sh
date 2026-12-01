@@ -26,7 +26,7 @@ if waitfor 'ls "$XDG_RUNTIME_DIR"/wayland-*.lock >/dev/null 2>&1' 120 && kill -0
 	qs=$!
 	if waitfor 'grep -q FLEURET-PANEL-UP /tmp/qs.log' 180; then say "panel up"; else say "panel FAILED"; fi
 	sleep 20                      # let the software renderer finish the frame
-	echo "VM-SCREENSHOT-NOW"
+	echo "VM-SHOT panel"
 	sleep 30
 	kill -0 $mango 2>/dev/null && say "mango still running"
 	kill $qs $mango 2>/dev/null

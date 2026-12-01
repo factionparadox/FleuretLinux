@@ -42,7 +42,7 @@ mt7922-firmware mt7925-firmware btusb-firmware btmtk-firmware rtw89-firmware
 ath12k-firmware qca-firmware"
 
 PKGS_DESKTOP="networkmanager network-manager-applet wpa-supplicant bluez
-blueman pipewire alsa-utils polkit polkit-gnome udisks2 gvfs upower
+blueman pipewire alsa-utils polkit udisks2 gvfs upower
 power-profiles-daemon acpid xdg-desktop-portal xdg-desktop-portal-gtk
 xdg-user-dirs xdg-utils gtk3 gtk4 libadwaita adwaita-icon-theme
 papirus-icon-theme hicolor-icon-theme noto-fonts noto-fonts-emoji

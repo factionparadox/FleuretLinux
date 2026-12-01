@@ -3,6 +3,7 @@
 linux-headers
 fleurinit
 elogind
+polkit
 piquet
 fleuret-rc
 font-eb-garamond

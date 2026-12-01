@@ -105,24 +105,33 @@ def shell_set():
         defs = DEFS + cp.pattern_def("damas", None, 96, tile) + cubes_def("cubes", name) + cubes_def("cubes-l", name, 1.5)
         fill = "url(#damas)"
         # the bar
-        both("dentelle-" + name, 32, 26, f'<g transform="translate(0,2)">{cp.frieze(32, style)}</g>')
-        both("apron-" + name, 500, 58,
+        both("dentelle-" + name, 32, 28, f'<g transform="translate(0,2)">{cp.frieze(32, style)}</g>')
+        both("apron-" + name, 500, 64,
              f'<g transform="translate(100,0)">{cp.apron(300, 22, style, inner=fill)}</g>', defs)
-        both("bracket-" + name, 132, 42, cp.bracket(style))
+        both("bracket-" + name, 136, 50, cp.bracket(style))
         both("medaillon-" + name, 38, 34,
              f'<g transform="translate(19,16)">{cp.medallion(34, 28, style, inner=ground)}</g>')
         both("fleuron-" + name, 26, 14, f'<g transform="translate(13,6)">{cp.fleuron(style)}</g>')
         # panels
-        both("flourish-" + name, 360, 30, f'<g transform="translate(180,12)">{cp.flourish(360, style)}</g>')
-        both("crest-" + name, 124, 48, f'<g transform="translate(62,31)">{cp.crest(30, style)}</g>')
+        both("flourish-" + name, 360, 32, f'<g transform="translate(180,14)">{cp.flourish(360, style)}</g>')
+        both("crest-" + name, 136, 56, f'<g transform="translate(68,40)">{cp.crest(30, style)}</g>')
         both("coin-" + name, 104, 104, f'<g transform="translate(4,4)">{kit.relief(cp.corner(96, style))}</g>')
+        # small parts: the shell that is every handle and the session's
+        # button, and a push button in its two states (off: wood; on: the
+        # ground, with a rose)
+        both("coquille-" + name, 36, 32, f'<g transform="translate(18,25)">{kit.relief(kit.coquille(0, 0, 15, style, ribs=9))}</g>')
+        for state, inner in (("off", woods["mid"]), ("on", ground)):
+            rose = kit.relief(kit.rose_full(20, 16, 7, style, seed=2) + kit.leaf(27, 18, 8, 20, 0.34, style)
+                              + kit.leaf(13, 18, 8, 160, 0.34, style)) if state == "on" else ""
+            both(f"bouton-{state}-" + name, 164, 46,
+                 f'<g transform="translate(8,7)">{cp.plaque(148, 30, style, inner=inner, u=0.62)}{rose}</g>')
         # cut in nine and stretched, so its ground is one plain wood; the
         # marquetry and the damask are laid inside it by the shell
         both("plaque-" + name, 184, 124,
              f'<g transform="translate(12,12)">{cp.plaque(160, 100, style, inner=woods["mid"])}</g>')
-        both("launcher-" + name, 600, 740,
-             f'<g transform="translate(46,96)">'
-             f'{cp.panel(500, 570, style, inner=fill, crest_sc=74, u=1.9, band="url(#cubes-l)", bw=30, woods=woods, shadow=True)}</g>',
+        both("launcher-" + name, 600, 760,
+             f'<g transform="translate(46,116)">'
+             f'{cp.panel(500, 570, style, inner=fill, crest_sc=74, u=1.9, band="url(#cubes-l)", bw=30, woods=woods, shadow=True, life=True)}</g>',
              defs)
 
 

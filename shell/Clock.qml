@@ -10,14 +10,14 @@ Item {
     required property int bandHeight    // the bar's height
     readonly property int opening: 300  // the apron's width, without its swags
     width: 500
-    height: bandHeight - 4 + 58
+    height: bandHeight - 4 + 64
 
     SystemClock { id: clock; precision: SystemClock.Minutes }
 
     Image {
         y: root.bandHeight - 4
         width: 500
-        height: 58
+        height: 64
         source: Theme.art + "apron-" + Theme.name + ".png"
     }
     Text {

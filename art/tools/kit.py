@@ -180,23 +180,33 @@ def defs_gilt(prefix="g"):
 
 
 def _relief_filter(fid, k):
-    """Gilt bronze, not gold paint: the shape is lit from the upper left
-    as a rounded relief (its alpha, blurred, is the height map), given a
-    glint, and casts a soft shadow down and to the right. k scales it
-    for bigger carving."""
+    """Gilt bronze, not gold paint. The height map is the shape's alpha
+    weighted by its own lightness, so every line drawn darker on a piece
+    (a leaf's vein, the groove between two ribs of a shell) is a groove
+    in the metal, and a fine noise mats the surface the way chased gilt
+    is matted. That relief is lit from the upper left, given a glint,
+    and throws a soft shadow down and to the right. k scales it for
+    bigger carving."""
     return f"""
   <filter id="{fid}" x="-20%" y="-60%" width="140%" height="230%" color-interpolation-filters="sRGB">
-    <feGaussianBlur in="SourceAlpha" stdDeviation="{fmt(1.1 * k)}" result="bump"/>
-    <feDiffuseLighting in="bump" surfaceScale="{fmt(4 * k)}" diffuseConstant="1.05" lighting-color="#FFFFFF" result="diff">
-      <feDistantLight azimuth="225" elevation="52"/></feDiffuseLighting>
-    <feComposite in="SourceGraphic" in2="diff" operator="arithmetic" k1="0.85" k2="0.32" k3="0" k4="0" result="lit"/>
-    <feSpecularLighting in="bump" surfaceScale="{fmt(4 * k)}" specularConstant="0.5" specularExponent="22" lighting-color="#FFF4CC" result="spec">
-      <feDistantLight azimuth="225" elevation="52"/></feSpecularLighting>
+    <feColorMatrix in="SourceGraphic" type="matrix"
+      values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0.33 0.5 0.17 0 0" result="lum"/>
+    <feComposite in="lum" in2="SourceAlpha" operator="in" result="h0"/>
+    <feComposite in="h0" in2="SourceAlpha" operator="arithmetic" k1="0" k2="0.75" k3="0.25" k4="0" result="h1"/>
+    <feTurbulence type="fractalNoise" baseFrequency="{fmt(1.1 / k)}" numOctaves="2" seed="5" result="noise"/>
+    <feColorMatrix in="noise" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0.22 0 0 0 0" result="pits"/>
+    <feComposite in="h1" in2="pits" operator="arithmetic" k1="-1" k2="1" k3="0" k4="0" result="h2"/>
+    <feGaussianBlur in="h2" stdDeviation="{fmt(0.75 * k)}" result="bump"/>
+    <feDiffuseLighting in="bump" surfaceScale="{fmt(5.5 * k)}" diffuseConstant="1.1" lighting-color="#FFFFFF" result="diff">
+      <feDistantLight azimuth="225" elevation="50"/></feDiffuseLighting>
+    <feComposite in="SourceGraphic" in2="diff" operator="arithmetic" k1="0.9" k2="0.3" k3="0" k4="0" result="lit"/>
+    <feSpecularLighting in="bump" surfaceScale="{fmt(5.5 * k)}" specularConstant="0.6" specularExponent="24" lighting-color="#FFF4CC" result="spec">
+      <feDistantLight azimuth="225" elevation="50"/></feSpecularLighting>
     <feComposite in="spec" in2="SourceAlpha" operator="in" result="specIn"/>
     <feComposite in="lit" in2="SourceAlpha" operator="in" result="litIn"/>
-    <feGaussianBlur in="SourceAlpha" stdDeviation="{fmt(1.7 * k)}" result="sb"/>
-    <feOffset in="sb" dx="{fmt(1.4 * k)}" dy="{fmt(2.4 * k)}" result="so"/>
-    <feFlood flood-color="#150E06" flood-opacity="0.55"/><feComposite in2="so" operator="in" result="shadow"/>
+    <feGaussianBlur in="SourceAlpha" stdDeviation="{fmt(1.8 * k)}" result="sb"/>
+    <feOffset in="sb" dx="{fmt(1.5 * k)}" dy="{fmt(2.6 * k)}" result="so"/>
+    <feFlood flood-color="#150E06" flood-opacity="0.6"/><feComposite in2="so" operator="in" result="shadow"/>
     <feMerge><feMergeNode in="shadow"/><feMergeNode in="litIn"/><feMergeNode in="specIn"/></feMerge>
   </filter>"""
 
@@ -210,6 +220,21 @@ def defs_relief():
     <feGaussianBlur in="SourceAlpha" stdDeviation="3.2" result="sb"/><feOffset in="sb" dx="2.4" dy="4.2" result="so"/>
     <feFlood flood-color="#150E06" flood-opacity="0.5"/><feComposite in2="so" operator="in" result="shadow"/>
     <feMerge><feMergeNode in="shadow"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>"""
+    # veneer: the grain of the wood, laid over a tile (it repeats with it)
+    out += """
+  <filter id="grain" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency="0.04 0.9" numOctaves="3" seed="11" stitchTiles="stitch" result="n"/>
+    <feColorMatrix in="n" type="matrix" values="0 0 0 0 0.16  0 0 0 0 0.09  0 0 0 0 0.03  0.9 0 0 0 -0.28" result="g"/>
+    <feComposite in="g" in2="SourceAlpha" operator="in" result="gi"/>
+    <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="gi"/></feMerge>
+  </filter>
+  <filter id="silk" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
+    <feGaussianBlur in="SourceAlpha" stdDeviation="0.6" result="b"/>
+    <feDiffuseLighting in="b" surfaceScale="0.55" diffuseConstant="1.0" lighting-color="#FFFFFF" result="d">
+      <feDistantLight azimuth="225" elevation="66"/></feDiffuseLighting>
+    <feComposite in="SourceGraphic" in2="d" operator="arithmetic" k1="0.5" k2="0.55" k3="0" k4="0" result="lit"/>
+    <feComposite in="lit" in2="SourceAlpha" operator="in"/>
   </filter>"""
     for n in (2, 4, 8, 14):
         out += (f'\n  <filter id="flou-{n}" x="-30%" y="-30%" width="160%" height="160%">'
@@ -724,3 +749,164 @@ def svg(width, height, body, defs="", bg=None, view=None):
     return (f'<svg xmlns="http://www.w3.org/2000/svg" '
             f'xmlns:xlink="http://www.w3.org/1999/xlink" width="{fmt(width)}" height="{fmt(height)}" '
             f'viewBox="{view}">\n<defs>{defs}\n</defs>\n{bgrect}\n{body}\n</svg>\n')
+
+
+# --------------------------------------------------------------------------
+# shells and living things
+# --------------------------------------------------------------------------
+
+def recolour(piece, fill, line, opacity=None):
+    """A gilt piece again in another material: every gold fill becomes
+    `fill` and every outline `line`. For inlay and for woven figures."""
+    piece = re.sub(r'fill="url\(#[^"]+\)"', f'fill="{fill}"', piece)
+    piece = re.sub(r'stroke="#[0-9A-Fa-f]{6}"', f'stroke="{line}"', piece)
+    return piece
+
+
+def coquille(cx, cy, r, style="gilt", prefix="g", ribs=11, spread=156, turn=0.0):
+    """A scallop shell, hinge at (cx, cy), fanning upward: fluted ribs
+    that each end in a rounded lobe, so the rim is scalloped; a groove
+    between every two; growth rings across; an ear either side of the
+    hinge. In relief each rib catches the light along its crest."""
+    dark = G["or_sombre"] if style == "garde" else C["or_sombre"]
+    out = []
+    a0 = math.radians(-90 - spread / 2 + turn)
+    step = math.radians(spread) / ribs
+
+    def reach(a):       # longer in the middle, like a real valve
+        u = (a - math.radians(-90 + turn)) / math.radians(spread / 2)
+        return r * (1.0 - 0.2 * u * u)
+
+    for side in (-1, 1):
+        ex, ey = cx + side * r * 0.36, cy - r * 0.02
+        out.append(f'<path d="M{pt(cx, cy + r * 0.05)} L{pt(ex, ey + r * 0.07)} L{pt(ex - side * r * 0.03, ey - r * 0.13)} '
+                   f'L{pt(cx + side * r * 0.1, cy - r * 0.2)} Z" {ink(style, prefix, 0.7)}/>')
+    for i in range(ribs):
+        a1, a2 = a0 + i * step, a0 + (i + 1) * step
+        am = (a1 + a2) / 2
+        r1, r2, rm = reach(a1), reach(a2), reach(am) * 1.07
+        p1 = (cx + math.cos(a1) * r1, cy + math.sin(a1) * r1)
+        p2 = (cx + math.cos(a2) * r2, cy + math.sin(a2) * r2)
+        pm = (cx + math.cos(am) * rm * 1.06, cy + math.sin(am) * rm * 1.06)
+        out.append(f'<path d="M{pt(cx, cy)} L{pt(*p1)} Q{pt(*pm)} {pt(*p2)} Z" {ink(style, prefix, 0.6)}/>')
+        crest = (cx + math.cos(am) * rm * 0.96, cy + math.sin(am) * rm * 0.96)
+        base = (cx + math.cos(am) * r * 0.2, cy + math.sin(am) * r * 0.2)
+        out.append(f'<path d="M{pt(*base)} L{pt(*crest)}" stroke="#FFF6D6" stroke-width="{fmt(r * 0.05)}" '
+                   f'stroke-linecap="round" opacity="0.8"/>')
+        out.append(f'<path d="M{pt(cx, cy)} L{pt(*p1)}" stroke="{dark}" stroke-width="{fmt(r * 0.035)}" opacity="0.9"/>')
+    for f in (0.5, 0.74):
+        pts = [(cx + math.cos(a0 + j * step / 2) * reach(a0 + j * step / 2) * f,
+                cy + math.sin(a0 + j * step / 2) * reach(a0 + j * step / 2) * f) for j in range(ribs * 2 + 1)]
+        out.append(f'<path d="{catmull(pts)}" fill="none" stroke="{dark}" stroke-width="{fmt(r * 0.022)}" opacity="0.55"/>')
+    out.append(f'<ellipse cx="{fmt(cx)}" cy="{fmt(cy + r * 0.02)}" rx="{fmt(r * 0.17)}" ry="{fmt(r * 0.1)}" {ink(style, prefix, 0.7)}/>')
+    return "\n".join(out)
+
+
+def rose_full(cx, cy, r, style="gilt", prefix="g", seed=1):
+    """A rose seen from the front, fully open: three rings of petals
+    overlapping like tiles, and the heart still rolled."""
+    import random
+    rnd = random.Random(seed)
+    out = []
+    for ring, (n, rr, pr) in enumerate(((6, 0.72, 0.5), (5, 0.44, 0.4), (4, 0.2, 0.3))):
+        off = rnd.uniform(0, 6.28)
+        for i in range(n):
+            a = off + i * 2 * math.pi / n
+            px, py = cx + math.cos(a) * r * rr, cy + math.sin(a) * r * rr
+            out.append(f'<ellipse cx="{fmt(px)}" cy="{fmt(py)}" rx="{fmt(r * pr)}" ry="{fmt(r * pr * 0.8)}" '
+                       f'transform="rotate({fmt(math.degrees(a) + 90)} {fmt(px)} {fmt(py)})" {ink(style, prefix, 0.6)}/>')
+    out.append(rose(cx, cy, r * 0.24, style, prefix))
+    return "\n".join(out)
+
+
+def bud(x, y, length, angle, style="gilt", prefix="g"):
+    """A closed bud on its calyx."""
+    a = math.radians(angle)
+    tx, ty = x + math.cos(a) * length * 0.55, y + math.sin(a) * length * 0.55
+    return (leaf(x, y, length * 0.55, angle - 28, 0.3, style, prefix) + leaf(x, y, length * 0.55, angle + 28, 0.3, style, prefix)
+            + f'<ellipse cx="{fmt(tx)}" cy="{fmt(ty)}" rx="{fmt(length * 0.3)}" ry="{fmt(length * 0.19)}" '
+              f'transform="rotate({fmt(angle)} {fmt(tx)} {fmt(ty)})" {ink(style, prefix, 0.6)}/>')
+
+
+def spray(x, y, length, angle, style="gilt", prefix="g", bend=0.5, seed=1, bloom=True, leaves=7, scale=1.0):
+    """A flowering branch from (x, y): a stem that bends as it goes,
+    leaves to either side, a bud or two, and an open rose at the tip."""
+    import random
+    rnd = random.Random(seed)
+    a = math.radians(angle)
+    pts, px, py = [(x, y)], x, y
+    n = 30
+    for i in range(n):
+        a += bend * 2.0 / n
+        px += math.cos(a) * length / n
+        py += math.sin(a) * length / n
+        pts.append((px, py))
+    out = [f'<path d="{ribbon(pts, taper(len(pts), length * 0.016, length * 0.02, length * 0.006))}" {ink(style, prefix, 0.5)}/>']
+    for k in range(leaves):
+        i = int((k + 0.6) / leaves * n * 0.9)
+        qx, qy = pts[i]
+        ta = math.degrees(math.atan2(pts[i + 1][1] - qy, pts[i + 1][0] - qx))
+        side = 1 if k % 2 else -1
+        size = length * rnd.uniform(0.15, 0.22) * (1 - 0.3 * k / leaves) * scale
+        if k % 4 == 2 and length > 30:
+            out.append(bud(qx, qy, size * 1.1, ta + side * 52, style, prefix))
+        else:
+            out.append(leaf(qx, qy, size, ta + side * rnd.uniform(38, 60), 0.34, style, prefix, lobes=0))
+    if bloom:
+        out.append(rose_full(px, py, length * 0.13 * scale, style, prefix, seed))
+    else:
+        out.append(bud(px, py, length * 0.16 * scale, math.degrees(a), style, prefix))
+    return "\n".join(out)
+
+
+def palm(x, y, length, angle, style="gilt", prefix="g", bend=0.4, n=11):
+    """A palm frond: a curving rib with a row of narrow leaflets either
+    side, longest in the middle. Two of them cross under a shell."""
+    a = math.radians(angle)
+    out, px, py = [], x, y
+    pts = [(x, y)]
+    steps = 24
+    for i in range(steps):
+        a += bend * 1.6 / steps
+        px += math.cos(a) * length / steps
+        py += math.sin(a) * length / steps
+        pts.append((px, py))
+    for k in range(1, n + 1):
+        i = int(k / (n + 1) * steps)
+        qx, qy = pts[i]
+        ta = math.degrees(math.atan2(pts[i + 1][1] - qy, pts[i + 1][0] - qx))
+        size = length * 0.3 * math.sin(math.pi * (k / (n + 1)) ** 0.8) + length * 0.06
+        for side in (-1, 1):
+            out.append(leaf(qx, qy, size, ta + side * 48, 0.2, style, prefix))
+    out.append(leaf(px, py, length * 0.14, math.degrees(a), 0.22, style, prefix))
+    out.append(f'<path d="{ribbon(pts, taper(len(pts), length * 0.022, length * 0.02, length * 0.006))}" {ink(style, prefix, 0.5)}/>')
+    return "\n".join(out)
+
+
+def bird(x, y, size, style="gilt", prefix="g", flip=False):
+    """A small songbird perched at (x, y), head turned, tail feathers
+    fanned; `size` is its length from bill to tail."""
+    dark = G["or_sombre"] if style == "garde" else C["or_sombre"]
+    s = size / 44.0
+    i6, i5 = ink(style, prefix, 0.6), ink(style, prefix, 0.5)
+    body = "".join('<path d="M2,0 C%s,%s %s,%s %s,%s C%s,%s %s,%s 0,3 Z" %s/>' % (8, 1 + k, 16, 5 + 3 * k, 22 + k, 9 + 5 * k, 15, 8 + 3 * k, 7, 5 + k, i5)
+                   for k in (2, 1, 0))                                                               # tail feathers
+    body += ('<path d="M3,-1 C1,-11 -12,-14 -19,-8 C-25,-2 -22,8 -12,9 C-4,10 4,6 3,-1 Z" %s/>' % i6    # body
+             + '<path d="M-15,-9 C-21,-13 -22,-22 -15,-24 C-9,-25 -5,-19 -8,-13 C-10,-10 -12,-9 -15,-9 Z" %s/>' % i6   # head
+             + '<path d="M-20,-20 L-26,-18.5 L-20,-17 Z" %s/>' % i5                                    # bill
+             + '<path d="M-14,-4 C-8,-10 1,-7 6,2 C0,6 -9,5 -14,-4 Z" %s/>' % i6                        # wing
+             + f'<path d="M-10,-3 C-6,-5 -1,-3 3,1 M-8,0 C-5,-1 -2,0 1,3 M-6,3 C-4,2 -2,3 -1,4" fill="none" stroke="{dark}" stroke-width="0.6"/>'
+             + f'<circle cx="-16" cy="-19.5" r="1" fill="{dark}"/>'
+             + f'<path d="M-11,9 l-1,5 l-2,1 M-11,14 l2,1 M-6,9 l0,5 l-2,1 M-6,14 l2,1" fill="none" stroke="{dark}" stroke-width="0.8"/>')
+    return f'<g transform="translate({fmt(x)},{fmt(y - 15 * s)}) scale({fmt(-s if flip else s)},{fmt(s)})">{body}</g>'
+
+
+def butterfly(x, y, size, style="gilt", prefix="g", angle=0):
+    s = size / 20.0
+    dark = G["or_sombre"] if style == "garde" else C["or_sombre"]
+    wing = ('<path d="M0,0 C4,-10 13,-11 12,-3 C11,1 6,2 0,0 Z" %s/>' % ink(style, prefix, 0.5)
+            + '<path d="M0,0 C5,2 10,5 7,9 C4,10 1,5 0,0 Z" %s/>' % ink(style, prefix, 0.5))
+    return (f'<g transform="translate({fmt(x)},{fmt(y)}) rotate({fmt(angle)}) scale({fmt(s)})">{wing}'
+            f'<g transform="scale(-1,1)">{wing}</g>'
+            f'<ellipse rx="1" ry="5" fill="{dark}"/><path d="M0,-4 C-2,-8 -4,-9 -5,-10 M0,-4 C2,-8 4,-9 5,-10" fill="none" stroke="{dark}" stroke-width="0.5"/></g>')
+

@@ -19,7 +19,9 @@ H=$(getent passwd $U | cut -d: -f6)
 uid=$(id -u $U 2>/dev/null)
 sid=$(loginctl list-sessions --no-legend 2>/dev/null | awk -v u=$U '$3 == u { print $1; exit }')
 if [ -n "$sid" ]; then
-	say "session $(loginctl show-session "$sid" -p Type -p Seat -p TTY -p Active -p State 2>/dev/null | tr '\n' ' ')"
+	# the compositor tells elogind it is a Wayland session once it has the seat
+	waitfor 'loginctl show-session "$sid" -p Type 2>/dev/null | grep -q wayland' 60
+	say "session $(loginctl show-session "$sid" -p Seat -p TTY -p Type -p Active -p State 2>/dev/null | tr '\n' ' ')"
 else
 	say "session NONE ($(loginctl list-sessions --no-legend 2>&1 | tr '\n' ';'))"
 fi
@@ -28,24 +30,41 @@ waitfor 'pgrep -u $U -x swaybg >/dev/null 2>&1' 120 && say "wallpaper up" || say
 waitfor 'pgrep -u $U -f /usr/bin/salut >/dev/null 2>&1' 120 && say "salut up" || say "salut FAILED"
 say "theme $(cat $H/.config/fleuret/theme 2>/dev/null || echo '(default)')"
 
-# the shell: it is up, the launcher opens, the lock holds against a wrong
-# password and lifts for the right one. The host types for us: it sends
-# the keys named on each VM-KEYS line.
+# the shell: it is up; the cabinet, the launcher and the session menu
+# open; the polkit agent registered; the lock holds against a wrong
+# password and lifts for the right one; then the same round in the other
+# dress. The host types and takes the pictures for us: it sends the keys
+# named on each VM-KEYS line and saves the screen at each VM-SHOT.
 Q() { su $U -c "XDG_RUNTIME_DIR=/run/user/$uid WAYLAND_DISPLAY=wayland-0 fleuret-shell ipc $*" 2>/dev/null | tail -n 1; }
 waitfor 'pgrep -u $U -x qs >/dev/null 2>&1' 120 && say "shell up" || say "shell FAILED"
 sleep ${VM_SETTLE:-60}              # let the software renderer draw it all
-echo "VM-SCREENSHOT-NOW"
-sleep 15
-Q launcher open; sleep 5
-say "launcher $(Q launcher isOpen)"
-Q launcher close
+note() { su $U -c "XDG_RUNTIME_DIR=/run/user/$uid DBUS_SESSION_BUS_ADDRESS='$BUS' gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications --method org.freedesktop.Notifications.Notify Salut 0 '' Bienvenue 'Fleuret is ready.' '[]' '{}' 60000" >/dev/null 2>&1; }
+BUS=$(tr '\0' '\n' < /proc/$(pgrep -u $U -x mango)/environ | sed -n 's/^DBUS_SESSION_BUS_ADDRESS=//p')
+shot() { echo "VM-SHOT $1"; sleep 8; }
+tour() {        # the same round in each dress
+	note; sleep 6; shot "$1-desktop"
+	Q cabinet toggle; sleep 8; shot "$1-cabinet"; [ "$1" = cour ] && say "cabinet $(Q cabinet isOpen)"; Q cabinet toggle
+	Q launcher open; sleep 7; shot "$1-launcher"; [ "$1" = cour ] && say "launcher $(Q launcher isOpen)"; Q launcher close
+	Q session toggle; sleep 7; shot "$1-session"; [ "$1" = cour ] && say "session menu $(Q session isOpen)"; Q session toggle
+	Q sound up; Q light up
+}
 echo "$U:lys1715" | chpasswd -c SHA512
+tour cour
+grep -q "failed to register listener" $H/.cache/fleuret/session.log && say "polkit agent NO" || say "polkit agent yes"
 Q lock lock; sleep 10
 say "lock $(Q lock isLocked)"
 echo "VM-KEYS x ret"; sleep 30
 say "wrong password: locked $(Q lock isLocked)"
-echo "VM-KEYS l y s 1 7 1 5 ret"; sleep 30
+echo "VM-KEYS l y s 1"; sleep 6; shot cour-lock
+echo "VM-KEYS 7 1 5 ret"; sleep 30
 say "right password: locked $(Q lock isLocked)"
+if [ -z "${VM_QUICK:-}" ]; then
+	su $U -c "fleuret-theme garde" >/dev/null 2>&1; sleep 8
+	tour garde
+	Q lock lock; sleep 10; echo "VM-KEYS l y s"; sleep 6; shot garde-lock
+	echo "VM-KEYS 1 7 1 5 ret"; sleep 30
+	say "garde: locked $(Q lock isLocked)"
+fi
 pgrep -u $U -x mango >/dev/null && say "mango still running"
 say "running: $(ps -u $U -o comm= | sort -u | tr '\n' ' ')"
 L=$H/.cache/fleuret/session.log

@@ -1,0 +1,25 @@
+description="polkit, built to find sessions through elogind (NuTyX's asks libsystemd, which cannot under FleurInit)"
+url="https://github.com/polkit-org/polkit"
+packager="Fleuret Linux"
+maintainer="The polkit developers"
+
+# Same version as NuTyX's, a later release. With NuTyX's build nothing
+# that asks "is this user sitting at the machine?" gets an answer: no
+# polkit agent can register, and NetworkManager and udisks refuse.
+name=polkit
+version=128
+release=2
+source=(https://github.com/polkit-org/polkit/archive/$version/polkit-$version.tar.gz)
+makedepends=(meson ninja glib duktape expat pam elogind gobject-introspection python-setuptools)
+run=(duktape expat pam elogind)
+
+build() {
+	cd polkit-$version
+	meson setup build --prefix=/usr --libexecdir=/usr/lib --sysconfdir=/etc --buildtype=release \
+		-Dsession_tracking=elogind \
+		-Dsystemdsystemunitdir=/usr/lib/systemd/system \
+		-Dauthfw=pam -Dos_type=lfs \
+		-Dman=false -Dtests=false -Dexamples=false -Dgtk_doc=false
+	ninja -C build
+	DESTDIR=$PKG ninja -C build install
+}

@@ -87,15 +87,26 @@ mounts standing proud of all of it.
   upper left as rounded relief, with a glint, and each throws a soft
   shadow down and to the right. This is done once, in the art kit
   (`kit.relief`), so every piece is lit the same way.
+* **Chasing.** The relief follows what is drawn on each piece: a darker
+  line is a groove, so shells are fluted, leaves veined and roses cut
+  petal by petal, and a fine grain mats the gilt.
+* **Shells and living things.** The scallop is the shell's signature
+  after the lily: it crowns every frame between two crossed palms, hangs
+  from the bar's apron and from every joint of its lace, turns the
+  bar's ends, and is the handle of every gauge. Roses end the scrolls
+  and fill the swags; a flowering branch climbs each side of the
+  launcher; a bird sits on its crest and a butterfly has found the
+  flowers.
 * **Marquetry.** Parquetry in tumbling blocks (three veneers, so the flat
   band reads as little steps) runs along the top of the bar and borders
   the launcher, the notifications and the lock screen's tablets; a
   trellis with flowers borders the lock screen. Cour is tulipwood,
-  kingwood and satinwood. Garde is Boulle work: brass on ebony and red
+  kingwood and satinwood, each with its grain. Garde is Boulle work: brass on ebony and red
   tortoiseshell.
 * **Stringing.** Wherever marquetry meets a ground there are two fillets,
   ebony and boxwood.
-* **Grounds** are damask (palmettes in an ogival lattice, with no lily
+* **Grounds** are damask, woven: the figure is satin standing a thread
+  proud of a twill ground (palmettes in an ogival lattice, with no lily
   in it: this covers whole panels, and the lily is kept for where it
   means something). They sit below the marquetry, in its shadow.
 * **Lettering** is EB Garamond throughout; the hour is cut into the
@@ -164,6 +175,13 @@ session starts whatever is in `autostart.d`.
   udevd, tmpfiles, sysusers), in the Devuan way. Its PID-1 entry points
   are excluded by `pkgadd.conf`.
 * elogind for seats and sessions; `pam_systemd` becomes `pam_elogind`.
+* polkit is rebuilt (`salle/polkit`) to find sessions through elogind.
+  NuTyX's asks libsystemd, which reads systemd's cgroup names; under
+  FleurInit there are none, so it could never tell who was sitting at
+  the machine, and no agent could register. Quickshell carries a small
+  patch for the same reason (it takes the session from
+  `XDG_SESSION_ID`). A NuTyX update of polkit would undo this; the port
+  has the same version and a later release.
 * The kernel is NuTyX's default. The userspace kernel headers are ours
   (`linux-headers`), matched to that kernel; they live in
   `/usr/lib/linux-headers` with links from `/usr/include`, and a pkgadd

@@ -105,11 +105,17 @@ is one file.
 
 | | |
 |---|---|
-| the bar | parquetry, damask and gilt lace, with a carved bracket at each end. The lily opens the launcher; MangoWM's tags in Roman numerals; the window's title; the hour and date in the cartouche; network, sound and battery when there is something to read |
-| `Super`+`Space` | the launcher: type, `Up`/`Down`, `Enter`. The session's own actions (lock, change dress, log out, restart, power off) are at the end of the list |
-| `Super`+`L` | the lock screen. One lily for each character typed |
+| the bar | the lily opens the launcher; MangoWM's tags in Roman numerals; the window's title; the hour and date in the cartouche; the tray; network, sound and battery readings (a click opens the cabinet); the shell at the end opens the session menu |
+| `Super`+`Space` | the launcher: type, `Up`/`Down`, `Enter`. A sum typed there is worked out. The session's own actions are at the end of the list |
+| `Super`+`D` | the cabinet: volume, microphone and backlight; Wi-Fi, Bluetooth, silence and keep-awake switches; battery and power profile; what is playing; networks in range (with the key, for a new one); the calendar; processor, memory and disk; recent notifications |
+| `Super`+`Escape` | the session menu: lock, sleep, log out, restart, power off |
+| `Super`+`L` | the lock screen. One lily for each character typed. An unattended screen locks itself after five minutes |
 | `Super`+`T` | the other dress, everywhere at once |
-| `fleuret-shell launcher`, `fleuret-shell lock` | the same from a terminal or a script |
+| volume, brightness and media keys | change them, with a gauge on the screen |
+| `fleuret-shell launcher`, `cabinet`, `session`, `lock`, `sound up`, `light down`, `music next` ... | the same from a terminal or a script |
+
+The shell is also the polkit agent (it asks for the administrator's
+password when a program needs it) and the notification server.
 
 ## How FleurInit and systemd share the house
 
@@ -190,7 +196,7 @@ Tested so far:
 * shellcheck over every script
 
 * every port built as a NuTyX package by `forge salle`: the kernel
-  headers, FleurInit, elogind 257.16, piquet, the rc scripts, wlroots
+  headers, FleurInit, elogind 257.16, polkit 128 (for elogind), piquet, the rc scripts, wlroots
   0.20.2, scenefx 0.5, mangowc 0.19.6, swaybg, CLI11, quickshell 0.3.2,
   EB Garamond, the art, both GTK themes, the desktop, the installer and
   the live hooks
@@ -203,14 +209,23 @@ Tested so far:
   MangoWM starts by itself with the wallpaper, sound and Xwayland, and
   the installer opens in the Cour theme
 
-* the shell in that same session: the bar, the launcher opened and
-  searched, a notification, both dresses switched with Super+T, and the
-  lock screen refusing a wrong password and lifting for the right one
+* the shell in that same session, in both dresses: the bar, the cabinet,
+  the launcher, the session menu, a notification, the polkit agent
+  registering, and the lock screen refusing a wrong password and
+  lifting for the right one
 
-![The Cour desktop: the cartouche bar over the installer](docs/screenshots/shell-cour.jpg)
-![The Garde desktop](docs/screenshots/shell-garde.jpg)
-![The lily launcher](docs/screenshots/shell-launcher-cour.jpg)
-![The lock screen, Garde](docs/screenshots/shell-lock-garde.jpg)
+![The Cour desktop](docs/screenshots/shell-cour.jpg)
+![The cabinet](docs/screenshots/shell-cabinet-cour.jpg)
+![The launcher](docs/screenshots/shell-launcher-cour.jpg)
+![The lock screen](docs/screenshots/shell-lock-cour.jpg)
+![The Garde launcher](docs/screenshots/shell-launcher-garde.jpg)
+![The Garde lock screen](docs/screenshots/shell-lock-garde.jpg)
+
+Written but not yet exercised (the VM has no sound card, backlight,
+battery, radio or tray program): the volume, microphone and backlight
+gauges, the Wi-Fi, Bluetooth and battery sections, the media controls
+and the tray. Not there yet: screenshots (NuTyX has no grim), a
+clipboard history, and a shell-drawn menu for tray items.
 
 Not yet run end to end:
 * the ISO (the squashfs, the live initramfs and GRUB from the medium)

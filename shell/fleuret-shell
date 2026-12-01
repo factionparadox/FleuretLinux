@@ -1,21 +1,28 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# fleuret-shell [launcher|lock|ipc ...] — the doors into Fleuret's shell.
+# fleuret-shell [COMMAND] — the doors into Fleuret's shell.
 #
 #   fleuret-shell             start the shell (the session does this)
 #   fleuret-shell launcher    open or close the launcher
+#   fleuret-shell cabinet     open or close the cabinet (settings)
+#   fleuret-shell session     the session menu: lock, sleep, leave ...
 #   fleuret-shell lock        lock the screen
+#   fleuret-shell sound up|down|mute
+#   fleuret-shell light up|down
+#   fleuret-shell music toggle|next|previous
 #   fleuret-shell ipc TARGET FUNCTION [ARG...]    any other call
 #
 # The shell is the Quickshell configuration in /usr/share/fleuret/shell,
 # unless you keep one of your own in ~/.config/quickshell/fleuret.
 conf=${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/fleuret
 [ -f "$conf/shell.qml" ] || conf=/usr/share/fleuret/shell
+call() { exec qs -p "$conf" ipc call "$@"; }
 case ${1:-} in
-	"")       exec qs -p "$conf" ;;
-	launcher) exec qs -p "$conf" ipc call launcher toggle ;;
-	lock)     exec qs -p "$conf" ipc call lock lock ;;
-	ipc)      shift; exec qs -p "$conf" ipc call "$@" ;;
-	*)        echo "usage: fleuret-shell [launcher|lock|ipc TARGET FUNCTION [ARG...]]" >&2; exit 2 ;;
+	"")                  exec qs -p "$conf" ;;
+	launcher|cabinet|session) call "$1" toggle ;;
+	lock)                call lock lock ;;
+	sound|light|music)   [ -n "${2:-}" ] || { echo "fleuret-shell $1: what?" >&2; exit 2; }; call "$1" "$2" ;;
+	ipc)                 shift; call "$@" ;;
+	*)                   sed -n '3,18p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
 esac

@@ -40,7 +40,7 @@ name=vm-$([ $mode = stack ] && echo desktop || echo session)
 mkdir -p "$OUT"
 T=$(mktemp -d "$WORK/vm.XXXXXX")
 trap 'rm -rf "$T"' EXIT
-img=$T/root.img log=$OUT/$name.log shot=$OUT/$name.png
+img=$T/root.img log=$OUT/$name.log
 
 msg "making a disk image of the root"
 used=$(du -sm --exclude=./proc --exclude=./sys "$ROOTFS" | cut -f1)
@@ -83,10 +83,14 @@ qemu-system-x86_64 -M q35,accel=$accel -m 3072 -smp 2 -display none -no-reboot \
 	-serial "file:$log" -monitor "unix:$T/mon,server,nowait" &
 qemu=$!
 
-limit=${VM_TIMEOUT:-1500} t=0 shot_done="" keys_sent=0
+limit=${VM_TIMEOUT:-1500} t=0 shots_done=0 keys_sent=0
 while kill -0 $qemu 2>/dev/null; do
-	if [ -z "$shot_done" ] && grep -aq "VM-SCREENSHOT-NOW" "$log"; then
-		python3 - "$T/mon" "$T/shot.ppm" "$shot" <<'EOP'
+	# the guest asks for a screenshot with a line "VM-SHOT name"
+	shots_seen=$(grep -ac "^VM-SHOT " "$log" || true)
+	while [ "$shots_done" -lt "$shots_seen" ]; do
+		shots_done=$((shots_done + 1))
+		what=$(grep -a "^VM-SHOT " "$log" | sed -n "${shots_done}p" | tr -d '\r' | cut -d' ' -f2)
+		python3 - "$T/mon" "$T/shot.ppm" "$OUT/$name-$what.png" <<'EOP'
 import socket, sys, time
 mon, ppm, png = sys.argv[1:]
 s = socket.socket(socket.AF_UNIX); s.connect(mon); time.sleep(0.5); s.recv(65536)
@@ -94,9 +98,8 @@ s.sendall(("screendump %s\n" % ppm).encode()); time.sleep(4); s.close()
 from PIL import Image
 Image.open(ppm).save(png)
 EOP
-		shot_done=1
-		msg "screenshot: $shot"
-	fi
+		msg "screenshot: $OUT/$name-$what.png"
+	done
 	# the guest asks for key presses with lines "VM-KEYS key key ..."
 	keys_seen=$(grep -ac "^VM-KEYS " "$log" || true)
 	while [ "$keys_sent" -lt "$keys_seen" ]; do
@@ -120,10 +123,10 @@ fail=0
 if [ $mode = stack ]; then
 	wants=("VM: pid1 /usr/lib/fleurinit/fleurinit" "VM: mango up" "VM: panel up" "VM: mango still running" "VM: xwayland ok" "reboot: Power down")
 else
-	wants=("VM: pid1 /usr/lib/fleurinit/fleurinit" "VM: mango up as fleuret" "Type=wayland Active=yes" "VM: runtime dir /run/user/" "VM: wallpaper up" "VM: salut still running" "VM: shell up" "VM: launcher true" "VM: lock true" "VM: wrong password: locked true" "VM: right password: locked false" "VM: mango still running" "reboot: Power down")
+	wants=("VM: pid1 /usr/lib/fleurinit/fleurinit" "VM: mango up as fleuret" "Type=wayland Active=yes" "VM: runtime dir /run/user/" "VM: wallpaper up" "VM: salut still running" "VM: shell up" "VM: launcher true" "VM: cabinet true" "VM: session menu true" "VM: polkit agent yes" "VM: lock true" "VM: wrong password: locked true" "VM: right password: locked false" "VM: mango still running" "reboot: Power down")
 fi
 for want in "${wants[@]}"; do
 	grep -aq -- "$want" "$log" || { warn "missing: $want"; fail=1; }
 done
-[ -n "$shot_done" ] || fail=1
+[ "$shots_done" -gt 0 ] || fail=1
 [ $fail -eq 0 ] && msg "PASS" || { warn "FAIL (see $log)"; exit 1; }

@@ -109,7 +109,7 @@ Item {
         Image {
             anchors.horizontalCenter: parent.horizontalCenter
             width: 240 * root.k
-            height: width * 30 / 360
+            height: width * 32 / 360
             source: Theme.art + "flourish-" + Theme.name + "@2x.png"
             mipmap: true
         }
@@ -143,7 +143,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         y: root.at(0.83)
         width: 520 * root.k
-        height: width * 30 / 360
+        height: width * 32 / 360
         source: Theme.art + "flourish-" + Theme.name + "@2x.png"
         mipmap: true
     }

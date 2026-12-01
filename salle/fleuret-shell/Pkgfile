@@ -1,11 +1,11 @@
-description="Fleuret's shell for Quickshell: the cartouche bar, the lily launcher, the lock screen, notifications"
+description="Fleuret's shell for Quickshell: bar and tray, launcher, settings cabinet, notifications, lock screen, session menu, polkit prompt"
 url="https://github.com/factionparadox/FleuretLinux"
 packager="Fleuret Linux"
 maintainer="Fleuret Linux"
 
 name=fleuret-shell
 version=0.1.0
-release=2
+release=3
 source=()
 run=(quickshell mangowc fleuret-art font-eb-garamond)
 

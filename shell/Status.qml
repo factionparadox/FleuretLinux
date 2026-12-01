@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The readings on the right of the bar: network, sound, battery. Each
-// shows only when there is something to read. The wheel over the sound
-// changes the volume; a click mutes it.
+// The readings on the right of the bar: network, sound, battery, and
+// the word "Cabinet" when there is none of those, so the door is always
+// there. Each shows only when there is something to read.
 import Quickshell
 import Quickshell.Networking
-import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
 import QtQuick
 
@@ -12,7 +11,6 @@ Row {
     id: root
     spacing: 10
 
-    readonly property var sink: Pipewire.defaultAudioSink
     readonly property var battery: UPower.displayDevice
     readonly property string network: {
         const devices = Networking.devices ? Networking.devices.values : [];
@@ -29,8 +27,6 @@ Row {
         return "";
     }
 
-    PwObjectTracker { objects: root.sink ? [root.sink] : [] }
-
     StatusItem {
         id: net
         visible: root.network !== ""
@@ -40,17 +36,9 @@ Row {
     Fleuron { visible: net.visible && sound.visible; anchors.verticalCenter: parent.verticalCenter }
     StatusItem {
         id: sound
-        visible: !!(root.sink && root.sink.audio)
+        visible: Sound.ready
         label: "Son"
-        value: !visible ? "" : root.sink.audio.muted ? "muet" : Math.round(root.sink.audio.volume * 100)
-        MouseArea {
-            anchors.fill: parent
-            onClicked: root.sink.audio.muted = !root.sink.audio.muted
-            onWheel: w => {
-                const v = root.sink.audio.volume + (w.angleDelta.y > 0 ? 0.05 : -0.05);
-                root.sink.audio.volume = Math.max(0, Math.min(1, v));
-            }
-        }
+        value: Sound.muted ? "muet" : Math.round(Sound.volume * 100)
     }
     Fleuron { visible: (net.visible || sound.visible) && pile.visible; anchors.verticalCenter: parent.verticalCenter }
     StatusItem {
@@ -60,5 +48,10 @@ Row {
         label: root.battery && root.battery.state === UPowerDeviceState.Charging ? "Charge" : "Pile"
         value: Math.round(pct)
         warn: pct < 15 && UPower.onBattery
+    }
+    StatusItem {
+        visible: !net.visible && !sound.visible && !pile.visible
+        label: "Cabinet"
+        value: ""
     }
 }

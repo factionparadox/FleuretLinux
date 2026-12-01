@@ -5,8 +5,9 @@ maintainer="outfoxxed"
 
 name=quickshell
 version=0.3.2
-release=1
-source=(https://git.outfoxxed.me/quickshell/quickshell/archive/v$version.tar.gz)
+release=2
+source=(https://git.outfoxxed.me/quickshell/quickshell/archive/v$version.tar.gz
+        polkit-session.patch)
 makedepends=(cmake ninja vulkan-headers qt6-base qt6-declarative qt6-wayland qt6-svg qt6-shadertools
              wayland wayland-protocols jemalloc cli11 pipewire pam polkit mesa xorg-libdrm libxcb)
 
@@ -14,6 +15,10 @@ build() {
 	# Only what a MangoWM shell uses: no crash handler (it needs cpptrace,
 	# which NuTyX does not have), no Hyprland, i3 or X11 integration.
 	cd quickshell
+	# Under elogind polkit cannot find our session from our pid; take it
+	# from XDG_SESSION_ID (see the patch).
+	patch -p1 -i ../polkit-session.patch
+	sed -i '1i #include <cstdlib>' src/services/polkit/listener.cpp
 	cmake -B build -G Ninja \
 		-DCMAKE_BUILD_TYPE=RelWithDebInfo \
 		-DCMAKE_INSTALL_PREFIX=/usr \

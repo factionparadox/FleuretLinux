@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The lily launcher. Type to narrow the list, Up and Down to move, Enter
 // to open, Escape to leave. Applications come from their desktop
-// entries; the session's own actions sit at the end of the list.
+// entries; the session's own actions sit at the end of the list; and a
+// sum typed in the box is worked out.
 import Quickshell
 import Quickshell.Wayland
 import QtQuick
@@ -17,12 +18,27 @@ PanelWindow {
     WlrLayershell.namespace: "fleuret-launcher"
 
     readonly property var actions: [
-        { name: "Verrouiller", comment: "Lock the screen", run: () => Session.locked = true },
+        { name: "Verrouiller", comment: "Lock the screen", run: () => Session.lock() },
+        { name: "Le cabinet", comment: "Sound, light, networks, calendar", run: () => Session.only("cabinet") },
         { name: "Changer de parure", comment: "Cour or Garde", run: () => Quickshell.execDetached(["fleuret-theme", "toggle"]) },
-        { name: "Quitter la session", comment: "Log out", run: () => Quickshell.execDetached(["mmsg", "dispatch", "quit"]) },
-        { name: "Redémarrer", comment: "Restart the computer", run: () => Quickshell.execDetached(["loginctl", "reboot"]) },
-        { name: "Éteindre", comment: "Power off", run: () => Quickshell.execDetached(["loginctl", "poweroff"]) }
+        { name: "Mettre en veille", comment: "Sleep", run: () => Session.sleep() },
+        { name: "Quitter la session", comment: "Log out", run: () => Session.leave() },
+        { name: "Redémarrer", comment: "Restart the computer", run: () => Session.restart() },
+        { name: "Éteindre", comment: "Power off", run: () => Session.powerOff() }
     ]
+
+    // A sum typed in the box is worked out: digits, + - * / ^ % and
+    // brackets only, so nothing else can be run this way.
+    function sum(q) {
+        if (!/^[0-9+\-*\/^%().,\s]+$/.test(q) || !/[+\-*\/^%]/.test(q) || !/[0-9]/.test(q))
+            return null;
+        try {
+            const v = Function("return (" + q.replace(/,/g, ".").replace(/\^/g, "**") + ")")();
+            return Number.isFinite(v) ? String(Math.round(v * 1e10) / 1e10) : null;
+        } catch (e) {
+            return null;
+        }
+    }
 
     // how well an entry answers the query: 0 not at all, 3 best
     function rank(e, q) {
@@ -36,6 +52,9 @@ PanelWindow {
     }
     readonly property var results: {
         const q = query.text.trim().toLowerCase();
+        const answer = sum(q);
+        if (answer !== null)
+            return [{ name: "= " + answer, comment: "Entrée le copie", run: () => Quickshell.clipboardText = answer }];
         const apps = DesktopEntries.applications.values.filter(e => !e.noDisplay);
         const all = apps.concat(actions);
         if (q === "")
@@ -66,25 +85,25 @@ PanelWindow {
 
     // The frame is one piece of cabinet work (art/launcher-*.png), its
     // shadow painted with it: the panel is 500 x 570, 46 from the left
-    // and 96 from the top, and the damask field is sunk 30 inside that,
+    // and 116 from the top, and the damask field is sunk 30 inside that,
     // within a border of marquetry.
     Item {
         id: card
         anchors.centerIn: parent
         width: 600
-        height: 740
+        height: 760
         scale: Math.min(1, (win.height - 40) / height)
 
         Image {
             anchors.fill: parent
             source: Theme.art + "launcher-" + Theme.name + ".png"
         }
-        MouseArea { x: 46; y: 96; width: 500; height: 570 }      // clicks on the panel stay on it
+        MouseArea { x: 46; y: 116; width: 500; height: 570 }      // clicks on the panel stay on it
 
         Item {
             id: inner
             x: 46 + 30 + 14
-            y: 96 + 30 + 8
+            y: 116 + 30 + 8
             width: 500 - 60 - 28
             height: 570 - 60 - 16
 
@@ -127,7 +146,7 @@ PanelWindow {
                 id: rule
                 anchors { top: query.bottom; topMargin: 2; horizontalCenter: parent.horizontalCenter }
                 width: 360
-                height: 30
+                height: 32
                 source: Theme.art + "flourish-" + Theme.name + ".png"
             }
             ListView {

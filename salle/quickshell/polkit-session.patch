@@ -1,0 +1,20 @@
+--- a/src/services/polkit/listener.cpp	2026-12-01 02:11:12.836789985 +0000
++++ b/src/services/polkit/listener.cpp	2026-12-01 02:11:12.856772906 +0000
+@@ -103,6 +103,17 @@
+ 	GError* error = nullptr;
+ 	auto* subject = polkit_unix_session_new_for_process_finish(res, &error);
+ 
++	// Fleuret: polkit finds a process's session through libsystemd, which
++	// reads systemd's cgroup names. Under elogind there are none, but
++	// pam_elogind has put the session's id in the environment.
++	if (subject == nullptr) {
++		const char* session = getenv("XDG_SESSION_ID");
++		if (session != nullptr && *session != '\0') {
++			g_clear_error(&error);
++			subject = polkit_unix_session_new(session);
++		}
++	}
++
+ 	if (subject == nullptr || error != nullptr) {
+ 		qCWarning(logPolkitListener) << "failed to create subject for listener:"
+ 		                             << (error ? error->message : "<unknown error>");

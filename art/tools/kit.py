@@ -884,29 +884,53 @@ def palm(x, y, length, angle, style="gilt", prefix="g", bend=0.4, n=11):
 
 
 def bird(x, y, size, style="gilt", prefix="g", flip=False):
-    """A small songbird perched at (x, y), head turned, tail feathers
-    fanned; `size` is its length from bill to tail."""
+    """A small songbird (a finch, more or less) perched at (x, y), seen
+    from the side: round head and short conical bill, a full breast, the
+    wing folded along the back with its coverts and flight feathers
+    marked, three long tail feathers, feet closed on the perch. `size`
+    is its length from bill to tail tip."""
     dark = G["or_sombre"] if style == "garde" else C["or_sombre"]
-    s = size / 44.0
+    s = size / 64.0
     i6, i5 = ink(style, prefix, 0.6), ink(style, prefix, 0.5)
-    body = "".join('<path d="M2,0 C%s,%s %s,%s %s,%s C%s,%s %s,%s 0,3 Z" %s/>' % (8, 1 + k, 16, 5 + 3 * k, 22 + k, 9 + 5 * k, 15, 8 + 3 * k, 7, 5 + k, i5)
-                   for k in (2, 1, 0))                                                               # tail feathers
-    body += ('<path d="M3,-1 C1,-11 -12,-14 -19,-8 C-25,-2 -22,8 -12,9 C-4,10 4,6 3,-1 Z" %s/>' % i6    # body
-             + '<path d="M-15,-9 C-21,-13 -22,-22 -15,-24 C-9,-25 -5,-19 -8,-13 C-10,-10 -12,-9 -15,-9 Z" %s/>' % i6   # head
-             + '<path d="M-20,-20 L-26,-18.5 L-20,-17 Z" %s/>' % i5                                    # bill
-             + '<path d="M-14,-4 C-8,-10 1,-7 6,2 C0,6 -9,5 -14,-4 Z" %s/>' % i6                        # wing
-             + f'<path d="M-10,-3 C-6,-5 -1,-3 3,1 M-8,0 C-5,-1 -2,0 1,3 M-6,3 C-4,2 -2,3 -1,4" fill="none" stroke="{dark}" stroke-width="0.6"/>'
-             + f'<circle cx="-16" cy="-19.5" r="1" fill="{dark}"/>'
-             + f'<path d="M-11,9 l-1,5 l-2,1 M-11,14 l2,1 M-6,9 l0,5 l-2,1 M-6,14 l2,1" fill="none" stroke="{dark}" stroke-width="0.8"/>')
-    return f'<g transform="translate({fmt(x)},{fmt(y - 15 * s)}) scale({fmt(-s if flip else s)},{fmt(s)})">{body}</g>'
+    b = []
+    for ang, ln in ((24, 23), (31, 21), (17, 20)):                    # tail
+        b.append(leaf(15, -11, ln, ang, 0.17, style, prefix))
+    b.append('<path d="M-21,-27 C-20,-34 -11,-36 -7,-30 C-3,-26 4,-22 10,-17 C14,-15 17,-13 19,-11 '
+             'C14,-7 8,-4 2,-3.5 C-6,-2 -15,-5 -17,-13 C-18,-19 -19,-23 -21,-25 Z" %s/>' % i6)      # body and head
+    b.append('<path d="M-21,-27.4 L-28.5,-25.6 L-21,-24.4 Z" %s/>' % i5)                           # bill
+    b.append('<path d="M-10,-22 C-2,-25.5 8,-19 17,-9.5 C8,-8.5 -2,-9.5 -8,-13.5 C-11,-16.5 -11.5,-20 -10,-22 Z" %s/>' % i6)   # wing
+    b.append(f'<path d="M-8,-19 C-3,-20.5 3,-18 8,-14 M-8,-16.5 C-3,-17.5 4,-15 11,-11.5 M-6,-14 C0,-14 7,-12.5 14,-10" '
+             f'fill="none" stroke="{dark}" stroke-width="0.55"/>')
+    b.append(f'<path d="M-9,-21 q2.4,1.6 0.6,3.6 M-6.5,-21.8 q2.6,1.6 0.8,3.8 M-4,-22.2 q2.8,1.6 1,4" fill="none" stroke="{dark}" stroke-width="0.45"/>')
+    b.append(f'<path d="M-15,-12 q1.6,1.8 3.4,0.2 M-13.5,-8.6 q1.8,1.6 3.6,0 M-9.5,-6 q1.8,1.4 3.6,-0.2 M-15.6,-16 q1.4,1.6 3,0.2" '
+             f'fill="none" stroke="{dark}" stroke-width="0.4" opacity="0.8"/>')                       # breast feathers
+    b.append(f'<circle cx="-15.6" cy="-29.6" r="1.25" fill="{dark}"/><circle cx="-16" cy="-30" r="0.4" fill="#FFF6D6"/>')
+    b.append(f'<path d="M-19.5,-27 C-17,-26 -14,-26.5 -12,-28" fill="none" stroke="{dark}" stroke-width="0.4" opacity="0.7"/>')
+    for lx in (-4, 2):                                                                                # legs and toes
+        b.append(f'<path d="M{lx},-3.6 L{lx - 0.6},0 M{lx - 3.2},0.6 Q{lx - 0.6},-1.4 {lx + 2.6},0.6" fill="none" '
+                 f'stroke="{dark}" stroke-width="0.9" stroke-linecap="round"/>')
+    return f'<g transform="translate({fmt(x)},{fmt(y)}) scale({fmt(-s if flip else s)},{fmt(s)})">{"".join(b)}</g>'
 
 
 def butterfly(x, y, size, style="gilt", prefix="g", angle=0):
-    s = size / 20.0
+    """A butterfly at rest with its wings open, seen from above: two
+    pointed forewings, two rounder hindwings each with a short tail,
+    veins from the body to the margin, an eye on every wing, a jointed
+    body and clubbed antennae. `size` is its wingspan."""
     dark = G["or_sombre"] if style == "garde" else C["or_sombre"]
-    wing = ('<path d="M0,0 C4,-10 13,-11 12,-3 C11,1 6,2 0,0 Z" %s/>' % ink(style, prefix, 0.5)
-            + '<path d="M0,0 C5,2 10,5 7,9 C4,10 1,5 0,0 Z" %s/>' % ink(style, prefix, 0.5))
-    return (f'<g transform="translate({fmt(x)},{fmt(y)}) rotate({fmt(angle)}) scale({fmt(s)})">{wing}'
-            f'<g transform="scale(-1,1)">{wing}</g>'
-            f'<ellipse rx="1" ry="5" fill="{dark}"/><path d="M0,-4 C-2,-8 -4,-9 -5,-10 M0,-4 C2,-8 4,-9 5,-10" fill="none" stroke="{dark}" stroke-width="0.5"/></g>')
-
+    s = size / 44.0
+    i5 = ink(style, prefix, 0.5)
+    half = ('<path d="M1,-2 C5,-15 20,-19 22,-10 C22.5,-4 13,0.5 1,0 Z" %s/>' % i5
+            + '<path d="M1,0 C10,0.5 18,4.5 15,10.5 C14,12.5 12.5,12 12,15.5 C9,11 4,8 1,2 Z" %s/>' % i5
+            + f'<path d="M1.5,-1.5 L19,-14 M1.5,-1.2 L21.5,-9 M1.5,-0.8 L18,-3 M1.5,0.8 L14.5,9 M1.5,1 L8.5,9.5 M1.5,0.6 L16,5" '
+              f'fill="none" stroke="{dark}" stroke-width="0.4" opacity="0.85"/>'
+            + f'<path d="M17,-17 C21,-15 22.5,-12 22,-9" fill="none" stroke="{dark}" stroke-width="1.3" opacity="0.6"/>'
+            + f'<circle cx="15.5" cy="-10" r="2.3" fill="none" stroke="{dark}" stroke-width="0.7"/><circle cx="15.5" cy="-10" r="0.9" fill="{dark}"/>'
+            + f'<circle cx="10.5" cy="6" r="1.7" fill="none" stroke="{dark}" stroke-width="0.6"/><circle cx="10.5" cy="6" r="0.6" fill="{dark}"/>')
+    body = (f'<ellipse cx="0" cy="2" rx="1.2" ry="6.5" {i5}/><ellipse cx="0" cy="-4" rx="1.6" ry="2.4" {i5}/>'
+            f'<circle cx="0" cy="-7.2" r="1.3" {i5}/>'
+            f'<path d="M-1,0 h2 M-1,2.4 h2 M-0.9,4.8 h1.8" stroke="{dark}" stroke-width="0.35"/>'
+            f'<path d="M-0.4,-8.2 C-2,-12 -4.5,-14 -6.5,-14.6 M0.4,-8.2 C2,-12 4.5,-14 6.5,-14.6" fill="none" stroke="{dark}" stroke-width="0.5"/>'
+            f'<circle cx="-6.8" cy="-14.8" r="0.8" fill="{dark}"/><circle cx="6.8" cy="-14.8" r="0.8" fill="{dark}"/>')
+    return (f'<g transform="translate({fmt(x)},{fmt(y)}) rotate({fmt(angle)}) scale({fmt(s)})">{half}'
+            f'<g transform="scale(-1,1)">{half}</g>{body}</g>')

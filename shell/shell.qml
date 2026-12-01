@@ -4,7 +4,7 @@
 // On the screen:
 //   Bar            the cartouche bar (Tags, Clock, Tray, Status)
 //   Launcher       the lily launcher, with sums
-//   Dash           the cabinet: sound, light, switches, networks, calendar
+//   Dash           the cabinet: settings, network, Bluetooth, power, calendar, notices
 //   Notifications  what applications say, as it is said
 //   Osd            volume and backlight, when the keys change them
 //   SessionMenu    lock, sleep, leave, restart, power off
@@ -13,7 +13,7 @@
 // Behind it:
 //   Theme          the colours of the current dress
 //   Session        what is open, and the commands from outside
-//   Sound, Light, Notes, Sys      the things the panels read and set
+//   Sound, Light, Net, Notes, Sys the things the panels read and set
 //   Idle           locks an unattended screen
 // Shared parts: Cabinet, Gauge, Bouton, Label, Fleuron, Shade.
 import Quickshell

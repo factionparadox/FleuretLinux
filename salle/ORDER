@@ -4,6 +4,7 @@ linux-headers
 fleurinit
 elogind
 polkit
+power-profiles-daemon
 piquet
 fleuret-rc
 font-eb-garamond

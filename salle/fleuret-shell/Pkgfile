@@ -5,9 +5,9 @@ maintainer="Fleuret Linux"
 
 name=fleuret-shell
 version=0.1.0
-release=3
+release=4
 source=()
-run=(quickshell mangowc fleuret-art font-eb-garamond)
+run=(quickshell mangowc fleuret-art font-eb-garamond polkit networkmanager bluez upower power-profiles-daemon pipewire)
 
 build() {
 	F=${FLEURET:-/fleuret}/shell

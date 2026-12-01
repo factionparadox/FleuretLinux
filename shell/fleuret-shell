@@ -5,7 +5,8 @@
 #
 #   fleuret-shell             start the shell (the session does this)
 #   fleuret-shell launcher    open or close the launcher
-#   fleuret-shell cabinet     open or close the cabinet (settings)
+#   fleuret-shell cabinet [reglages|reseau|bluetooth|energie|agenda|avis]
+#                             open the cabinet, at a page if you name one
 #   fleuret-shell session     the session menu: lock, sleep, leave ...
 #   fleuret-shell lock        lock the screen
 #   fleuret-shell sound up|down|mute
@@ -20,9 +21,10 @@ conf=${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/fleuret
 call() { exec qs -p "$conf" ipc call "$@"; }
 case ${1:-} in
 	"")                  exec qs -p "$conf" ;;
-	launcher|cabinet|session) call "$1" toggle ;;
+	cabinet)             [ -n "${2:-}" ] && call cabinet page "$2"; call cabinet toggle ;;
+	launcher|session)    call "$1" toggle ;;
 	lock)                call lock lock ;;
 	sound|light|music)   [ -n "${2:-}" ] || { echo "fleuret-shell $1: what?" >&2; exit 2; }; call "$1" "$2" ;;
 	ipc)                 shift; call "$@" ;;
-	*)                   sed -n '3,18p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+	*)                   sed -n '3,19p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
 esac

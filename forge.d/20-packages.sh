@@ -31,7 +31,8 @@ stage_packages() {
 			f=$(find /var/lib/pkg/depot -name "systemd.cards-*" -o -name "systemd[0-9]*.cards.tar*" | head -1)
 		fi
 		[ -n "$f" ] && pkgadd -u -f "$f"
-		rm -f /usr/bin/loginctl      # the elogind port links its own here
+		# the loginctl of systemd goes; the elogind port links its own there
+		[ -L /usr/bin/loginctl ] || rm -f /usr/bin/loginctl
 		for t in init halt poweroff reboot shutdown; do
 			if [ -e /usr/bin/$t ] && readlink /usr/bin/$t | grep -q systemd; then rm -f /usr/bin/$t; fi
 		done

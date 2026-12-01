@@ -3,4 +3,6 @@
 P=/etc/skel/.bash_profile
 [ -f $P ] || printf '[ -f ~/.bashrc ] && . ~/.bashrc\n' > $P
 grep -q 'Fleuret: on the first console' $P || cat /usr/share/fleuret/skel/bash_profile >> $P
+# the GTK defaults in 90_fleuret.gschema.override
+glib-compile-schemas /usr/share/glib-2.0/schemas 2>/dev/null
 true

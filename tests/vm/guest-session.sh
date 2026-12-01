@@ -8,6 +8,10 @@ waitfor() { n=0; until eval "$1" || [ $n -ge "$2" ]; do sleep 1; n=$((n + 1)); d
 U=fleuret
 
 say "pid1 $(readlink /proc/1/exe)"
+# a battery and a Wi-Fi radio from the kernel's test modules (the host
+# gives the VM a network card and a sound card)
+modprobe test_power 2>/dev/null; modprobe mac80211_hwsim radios=1 2>/dev/null
+say "services: $(for d in NetworkManager bluetoothd upowerd power-profiles-daemon polkitd; do pgrep -x $d >/dev/null && printf '%s ' $d || printf '(no %s) ' $d; done)"
 if waitfor 'pgrep -u $U -x mango >/dev/null 2>&1' 400; then
 	say "mango up as $U"
 else
@@ -49,7 +53,17 @@ tour() {        # the same round in each dress
 	Q sound up; Q light up
 }
 echo "$U:lys1715" | chpasswd -c SHA512
+# the daily things: each reading has something real behind it
+say "user services: $(for d in pipewire wireplumber; do pgrep -u $U -x $d >/dev/null && printf '%s ' $d || printf '(no %s) ' $d; done)"
+waitfor '[ "$(Q status network)" = filaire ]' 60; say "network $(Q status network)"
+case $(Q status wifi) in absent) say "wifi card MISSING" ;; *) say "wifi card found ($(Q status wifi))" ;; esac
+case $(Q status sound) in aucun|"") say "sound card MISSING" ;; *) say "sound card found (volume $(Q status sound))" ;; esac
+case $(Q status power) in secteur|"") say "battery MISSING" ;; *) say "battery found ($(Q status power))" ;; esac
+say "bluetooth $(Q status bluetooth)"
+before=$(Q status profile); powerprofilesctl set power-saver 2>/dev/null; sleep 3
+[ "$(Q status profile)" = PowerSaver ] && say "profile set (was $before)" || say "profile NOT set ($(Q status profile))"
 tour cour
+for page in reseau bluetooth energie; do Q cabinet page $page; sleep 7; shot "cour-$page"; Q cabinet page $page; done
 grep -q "failed to register listener" $H/.cache/fleuret/session.log && say "polkit agent NO" || say "polkit agent yes"
 Q lock lock; sleep 10
 say "lock $(Q lock isLocked)"

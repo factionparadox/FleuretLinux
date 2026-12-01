@@ -1,0 +1,20 @@
+description="Power profiles (saver, balanced, performance) over D-Bus; the shell's power section sets them (not in NuTyX's collections)"
+url="https://gitlab.freedesktop.org/upower/power-profiles-daemon"
+packager="Fleuret Linux"
+maintainer="The UPower developers"
+
+name=power-profiles-daemon
+version=0.30
+release=1
+source=(https://gitlab.freedesktop.org/upower/power-profiles-daemon/-/archive/$version/power-profiles-daemon-$version.tar.gz)
+makedepends=(meson ninja glib libgudev upower polkit python)
+run=(libgudev upower polkit python python-gobject)
+
+build() {
+	cd power-profiles-daemon-$version
+	meson setup build --prefix=/usr --libexecdir=/usr/lib --sysconfdir=/etc --localstatedir=/var --buildtype=release \
+		-Dsystemdsystemunitdir=/usr/lib/systemd/system \
+		-Dtests=false -Dmanpage=disabled -Dbashcomp=disabled -Dpylint=disabled -Dgtk_doc=false
+	ninja -C build
+	DESTDIR=$PKG ninja -C build install
+}

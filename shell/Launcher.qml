@@ -152,7 +152,7 @@ PanelWindow {
             ListView {
                 id: list
                 anchors { top: rule.bottom; topMargin: 6; left: parent.left; right: parent.right }
-                height: Math.floor((hint.y - 8 - y) / 46) * 46      // whole rows only
+                height: Math.floor((foot.y - 6 - y) / 46) * 46      // whole rows only
                 clip: true
                 model: win.results
                 boundsBehavior: Flickable.StopAtBounds
@@ -211,6 +211,13 @@ PanelWindow {
                         onClicked: win.open(row.modelData)
                     }
                 }
+            }
+            Image {         // flower marquetry at the foot of the list
+                id: foot
+                anchors { bottom: hint.top; bottomMargin: 4; horizontalCenter: parent.horizontalCenter }
+                width: parent.width
+                height: width * 64 / 412
+                source: Theme.art + "fleurs-" + Theme.name + ".png"
             }
             Text {
                 id: hint

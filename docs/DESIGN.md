@@ -97,6 +97,11 @@ mounts standing proud of all of it.
   and fill the swags; a flowering branch climbs each side of the
   launcher; a bird sits on its crest and a butterfly has found the
   flowers.
+* **Flower marquetry.** A panel of veneer with flowers let into it in
+  stained woods: a ribbon and a rose in the middle, branches of roses
+  and tulips to either side, a bird on one and a butterfly over the
+  other. It heads the cabinet and the session menu and closes the
+  launcher's list. In Garde it is brass and pewter in tortoiseshell.
 * **Marquetry.** Parquetry in tumbling blocks (three veneers, so the flat
   band reads as little steps) runs along the top of the bar and borders
   the launcher, the notifications and the lock screen's tablets; a

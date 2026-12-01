@@ -5,7 +5,7 @@ maintainer="Fleuret Linux"
 
 name=fleuret-desktop
 version=0.1.0
-release=3
+release=4
 source=()
 run=(mangowc swaybg fleuret-shell alacritty dbus pipewire fleuret-gtk-theme fleuret-art font-eb-garamond)
 
@@ -15,6 +15,7 @@ build() {
 		install -Dm755 $F/bin/$b $PKG/usr/bin/$b
 	done
 	install -Dm644 $F/mango/config.conf  $PKG/etc/mango/config.conf
+	install -Dm644 $F/fleuret.gschema.override $PKG/usr/share/glib-2.0/schemas/90_fleuret.gschema.override
 	install -Dm644 $F/mango/fleuret.conf $PKG/usr/share/fleuret/mango/config.conf
 	for t in cour garde; do
 		install -Dm644 $F/mango/$t.conf     $PKG/usr/share/fleuret/mango/$t.conf

@@ -74,12 +74,16 @@ kernel=$ROOTFS/boot/kernel-stable
 [ -f "$kernel" ] || kernel=$ROOTFS/boot/kernel
 accel=tcg; [ -w /dev/kvm ] && accel=kvm
 live=; [ $mode = session ] && live=' live'
+# The session test gets a network card and a sound card, so that the
+# shell's network and sound have something real behind them (the guest
+# adds a battery and a Wi-Fi radio itself, from the kernel's test modules).
+hardware=; [ $mode = session ] && hardware="-nic user,model=virtio-net-pci -audiodev none,id=snd -device intel-hda -device hda-duplex,audiodev=snd"
 msg "booting (accel: $accel); the serial log is $log"
 : > "$log"
 qemu-system-x86_64 -M q35,accel=$accel -m 3072 -smp 2 -display none -no-reboot \
 	-kernel "$kernel" \
 	-append "root=/dev/sda rw console=tty0 console=ttyS0 init=/usr/lib/fleurinit/fleurinit loglevel=4$live" \
-	-drive "file=$img,format=raw" -device virtio-vga \
+	-drive "file=$img,format=raw" -device virtio-vga $hardware \
 	-serial "file:$log" -monitor "unix:$T/mon,server,nowait" &
 qemu=$!
 
@@ -123,7 +127,7 @@ fail=0
 if [ $mode = stack ]; then
 	wants=("VM: pid1 /usr/lib/fleurinit/fleurinit" "VM: mango up" "VM: panel up" "VM: mango still running" "VM: xwayland ok" "reboot: Power down")
 else
-	wants=("VM: pid1 /usr/lib/fleurinit/fleurinit" "VM: mango up as fleuret" "Type=wayland Active=yes" "VM: runtime dir /run/user/" "VM: wallpaper up" "VM: salut still running" "VM: shell up" "VM: launcher true" "VM: cabinet true" "VM: session menu true" "VM: polkit agent yes" "VM: lock true" "VM: wrong password: locked true" "VM: right password: locked false" "VM: mango still running" "reboot: Power down")
+	wants=("VM: pid1 /usr/lib/fleurinit/fleurinit" "VM: mango up as fleuret" "Type=wayland Active=yes" "VM: runtime dir /run/user/" "VM: wallpaper up" "VM: salut still running" "VM: shell up" "VM: network filaire" "VM: wifi card found" "VM: sound card found" "VM: battery found" "VM: profile set" "VM: launcher true" "VM: cabinet true" "VM: session menu true" "VM: polkit agent yes" "VM: lock true" "VM: wrong password: locked true" "VM: right password: locked false" "VM: mango still running" "reboot: Power down")
 fi
 for want in "${wants[@]}"; do
 	grep -aq -- "$want" "$log" || { warn "missing: $want"; fail=1; }

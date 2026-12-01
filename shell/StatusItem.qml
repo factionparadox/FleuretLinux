@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// One reading in the bar: a word and its value.
+// One reading in the bar: a word and its value. A click on it is a door.
 import QtQuick
 
 Item {
+    id: root
     property string label
     property string value
     property bool warn: false
+    signal clicked()
     implicitWidth: row.width
     implicitHeight: row.height
 
@@ -14,7 +16,7 @@ Item {
         spacing: 5
         Text {
             anchors.baseline: reading.baseline
-            text: parent.parent.label
+            text: root.label
             font.family: Theme.serif
             font.pixelSize: 14
             font.italic: true
@@ -22,12 +24,13 @@ Item {
         }
         Text {
             id: reading
-            text: parent.parent.value
+            text: root.value
             font.family: Theme.serif
             font.pixelSize: 16
             style: Text.Raised
             styleColor: Theme.cut
-            color: parent.parent.warn ? Theme.alert : Theme.ink
+            color: root.warn ? Theme.alert : Theme.ink
         }
     }
+    MouseArea { anchors.fill: parent; anchors.margins: -5; onClicked: root.clicked() }
 }

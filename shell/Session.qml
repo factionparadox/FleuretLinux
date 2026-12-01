@@ -2,15 +2,18 @@
 // What is open, and the doors in from outside (fleuret-shell ipc ...):
 //   launcher toggle | open | close | isOpen
 //   lock lock | isLocked
-//   cabinet toggle            the settings panel under the bar
+//   cabinet toggle | page NAME | where     the settings panel under the bar
 //   session toggle            lock, sleep, leave, restart, power off
 //   sound up | down | mute
 //   light up | down
 //   music toggle | next | previous
+//   status network | wifi | bluetooth | sound | power | profile
 pragma Singleton
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Mpris
+import Quickshell.Services.UPower
+import Quickshell.Networking
 import QtQuick
 
 Singleton {
@@ -18,6 +21,7 @@ Singleton {
     property bool launcher: false
     property bool locked: false
     property bool cabinet: false
+    property string tab: "reglages"    // the cabinet's page: reglages reseau bluetooth energie agenda avis
     property bool leaving: false        // the session menu
     property bool awake: false          // keep the screen from idling
     property string osd: ""             // "sound" or "light": what the OSD shows
@@ -32,6 +36,10 @@ Singleton {
         launcher = what === "launcher" ? !launcher : false;
         cabinet = what === "cabinet" ? !cabinet : false;
         leaving = what === "leaving" ? !leaving : false;
+    }
+    function open(page) {               // the cabinet, at a page; again closes it
+        if (cabinet && tab === page) { cabinet = false; return }
+        launcher = leaving = false; tab = page; cabinet = true
     }
     function lock() { launcher = cabinet = leaving = false; locked = true }
     function sleep() { lock(); Quickshell.execDetached(["sh", "-c", "sleep 1; loginctl suspend"]) }
@@ -54,7 +62,18 @@ Singleton {
     IpcHandler {
         target: "cabinet"
         function toggle(): void { root.only("cabinet") }
+        function page(name: string): void { root.open(name) }
         function isOpen(): bool { return root.cabinet }
+        function where(): string { return root.tab }
+    }
+    IpcHandler {            // what the bar's four readings say, for scripts and tests
+        target: "status"
+        function network(): string { return Net.word }
+        function bluetooth(): string { return Net.blue }
+        function sound(): string { return !Sound.ready ? "aucun" : Sound.muted ? "muet" : String(Math.round(Sound.volume * 100)) }
+        function power(): string { return Net.power }
+        function profile(): string { return PowerProfile.toString(PowerProfiles.profile) }
+        function wifi(): string { return !Net.wifi ? "absent" : Networking.wifiEnabled ? "allumé" : "éteint" }
     }
     IpcHandler {
         target: "session"

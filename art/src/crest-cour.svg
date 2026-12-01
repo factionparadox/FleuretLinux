@@ -117,10 +117,10 @@
     <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="gi"/></feMerge>
   </filter>
   <filter id="silk" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
-    <feGaussianBlur in="SourceAlpha" stdDeviation="0.5" result="b"/>
-    <feDiffuseLighting in="b" surfaceScale="1.6" diffuseConstant="1.0" lighting-color="#FFFFFF" result="d">
-      <feDistantLight azimuth="225" elevation="62"/></feDiffuseLighting>
-    <feComposite in="SourceGraphic" in2="d" operator="arithmetic" k1="1.02" k2="0.12" k3="0" k4="0" result="lit"/>
+    <feGaussianBlur in="SourceAlpha" stdDeviation="0.6" result="b"/>
+    <feDiffuseLighting in="b" surfaceScale="0.55" diffuseConstant="1.0" lighting-color="#FFFFFF" result="d">
+      <feDistantLight azimuth="225" elevation="66"/></feDiffuseLighting>
+    <feComposite in="SourceGraphic" in2="d" operator="arithmetic" k1="0.5" k2="0.55" k3="0" k4="0" result="lit"/>
     <feComposite in="lit" in2="SourceAlpha" operator="in"/>
   </filter>
   <filter id="flou-2" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2"/></filter>

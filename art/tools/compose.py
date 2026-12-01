@@ -390,6 +390,114 @@ WOODS = {
 }
 
 
+# Stained and natural veneers for flower marquetry. Garde: Boulle work,
+# so everything is brass or pewter let into the shell.
+INLAY = {
+    "cour": {"stem": "#4A3220", "leaf": ("#7C8552", "#5F6B3D", "#93996A"), "rose": ("#B4614F", "#D0907A", "#ECD3B2"),
+             "tulip": ("#C99A3A", "#E3C982"), "bird": ("#6F8388", "#E6CB95"), "wing": ("#EAD7A4", "#C48A5A"),
+             "ribbon": "#3B5FA8", "line": "#3A2616"},
+    "garde": {"stem": "#C9A24C", "leaf": ("#C9A24C", "#B58F3C", "#D9B766"), "rose": ("#BDBBB2", "#D8D6CC", "#E8D08E"),
+              "tulip": ("#D9B766", "#E8D08E"), "bird": ("#BDBBB2", "#E8D08E"), "wing": ("#D9B766", "#BDBBB2"),
+              "ribbon": "#A3232E", "line": "#0E0806"},
+}
+
+
+def _inlay_rose(cx, cy, r, tones, line, seed=1):
+    """A rose cut from three veneers, darkest outside."""
+    rnd = random.Random(seed)
+    out = []
+    for (n, rr, pr), tone in zip(((6, 0.7, 0.5), (5, 0.42, 0.4), (4, 0.18, 0.3)), tones):
+        off = rnd.uniform(0, 6.28)
+        for i in range(n):
+            a = off + i * 2 * math.pi / n
+            px, py = cx + math.cos(a) * r * rr, cy + math.sin(a) * r * rr
+            out.append(f'<ellipse cx="{fmt(px)}" cy="{fmt(py)}" rx="{fmt(r * pr)}" ry="{fmt(r * pr * 0.8)}" '
+                       f'transform="rotate({fmt(math.degrees(a) + 90)} {fmt(px)} {fmt(py)})" fill="{tone}" '
+                       f'stroke="{line}" stroke-width="{fmt(r * 0.035)}"/>')
+    out.append(f'<circle cx="{fmt(cx)}" cy="{fmt(cy)}" r="{fmt(r * 0.13)}" fill="{tones[0]}" stroke="{line}" stroke-width="{fmt(r * 0.03)}"/>')
+    return "".join(out)
+
+
+def _inlay_tulip(x, y, size, angle, tones, line):
+    a = math.radians(angle)
+    cx, cy = x + math.cos(a) * size * 0.5, y + math.sin(a) * size * 0.5
+    petals = "".join(kit.recolour(kit.leaf(x, y, size, angle + d, w, "gilt"), tones[i % 2], line)
+                     for i, (d, w) in enumerate(((-22, 0.42), (22, 0.42), (0, 0.46))))
+    return petals
+
+
+def _inlay_spray(x, y, length, angle, bend, seed, tones, leaves=8, flower="rose", scale=1.0):
+    """A branch let into the ground: stem, leaves in two or three greens,
+    a bud on the way and a flower at the end."""
+    rnd = random.Random(seed)
+    a = math.radians(angle)
+    pts, px, py = [(x, y)], x, y
+    n = 30
+    for i in range(n):
+        a += bend * 2.0 / n + 0.5 * math.sin(i / n * math.pi * 2) / n
+        px += math.cos(a) * length / n
+        py += math.sin(a) * length / n
+        pts.append((px, py))
+    line = tones["line"]
+    out = [f'<path d="{kit.ribbon(pts, kit.taper(len(pts), length * 0.012, length * 0.016, length * 0.005))}" fill="{tones["stem"]}"/>']
+    for k in range(leaves):
+        i = int((k + 0.6) / leaves * n * 0.9)
+        qx, qy = pts[i]
+        ta = math.degrees(math.atan2(pts[i + 1][1] - qy, pts[i + 1][0] - qx))
+        side = 1 if k % 2 else -1
+        size = length * rnd.uniform(0.13, 0.19) * (1 - 0.25 * k / leaves) * scale
+        if k % 4 == 2:
+            out.append(_inlay_tulip(qx, qy, size * 0.9, ta + side * 50, tones["tulip"], line))
+        else:
+            out.append(kit.recolour(kit.leaf(qx, qy, size, ta + side * rnd.uniform(36, 58), 0.36, "gilt"),
+                                    tones["leaf"][k % 3], line))
+    if flower == "rose":
+        out.append(_inlay_rose(px, py, length * 0.11 * scale, tones["rose"], line, seed))
+    else:
+        out.append(_inlay_tulip(px, py, length * 0.2 * scale, math.degrees(a), tones["tulip"], line))
+    return "".join(out)
+
+
+def bouquet(w, h, dress="cour"):
+    """Marqueterie de fleurs: a panel of veneer with flowers let into it.
+    A ribbon ties the middle; a full rose sits on the knot; branches of
+    roses and tulips run out to either side, not quite alike; a bird has
+    come down on the right-hand one and a butterfly is over the left.
+    Two fillets of stringing frame it, and the grain runs through
+    everything, as it does when it is all one surface."""
+    woods, t = WOODS[dress], INLAY[dress]
+    line = t["line"]
+    cx, cy = w / 2, h / 2
+    u = h / 60.0
+    b = [f'<rect width="{w}" height="{h}" fill="{woods["mid"]}"/>',
+         f'<rect x="{fmt(3 * u)}" y="{fmt(3 * u)}" width="{fmt(w - 6 * u)}" height="{fmt(h - 6 * u)}" fill="{woods["ground"]}" '
+         f'stroke="{woods["ebony"]}" stroke-width="{fmt(1.2 * u)}"/>',
+         f'<rect x="{fmt(5 * u)}" y="{fmt(5 * u)}" width="{fmt(w - 10 * u)}" height="{fmt(h - 10 * u)}" fill="none" '
+         f'stroke="{woods["box"]}" stroke-width="{fmt(0.8 * u)}"/>']
+    reach = w / 2 - 20 * u
+    inside = []
+    for sx, seed, bend in ((1, 4, -0.07), (-1, 9, -0.1)):
+        br = _inlay_spray(10 * u, 2 * u, reach, 4, bend, seed, t, leaves=int(reach / (15 * u)), scale=0.5 * 150 * u / reach)
+        br += _inlay_spray(8 * u, 2 * u, reach * 0.34, 28, -0.5, seed + 2, t, leaves=3, flower="tulip", scale=1.0)
+        br += _inlay_spray(8 * u, -2 * u, reach * 0.36, -30, 0.5, seed + 5, t, leaves=3, flower="tulip", scale=1.0)
+        inside.append(f'<g transform="translate({fmt(cx)},{fmt(cy)}) scale({sx},1)">{br}</g>')
+    kit._ids[0] += 1
+    cid = "clip%d" % kit._ids[0]
+    b.append(f'<clipPath id="{cid}"><rect x="{fmt(6 * u)}" y="{fmt(6 * u)}" width="{fmt(w - 12 * u)}" height="{fmt(h - 12 * u)}"/></clipPath>'
+             f'<g clip-path="url(#{cid})">{"".join(inside)}</g>')
+    # the ribbon and the rose on its knot
+    for sx in (1, -1):
+        loop = (f"M0,2 C{6 * u},-{10 * u} {20 * u},-{12 * u} {17 * u},-{2 * u} C{15 * u},{3 * u} {7 * u},{3 * u} 0,2 Z"
+                f" M{2 * u},{4 * u} C{8 * u},{10 * u} {10 * u},{18 * u} {16 * u},{21 * u} L{11 * u},{21 * u} C{6 * u},{15 * u} {3 * u},{9 * u} 0,{5 * u} Z")
+        b.append(f'<g transform="translate({fmt(cx)},{fmt(cy)}) scale({sx},1)"><path d="{loop}" fill="{t["ribbon"]}" '
+                 f'stroke="{line}" stroke-width="{fmt(0.5 * u)}"/></g>')
+    b.append(_inlay_rose(cx, cy, 10 * u, t["rose"], line, 7))
+    bird = kit.recolour(kit.bird(cx + reach * 0.62, cy + 5 * u, 26 * u, "gilt"), t["bird"][0], line)
+    b.append(bird)
+    b.append(kit.recolour(kit.butterfly(cx - reach * 0.6, cy - 12 * u, 15 * u, "gilt", angle=-18), t["wing"][0], line))
+    return f'<g filter="url(#grain)">{"".join(b)}</g>'
+
+
 def cube_tile(woods, hw=7, a=8):
     """Parquetry in tumbling blocks: each cube is three lozenges of veneer,
     light on top, mid to the left and dark to the right, so the flat

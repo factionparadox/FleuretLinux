@@ -105,9 +105,9 @@ is one file.
 
 | | |
 |---|---|
-| the bar | the lily opens the launcher; MangoWM's tags in Roman numerals; the window's title; the hour and date in the cartouche; the tray; network, sound and battery readings (a click opens the cabinet); the shell at the end opens the session menu |
+| the bar | the lily opens the launcher; MangoWM's tags in Roman numerals; the window's title; the hour and date in the cartouche; the tray; four readings that are always there, network, Bluetooth, sound and power (a click opens that page of the cabinet); the shell at the end opens the session menu |
 | `Super`+`Space` | the launcher: type, `Up`/`Down`, `Enter`. A sum typed there is worked out. The session's own actions are at the end of the list |
-| `Super`+`D` | the cabinet: volume, microphone and backlight; Wi-Fi, Bluetooth, silence and keep-awake switches; battery and power profile; what is playing; networks in range (with the key, for a new one); the calendar; processor, memory and disk; recent notifications |
+| `Super`+`D` | the cabinet, six pages that are always there: **Réglages** (volume, microphone, backlight, mute, silence, keep awake, the dress, what is playing, processor/memory/disk), **Réseau** (wired links, Wi-Fi on and off, networks in range, the key for a new one), **Bluetooth** (on and off, search, connect and pair), **Énergie** (battery, time left, power profile, lock and sleep), **Agenda**, **Avis** (recent notifications). A page whose hardware is missing says so |
 | `Super`+`Escape` | the session menu: lock, sleep, log out, restart, power off |
 | `Super`+`L` | the lock screen. One lily for each character typed. An unattended screen locks itself after five minutes |
 | `Super`+`T` | the other dress, everywhere at once |
@@ -196,7 +196,8 @@ Tested so far:
 * shellcheck over every script
 
 * every port built as a NuTyX package by `forge salle`: the kernel
-  headers, FleurInit, elogind 257.16, polkit 128 (for elogind), piquet, the rc scripts, wlroots
+  headers, FleurInit, elogind 257.16, polkit 128 (for elogind),
+  power-profiles-daemon 0.30, piquet, the rc scripts, wlroots
   0.20.2, scenefx 0.5, mangowc 0.19.6, swaybg, CLI11, quickshell 0.3.2,
   EB Garamond, the art, both GTK themes, the desktop, the installer and
   the live hooks
@@ -216,16 +217,26 @@ Tested so far:
 
 ![The Cour desktop](docs/screenshots/shell-cour.jpg)
 ![The cabinet](docs/screenshots/shell-cabinet-cour.jpg)
+![The cabinet's network page](docs/screenshots/shell-reseau-cour.jpg)
+![The cabinet's power page](docs/screenshots/shell-energie-cour.jpg)
 ![The launcher](docs/screenshots/shell-launcher-cour.jpg)
 ![The lock screen](docs/screenshots/shell-lock-cour.jpg)
 ![The Garde launcher](docs/screenshots/shell-launcher-garde.jpg)
 ![The Garde lock screen](docs/screenshots/shell-lock-garde.jpg)
 
-Written but not yet exercised (the VM has no sound card, backlight,
-battery, radio or tray program): the volume, microphone and backlight
-gauges, the Wi-Fi, Bluetooth and battery sections, the media controls
-and the tray. Not there yet: screenshots (NuTyX has no grim), a
-clipboard history, and a shell-drawn menu for tray items.
+What stands behind those pages, and how far each has been run:
+
+| | service | in the VM |
+|---|---|---|
+| network | NetworkManager | wired link up by DHCP and shown as *filaire*; a test Wi-Fi radio found and switched; no access point in range, so joining a network is not exercised |
+| sound | PipeWire and WirePlumber (in NuTyX's `pipewire`) | a sound card found; volume read and changed |
+| power | UPower, power-profiles-daemon (our port: NuTyX has none) | a test battery read; the profile changed |
+| Bluetooth | BlueZ | no adapter in a VM: the page says so. Untested beyond that |
+| backlight | elogind | no backlight in a VM. Untested |
+
+Not there yet: screenshots (NuTyX has no grim), a clipboard history, and
+a shell-drawn menu for tray items (the tray itself is untested: nothing
+in the VM asks for a place in it).
 
 Not yet run end to end:
 * the ISO (the squashfs, the live initramfs and GRUB from the medium)

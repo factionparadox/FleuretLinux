@@ -1,0 +1,8 @@
+# Fleuret's defaults for GTK programs. GTK asks GSettings before it reads
+# settings.ini, so without this a new user gets Adwaita. fleuret-theme
+# changes the same keys for the user when the dress changes.
+[org.gnome.desktop.interface]
+gtk-theme='Fleuret-Cour'
+icon-theme='Papirus'
+font-name='Noto Sans 10'
+color-scheme='prefer-light'

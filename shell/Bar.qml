@@ -99,7 +99,7 @@ Variants {
                 Text {
                     id: title
                     anchors.verticalCenter: parent.verticalCenter
-                    width: Math.min(implicitWidth, band.width / 2 - 420)
+                    width: Math.min(implicitWidth, Math.max(0, band.width / 2 - 430))
                     elide: Text.ElideRight
                     text: bar.active ? bar.active.title : ""
                     font.family: Theme.serif
@@ -108,19 +108,14 @@ Variants {
                     color: Theme.inkSoft
                 }
             }
-            // the right end: the tray, the readings (a click opens the
-            // cabinet), and the shell that opens the session menu
+            // the right end: the tray, the four readings (each opens its
+            // page of the cabinet), and the shell that opens the session menu
             Row {
                 anchors { right: parent.right; rightMargin: 10; top: parent.top; topMargin: band.inlay + 2 }
                 height: parent.height - band.inlay - 7
                 spacing: 10
                 Tray { height: parent.height }
-                Item {
-                    width: status.width
-                    height: parent.height
-                    Status { id: status; anchors.verticalCenter: parent.verticalCenter }
-                    MouseArea { anchors.fill: parent; onClicked: Session.only("cabinet") }
-                }
+                Status { anchors.verticalCenter: parent.verticalCenter }
                 Item {
                     width: 36
                     height: parent.height

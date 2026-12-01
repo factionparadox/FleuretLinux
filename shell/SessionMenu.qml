@@ -30,7 +30,7 @@ PanelWindow {
     Cabinet {
         anchors.centerIn: parent
         width: 420
-        height: chrome + 30 + 5 * 50 + 44
+        height: chrome + 130 + 5 * 50 + 14
         MouseArea { anchors.fill: parent }
         Item {
             id: keys
@@ -41,22 +41,28 @@ PanelWindow {
             Keys.onReturnPressed: win.go(win.at)
             Keys.onEnterPressed: win.go(win.at)
         }
+        Image {
+            x: 8; y: 8
+            width: parent.width - 16
+            height: width * 64 / 412
+            source: Theme.art + "fleurs-" + Theme.name + ".png"
+        }
         Label {
             anchors.horizontalCenter: parent.horizontalCenter
-            y: 10
+            y: 70
             text: "Vous nous quittez ?"
             size: 22
             style: Text.Raised; styleColor: Theme.cut
         }
         Image {
             anchors.horizontalCenter: parent.horizontalCenter
-            y: 38
+            y: 98
             width: 300; height: 300 * 32 / 360
             source: Theme.art + "flourish-" + Theme.name + ".png"
         }
         Column {
             anchors.horizontalCenter: parent.horizontalCenter
-            y: 70
+            y: 130
             spacing: 4
             Repeater {
                 model: win.choices

@@ -116,6 +116,8 @@ def shell_set():
         both("flourish-" + name, 360, 32, f'<g transform="translate(180,14)">{cp.flourish(360, style)}</g>')
         both("crest-" + name, 136, 56, f'<g transform="translate(68,40)">{cp.crest(30, style)}</g>')
         both("coin-" + name, 104, 104, f'<g transform="translate(4,4)">{kit.relief(cp.corner(96, style))}</g>')
+        # flower marquetry: the head of a panel
+        both("fleurs-" + name, 412, 64, cp.bouquet(412, 64, name))
         # small parts: the shell that is every handle and the session's
         # button, and a push button in its two states (off: wood; on: the
         # ground, with a rose)

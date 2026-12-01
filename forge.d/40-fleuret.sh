@@ -47,6 +47,11 @@ stage_fleuret() {
 	GRUB_DISABLE_OS_PROBER=false
 	EOF
 
+	# GRUB no longer ships efi_uga.mod, but its own script still asks for
+	# it: on UEFI every boot stopped on "efi_uga.mod not found, press any
+	# key" for some seconds.
+	sed -i '/insmod efi_uga/d' "$r/etc/grub.d/00_header"
+
 	# Services piquet starts at boot (only those whose units exist)
 	local units
 	units=$(words "$PIQUET_ENABLE")

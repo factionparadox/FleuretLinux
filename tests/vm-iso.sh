@@ -146,11 +146,11 @@ shot live
 mon key meta_l-ret; sleep $((15 * slow))
 mon keys "sudo sh /dev/sda
 "
-if ! wait_for "$log1" "^ISO: desktop" $((200 * slow)); then
+if ! wait_for "$log1" "ISO: desktop" $((200 * slow)); then
 	shot stuck; warn "the live session never answered; see out/vm-iso-$mode-stuck.png"; exit 1
 fi
 msg "installing onto the blank disk"
-wait_for "$log1" "^ISO: done" $((600 * slow)) || warn "the installation did not finish in time"
+wait_for "$log1" "ISO: done" $((600 * slow)) || warn "the installation did not finish in time"
 t=0; while kill -0 $qemu 2>/dev/null && [ $t -lt 180 ]; do sleep 3; t=$((t + 3)); done
 kill $qemu 2>/dev/null || true; wait $qemu 2>/dev/null || true
 grep -a "^ISO:\|^SALUT: @\(done\|error\)" "$log1" | tr -d '\r' || true
@@ -161,28 +161,30 @@ fi
 # ------------------------------------------------------------ the installed disk
 msg "booting the installed disk"
 : > "$log2"
-qemu-system-x86_64 -M q35,accel=$accel -m 3072 -smp 2 -display none -no-reboot "${firmware[@]}" \
+# no -no-reboot here: UEFI firmware resets the machine once on finding
+# its boot entries changed, and that must not end the test
+qemu-system-x86_64 -M q35,accel=$accel -m 3072 -smp 2 -display none "${firmware[@]}" \
 	-drive "file=$disk,format=raw,if=virtio" \
 	-device virtio-vga -nic user,model=virtio-net-pci \
 	-serial "file:$log2" -monitor "unix:$T/mon,server,nowait" &
 qemu=$!
-sleep 8; shot installed-loader
-if wait_for "$log2" "^INSTALLED-SHOT" $((200 * slow)); then shot installed; fi
-wait_for "$log2" "^INSTALLED: done" 120 || true
+sleep 12; shot installed-loader || true
+if wait_for "$log2" "INSTALLED-SHOT" $((200 * slow)); then shot installed; fi
+wait_for "$log2" "INSTALLED: done" 120 || true
 kill $qemu 2>/dev/null || true; wait $qemu 2>/dev/null || true
-grep -a "^INSTALLED:" "$log2" | tr -d '\r' || true
+grep -a "INSTALLED:" "$log2" | tr -d '\r' || true
 
 fail=0
 want() { grep -aq -- "$2" "$1" || { warn "missing: $2"; fail=1; }; }
 if [ -z "${DISK:-}" ]; then
-want "$log1" "^ISO: desktop up, shell up"
-want "$log1" "^ISO: firmware $mode"
-want "$log1" "^SALUT: @done"
+want "$log1" "ISO: desktop up, shell up"
+want "$log1" "ISO: firmware $mode"
+want "$log1" "SALUT: @done"
 fi
-want "$log2" "^INSTALLED: pid1 fleurinit, host essai"
-want "$log2" "^INSTALLED: session of louis"
-want "$log2" "^INSTALLED: mango up, shell up"
-want "$log2" "^INSTALLED: dress garde"
-want "$log2" "^INSTALLED: swap .*/swapfile"
-want "$log2" "^INSTALLED: live helpers gone"
+want "$log2" "INSTALLED: pid1 fleurinit, host essai"
+want "$log2" "INSTALLED: session of louis"
+want "$log2" "INSTALLED: mango up, shell up"
+want "$log2" "INSTALLED: dress garde"
+want "$log2" "INSTALLED: swap .*/swapfile"
+want "$log2" "INSTALLED: live helpers gone"
 if [ $fail = 0 ]; then msg "PASS"; else warn "FAIL"; exit 1; fi

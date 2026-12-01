@@ -264,6 +264,8 @@ def bootloader(cfg, esp):
     chroot("fleuret-plate boot || true", check=False)
     progress(0.94, "Writing the boot menu")
     chroot("grub-mkconfig -o /boot/grub/grub.cfg")
+    # a module GRUB no longer has; asking for it stops the boot on an error
+    chroot("sed -i '/insmod efi_uga/d' /boot/grub/grub.cfg")
 
 
 def unmount():

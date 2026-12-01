@@ -275,9 +275,14 @@ did. `/run/fleuret/boot.times` says when each boot script was begun;
 waiting for devices (udev) is the longest step.
 
 * the ISO, from its boot loader to an installed system
-  (`tests/vm-iso.sh bios`): ISOLINUX, the live desktop from the
-  squashfs, an installation by salut's backend onto a blank disk, and
-  that disk booted on its own with the new user logged in
+  (`tests/vm-iso.sh bios` and `tests/vm-iso.sh uefi`, both pass):
+  ISOLINUX or GRUB, the live desktop from the squashfs, an installation
+  by salut's backend onto a blank disk with a swap file, and that disk
+  booted on its own: FleurInit as PID 1, the new user logged in, MangoWM
+  and the shell up in the dress that was chosen, the network connected,
+  the live helpers gone
+
+![The installed system, in the Garde](docs/screenshots/installed-garde.jpg)
 
 Not there, or not run:
 * the Framework itself: sleep, the lid, the power key, the charge
@@ -290,6 +295,9 @@ Not there, or not run:
   where to resume from
 * the installer's own window driven by hand; the test drives its
   backend, which is what the window calls
+* a VM with no virtio or other accelerated graphics card (plain VGA,
+  VirtualBox's default): MangoWM refuses to draw in software there and
+  the session does not start
 
 ## Credits
 

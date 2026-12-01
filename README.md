@@ -97,6 +97,20 @@ and the serial log in `out/`.
 That runs FleurInit as PID 1 of a PID namespace, 20 tests in all. It has
 also been booted in QEMU under the NuTyX kernel with the real rc scripts.
 
+## The shell
+
+Fleuret's shell is a Quickshell configuration in `/usr/share/fleuret/shell`
+(a copy in `~/.config/quickshell/fleuret` takes its place). Each part
+is one file.
+
+| | |
+|---|---|
+| the bar | the lily opens the launcher; MangoWM's tags in Roman numerals; the window's title; the hour and date in the cartouche; network, sound and battery when there is something to read |
+| `Super`+`Space` | the launcher: type, `Up`/`Down`, `Enter`. The session's own actions (lock, change dress, log out, restart, power off) are at the end of the list |
+| `Super`+`L` | the lock screen. One lily for each character typed |
+| `Super`+`T` | the other dress, everywhere at once |
+| `fleuret-shell launcher`, `fleuret-shell lock` | the same from a terminal or a script |
+
 ## How FleurInit and systemd share the house
 
 NuTyX dropped SysV at the end of 2026, so every NuTyX package now expects
@@ -155,6 +169,7 @@ tests/            vm-desktop.sh: the stack, and the live session, in a QEMU VM
 rc/               rc, rc.subr, rc.d scripts, rc.conf, ttys, service, sysrc
 initramfs/        live-init.sh: the patches to NuTyX's initramfs init
 desktop/          Mango config, session, theme.d and autostart.d parts, skel
+shell/            the Quickshell shell: bar, launcher, lock screen, notifications
 salut/            the graphical installer and its root backend
 live/             the live session hooks
 theme/            GTK theme builder and ornament layers
@@ -188,15 +203,19 @@ Tested so far:
   MangoWM starts by itself with the wallpaper, sound and Xwayland, and
   the installer opens in the Cour theme
 
-![The live session in the VM: the installer on MangoWM](docs/screenshots/vm-session.png)
+* the shell in that same session: the bar, the launcher opened and
+  searched, a notification, both dresses switched with Super+T, and the
+  lock screen refusing a wrong password and lifting for the right one
+
+![The Cour desktop: the cartouche bar over the installer](docs/screenshots/shell-cour.jpg)
+![The Garde desktop](docs/screenshots/shell-garde.jpg)
+![The lily launcher](docs/screenshots/shell-launcher-cour.jpg)
+![The lock screen, Garde](docs/screenshots/shell-lock-garde.jpg)
 
 Not yet run end to end:
 * the ISO (the squashfs, the live initramfs and GRUB from the medium)
 * an installation with salut onto a disk
 * the Framework hardware
-
-The Quickshell shell (cartouche bar, lily launcher, lock screen) is the
-next piece.
 
 ## Credits
 

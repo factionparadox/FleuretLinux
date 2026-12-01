@@ -1,30 +1,30 @@
-description="The Fleuret desktop: MangoWM session, theme switching, terminal and launcher dress"
+description="The Fleuret desktop: MangoWM session, theme switching and the terminal's dress"
 url="https://github.com/factionparadox/FleuretLinux"
 packager="Fleuret Linux"
 maintainer="Fleuret Linux"
 
 name=fleuret-desktop
 version=0.1.0
-release=1
+release=3
 source=()
-run=(mangowc swaybg quickshell alacritty wofi dbus pipewire fleuret-gtk-theme fleuret-art font-eb-garamond)
+run=(mangowc swaybg fleuret-shell alacritty dbus pipewire fleuret-gtk-theme fleuret-art font-eb-garamond)
 
 build() {
 	F=${FLEURET:-/fleuret}/desktop
 	for b in fleuret-session fleuret-autostart fleuret-theme; do
 		install -Dm755 $F/bin/$b $PKG/usr/bin/$b
 	done
-	install -Dm644 $F/mango/config.conf $PKG/etc/mango/config.conf
+	install -Dm644 $F/mango/config.conf  $PKG/etc/mango/config.conf
+	install -Dm644 $F/mango/fleuret.conf $PKG/usr/share/fleuret/mango/config.conf
 	for t in cour garde; do
 		install -Dm644 $F/mango/$t.conf     $PKG/usr/share/fleuret/mango/$t.conf
 		install -Dm644 $F/alacritty/$t.toml $PKG/usr/share/fleuret/alacritty/$t.toml
-		install -Dm644 $F/wofi/$t.css       $PKG/usr/share/fleuret/wofi/$t.css
 	done
 	for f in $F/theme.d/*.sh; do
 		install -Dm755 $f $PKG/usr/share/fleuret/theme.d/$(basename $f)
 	done
 	for f in $F/autostart.d/*.sh; do
-		install -Dm755 $f $PKG/etc/xdg/fleuret/autostart.d/$(basename $f)
+		install -Dm755 $f $PKG/usr/share/fleuret/autostart.d/$(basename $f)
 	done
 	# defaults for new users
 	install -d $PKG/etc/skel

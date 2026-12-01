@@ -5,7 +5,7 @@ maintainer="Fleuret Linux"
 
 name=fleuret-art
 version=0.1.0
-release=1
+release=2
 source=()
 makedepends=(grub font-eb-garamond)
 
@@ -20,7 +20,7 @@ build() {
 
 	# wallpapers
 	install -d $PKG/usr/share/backgrounds/fleuret
-	for f in $F/art/png/wallpaper-*.png $F/art/png/lock-garde-*.png; do
+	for f in $F/art/png/wallpaper-*.png $F/art/png/lock-*.png; do
 		install -m644 $f $PKG/usr/share/backgrounds/fleuret/
 	done
 

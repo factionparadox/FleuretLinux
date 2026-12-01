@@ -1,0 +1,21 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# fleuret-shell [launcher|lock|ipc ...] — the doors into Fleuret's shell.
+#
+#   fleuret-shell             start the shell (the session does this)
+#   fleuret-shell launcher    open or close the launcher
+#   fleuret-shell lock        lock the screen
+#   fleuret-shell ipc TARGET FUNCTION [ARG...]    any other call
+#
+# The shell is the Quickshell configuration in /usr/share/fleuret/shell,
+# unless you keep one of your own in ~/.config/quickshell/fleuret.
+conf=${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/fleuret
+[ -f "$conf/shell.qml" ] || conf=/usr/share/fleuret/shell
+case ${1:-} in
+	"")       exec qs -p "$conf" ;;
+	launcher) exec qs -p "$conf" ipc call launcher toggle ;;
+	lock)     exec qs -p "$conf" ipc call lock lock ;;
+	ipc)      shift; exec qs -p "$conf" ipc call "$@" ;;
+	*)        echo "usage: fleuret-shell [launcher|lock|ipc TARGET FUNCTION [ARG...]]" >&2; exit 2 ;;
+esac

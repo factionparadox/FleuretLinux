@@ -226,7 +226,10 @@ def configure(cfg, root, esp):
     groups = "audio,video,input,users" + (",wheel" if u.get("admin", True) else "")
     chroot("useradd -m -G %s -s /usr/bin/bash -c %s %s" % (
         groups, shq(u.get("full_name", u["name"])), u["name"]))
-    run(["chroot", TARGET, "/usr/sbin/chpasswd"],
+    # -c: hash it here. Without it chpasswd goes through PAM, and NuTyX's
+    # /etc/pam.d/chpasswd ends in pam_permit: it reports success and
+    # changes nothing.
+    run(["chroot", TARGET, "chpasswd", "-c", "SHA512"],
         input="%s:%s\n" % (u["name"], u["password"]), quiet=True)
     chroot("passwd -l root >/dev/null")
     if u.get("autologin"):

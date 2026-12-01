@@ -27,9 +27,25 @@ fi
 waitfor 'pgrep -u $U -x swaybg >/dev/null 2>&1' 120 && say "wallpaper up" || say "wallpaper FAILED"
 waitfor 'pgrep -u $U -f /usr/bin/salut >/dev/null 2>&1' 120 && say "salut up" || say "salut FAILED"
 say "theme $(cat $H/.config/fleuret/theme 2>/dev/null || echo '(default)')"
-sleep ${VM_SETTLE:-90}              # let the software renderer draw it all
+
+# the shell: it is up, the launcher opens, the lock holds against a wrong
+# password and lifts for the right one. The host types for us: it sends
+# the keys named on each VM-KEYS line.
+Q() { su $U -c "XDG_RUNTIME_DIR=/run/user/$uid WAYLAND_DISPLAY=wayland-0 fleuret-shell ipc $*" 2>/dev/null | tail -n 1; }
+waitfor 'pgrep -u $U -x qs >/dev/null 2>&1' 120 && say "shell up" || say "shell FAILED"
+sleep ${VM_SETTLE:-60}              # let the software renderer draw it all
 echo "VM-SCREENSHOT-NOW"
-sleep 30
+sleep 15
+Q launcher open; sleep 5
+say "launcher $(Q launcher isOpen)"
+Q launcher close
+echo "$U:lys1715" | chpasswd -c SHA512
+Q lock lock; sleep 10
+say "lock $(Q lock isLocked)"
+echo "VM-KEYS x ret"; sleep 30
+say "wrong password: locked $(Q lock isLocked)"
+echo "VM-KEYS l y s 1 7 1 5 ret"; sleep 30
+say "right password: locked $(Q lock isLocked)"
 pgrep -u $U -x mango >/dev/null && say "mango still running"
 say "running: $(ps -u $U -o comm= | sort -u | tr '\n' ' ')"
 L=$H/.cache/fleuret/session.log

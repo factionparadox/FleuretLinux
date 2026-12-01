@@ -46,7 +46,7 @@ blueman pipewire alsa-utils polkit polkit-gnome udisks2 gvfs upower
 power-profiles-daemon acpid xdg-desktop-portal xdg-desktop-portal-gtk
 xdg-user-dirs xdg-utils gtk3 gtk4 libadwaita adwaita-icon-theme
 papirus-icon-theme hicolor-icon-theme noto-fonts noto-fonts-emoji
-ttf-linux-libertine dejavu-ttf alacritty wofi firefox thunar mousepad loupe
+ttf-linux-libertine dejavu-ttf alacritty firefox thunar mousepad loupe
 papers playerctl qt6-base qt6-declarative qt6-wayland qt6-svg qt6-shadertools
 xorg-xwayland xorg-xkeyboard-config xorg-xkbcomp seatd mesa vulkan-icd-loader cjson pcre2 pango cairo
 gdk-pixbuf librsvg jemalloc"

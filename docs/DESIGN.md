@@ -46,7 +46,8 @@ The fleur-de-lis is a recurring leitmotif that appears now and again,
 not on every surface:
 
 * full size on the boot screen
-* on the launcher
+* on the launcher, and as its button at the end of the bar
+* on the lock screen, one small lily for each character of the password
 * occasionally elsewhere: a notification cartouche, the About
   watermark, the regimental colour, the repository's mark, the
   checkbox tick
@@ -75,6 +76,23 @@ Ancien Régime's Gardes françaises.
   folds away.
 
 Empire is part of the regiment's history and is fair game.
+
+## The shell
+
+The bar is a console table seen from the front: a plain band with a gilt
+rule beneath, and in the middle a cartouche that hangs below the band
+like the table's apron, with a scroll at each corner and a knot of
+acanthus at the dip. The hour sits in the band and the date in the
+apron. The knot is allowed to spill over the window beneath it.
+
+Everything on it is set in EB Garamond; there are no icon fonts. Tags
+are Roman numerals, readings are a word and a number (*Son 62*), and a
+small gilt lozenge does the work of every separator and marker.
+
+The launcher and the lock screen are plates: the launcher a framed card
+with a carved piece in each corner, the lock screen the emblem with the
+hour to its left and the date to its right, like supporters either side
+of a shield. Both dresses use the same composition.
 
 ## The plates
 

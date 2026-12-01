@@ -69,6 +69,12 @@ def ornament_set():
             f'<g transform="translate(40,70)">{cp.cartouche(360, 240, style, inner=None)}</g>',
             renders=(("", 440), ("@2x", 880)))
         put("corner-" + style, 96, 96, cp.corner(96, style), renders=(("", 96), ("@2x", 192)))
+    # the bar's cartouche, one for each dress (the ground shows through
+    # nowhere: it is filled with the bar's own colour)
+    for name, style, ground in (("cour", "gilt", C["creme"]), ("garde", "garde", G["habit"])):
+        put("pendant-" + name, 320, 40,
+            f'<g transform="translate(20,0)">{cp.pendant(280, 20, style, inner=ground)}</g>',
+            renders=(("", 320), ("@2x", 640)))
     put("trophee", 200, 200, cp.trophee(200), renders=(("", 200), ("@2x", 400)))
     for name, x, y, size, fn in (("c-scroll", 80, 50, 140, kit.c_scroll),
                                  ("s-scroll", 90, 45, 150, kit.s_scroll)):
@@ -212,6 +218,27 @@ def lock_garde(w, h):
     return "".join(b)
 
 
+def lock_cour(w, h):
+    """The court's lock screen: the gilt emblem on damask paper, the motto
+    on a ribbon of bleu roi. The same composition as the Garde's, so the
+    shell lays the clock and the prompt out once."""
+    b = [paper(w, h, C["papier"], seed=13),
+         f'<rect width="{w}" height="{h}" fill="url(#brocart-papier)" opacity="0.7"/>',
+         f'<rect width="{w}" height="{h}" fill="{C["papier"]}" filter="url(#p-grain)" opacity="0.5"/>',
+         plate_rules(w, h, h * 0.035, C["encre_douce"])]
+    b.append(emblem_at(w / 2, h * 0.4, h * 0.5, "gilt"))
+    rw = h * 0.56
+    y = h * 0.72
+    ribbon = (f"M{fmt(w / 2 - rw / 2)},{fmt(y)} C{fmt(w / 2 - rw / 4)},{fmt(y - h * 0.02)} "
+              f"{fmt(w / 2 + rw / 4)},{fmt(y - h * 0.02)} {fmt(w / 2 + rw / 2)},{fmt(y)} "
+              f"L{fmt(w / 2 + rw / 2 + h * 0.03)},{fmt(y + h * 0.05)} L{fmt(w / 2 + rw / 2 - h * 0.01)},{fmt(y + h * 0.045)} "
+              f"C{fmt(w / 2 + rw / 4)},{fmt(y + h * 0.025)} {fmt(w / 2 - rw / 4)},{fmt(y + h * 0.025)} "
+              f"{fmt(w / 2 - rw / 2 + h * 0.01)},{fmt(y + h * 0.045)} L{fmt(w / 2 - rw / 2 - h * 0.03)},{fmt(y + h * 0.05)} Z")
+    b.append(f'<path d="{ribbon}" fill="{C["bleu_roi"]}" stroke="{C["or_sombre"]}" stroke-width="{fmt(h * 0.002)}"/>')
+    b.append(cp.text(w / 2, y + h * 0.028, "La beauté est une force", h * 0.026, C["creme"], spacing=h * 0.004, caps=True))
+    return "".join(b)
+
+
 def grub_background(w, h):
     """GRUB's screen: the emblem small at the head of the plate, the name,
     and an engraved cartouche below that the boot menu sits inside."""
@@ -260,6 +287,7 @@ def plate_set():
         put(f"wallpaper-cour-{tag}", w, h, wallpaper_cour(w, h), pdefs, renders=(("", w),))
         put(f"wallpaper-garde-{tag}", w, h, wallpaper_garde(w, h), pdefs, renders=(("", w),))
         put(f"lock-garde-{tag}", w, h, lock_garde(w, h), pdefs, renders=(("", w),))
+        put(f"lock-cour-{tag}", w, h, lock_cour(w, h), pdefs, renders=(("", w),))
 
 
 # --------------------------------------------------------------------------

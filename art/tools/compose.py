@@ -110,6 +110,38 @@ def cartouche(w, h, style="gilt", prefix="g", inner=None, garlands=True, seed=3)
     return "\n".join(out)
 
 
+def pendant(w, h, style="gilt", prefix="g", inner=None, u=1.0):
+    """A cartouche for a bar: it hangs from the bar's lower edge like the
+    apron of a console table. Open at the top, where it joins the bar;
+    concave corners below with a scroll on each, and a dip in the middle
+    with a knot of acanthus. (0,0) is the top left of the opening; `u`
+    scales the ornament without changing the opening."""
+    r = 9 * u
+    dip = 5 * u
+    s = w * 0.11
+    band = 2.4 * u
+    run = (f"M0,0 L0,{fmt(h - r)} A{fmt(r)},{fmt(r)} 0 0 0 {fmt(r)},{fmt(h)} "
+           f"L{fmt(w / 2 - s)},{fmt(h)} "
+           f"C{fmt(w / 2 - s * 0.4)},{fmt(h)} {fmt(w / 2 - s * 0.3)},{fmt(h + dip)} {fmt(w / 2)},{fmt(h + dip)} "
+           f"C{fmt(w / 2 + s * 0.3)},{fmt(h + dip)} {fmt(w / 2 + s * 0.4)},{fmt(h)} {fmt(w / 2 + s)},{fmt(h)} "
+           f"L{fmt(w - r)},{fmt(h)} A{fmt(r)},{fmt(r)} 0 0 0 {fmt(w)},{fmt(h - r)} L{fmt(w)},0")
+    out = []
+    if inner:
+        out.append(f'<path d="{run} Z" fill="{inner}"/>')
+    out.append(moulding(run, band, style, prefix))
+    cs = 24 * u
+    for (cx, sx, curl) in ((0, 1, (1.2, 0.4)), (w, -1, (1.05, 0.5))):
+        piece = kit.c_scroll(cs * 0.42, -cs * 0.2, cs, style=style, prefix=prefix, angle=-35,
+                             curl=curl, weight=0.9)
+        piece += kit.acanthus(r * 0.12, -r * 0.12, cs * 0.5, 45, curl=1, style=style, prefix=prefix)
+        out.append(f'<g transform="translate({fmt(cx)},{fmt(h)}) scale({sx},-1)">{piece}</g>')
+    k = 14 * u
+    out.append(kit.acanthus(w / 2, h + dip, k, 158, curl=-1, style=style, prefix=prefix))
+    out.append(kit.acanthus(w / 2, h + dip, k, 22, curl=1, style=style, prefix=prefix))
+    out.append(kit.rose(w / 2, h + dip, k * 0.26, style, prefix))
+    return "\n".join(out)
+
+
 def corner(size, style="gilt", prefix="g", seed=5):
     """A corner piece for the top-left of a panel, in a size x size box.
     Mirror it with transforms for the other corners."""

@@ -8,7 +8,8 @@
 #
 #   sudo tests/vm-desktop.sh            the stack: MangoWM and a test panel, as root
 #   sudo tests/vm-desktop.sh session    the live session: the live user is logged
-#                                       in on tty1 and the desktop starts by itself
+#                                       in on tty1 and the desktop starts by itself;
+#                                       then the shell's launcher and lock are tried
 #
 # Wants: forge's bootstrap, packages and salle stages done (the root must
 # hold fleurinit, fleuret-rc, mangowc, quickshell, dbus, seatd, mesa and a
@@ -30,7 +31,7 @@ done
 mode=${1:-stack}
 case $mode in stack|session) ;; *) die "usage: vm-desktop.sh [stack|session]" ;; esac
 if [ $mode = session ]; then
-	for f in usr/bin/fleuret-session usr/bin/swaybg usr/bin/salut etc/rc.d/live; do
+	for f in usr/bin/fleuret-session usr/bin/swaybg usr/bin/salut usr/bin/fleuret-shell etc/rc.d/live; do
 		[ -e "$ROOTFS/$f" ] || die "the image root has no /$f yet"
 	done
 fi
@@ -59,7 +60,7 @@ EOT
 		done
 		put "$REPO/tests/vm/guest.sh" /root/vm-guest.sh 0100755
 		put "$REPO/tests/vm/shell.qml" /root/shell.qml 0100644
-		put "$REPO/desktop/mango/config.conf" /etc/mango/config.conf 0100644
+		put "$REPO/desktop/mango/fleuret.conf" /etc/mango/config.conf 0100644
 		put "$REPO/desktop/mango/cour.conf" /usr/share/fleuret/mango/cour.conf 0100644
 		put "$REPO/desktop/mango/garde.conf" /usr/share/fleuret/mango/garde.conf 0100644
 		put "$REPO/art/png/wallpaper-cour-1080p.png" /usr/share/backgrounds/fleuret/wallpaper-cour-1080p.png 0100644
@@ -82,7 +83,7 @@ qemu-system-x86_64 -M q35,accel=$accel -m 3072 -smp 2 -display none -no-reboot \
 	-serial "file:$log" -monitor "unix:$T/mon,server,nowait" &
 qemu=$!
 
-limit=${VM_TIMEOUT:-1500} t=0 shot_done=
+limit=${VM_TIMEOUT:-1500} t=0 shot_done="" keys_sent=0
 while kill -0 $qemu 2>/dev/null; do
 	if [ -z "$shot_done" ] && grep -aq "VM-SCREENSHOT-NOW" "$log"; then
 		python3 - "$T/mon" "$T/shot.ppm" "$shot" <<'EOP'
@@ -96,6 +97,19 @@ EOP
 		shot_done=1
 		msg "screenshot: $shot"
 	fi
+	# the guest asks for key presses with lines "VM-KEYS key key ..."
+	keys_seen=$(grep -ac "^VM-KEYS " "$log" || true)
+	while [ "$keys_sent" -lt "$keys_seen" ]; do
+		keys_sent=$((keys_sent + 1))
+		# shellcheck disable=SC2046
+		python3 - "$T/mon" $(grep -a "^VM-KEYS " "$log" | sed -n "${keys_sent}p" | tr -d '\r' | cut -d' ' -f2-) <<'EOP'
+import socket, sys, time
+s = socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); time.sleep(0.5); s.recv(65536)
+for key in sys.argv[2:]:
+    s.sendall(("sendkey %s\n" % key).encode()); time.sleep(0.4)
+s.close()
+EOP
+	done
 	sleep 2; t=$((t + 2))
 	if [ $t -ge "$limit" ]; then warn "the VM took more than $limit s; stopping it"; kill $qemu; break; fi
 done
@@ -106,7 +120,7 @@ fail=0
 if [ $mode = stack ]; then
 	wants=("VM: pid1 /usr/lib/fleurinit/fleurinit" "VM: mango up" "VM: panel up" "VM: mango still running" "VM: xwayland ok" "reboot: Power down")
 else
-	wants=("VM: pid1 /usr/lib/fleurinit/fleurinit" "VM: mango up as fleuret" "Type=wayland Active=yes" "VM: runtime dir /run/user/" "VM: wallpaper up" "VM: salut still running" "VM: mango still running" "reboot: Power down")
+	wants=("VM: pid1 /usr/lib/fleurinit/fleurinit" "VM: mango up as fleuret" "Type=wayland Active=yes" "VM: runtime dir /run/user/" "VM: wallpaper up" "VM: salut still running" "VM: shell up" "VM: launcher true" "VM: lock true" "VM: wrong password: locked true" "VM: right password: locked false" "VM: mango still running" "reboot: Power down")
 fi
 for want in "${wants[@]}"; do
 	grep -aq -- "$want" "$log" || { warn "missing: $want"; fail=1; }

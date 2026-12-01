@@ -72,5 +72,9 @@ stage_fleuret() {
 		update-desktop-database -q 2>/dev/null || true
 		systemd-sysusers 2>/dev/null || true
 	'
+
+	# Shadow passwords. The bootstrap leaves the hashes in /etc/passwd,
+	# which everyone can read; move them where only root can.
+	in_chroot 'pwconv && grpconv && chmod 600 /etc/shadow /etc/gshadow'
 	umount_chroot "$ROOTFS"
 }

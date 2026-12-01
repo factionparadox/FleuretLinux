@@ -3,17 +3,25 @@
 #
 # fleuret-autostart — run once by MangoWM when the session begins.
 #
-# It starts each script in /etc/xdg/fleuret/autostart.d and
-# ~/.config/fleuret/autostart.d, in name order, and waits with them.
-# Each script starts one thing; to stop one starting, put an empty file
-# of the same name in your own autostart.d.
+# It starts each script in these directories, in name order, and waits
+# with them:
+#   /usr/share/fleuret/autostart.d     Fleuret's own (updated with it)
+#   /etc/xdg/fleuret/autostart.d       this machine's
+#   ~/.config/fleuret/autostart.d      yours
+# Each script starts one thing. A script in a later directory replaces
+# one of the same name in an earlier one; an empty file switches it off.
 
 mine=${XDG_CONFIG_HOME:-$HOME/.config}/fleuret/autostart.d
-for f in /etc/xdg/fleuret/autostart.d/*.sh; do
-	[ -e "$mine/$(basename "$f")" ] && continue      # yours replaces ours
-	[ -x "$f" ] && "$f" &
-done
-for f in "$mine"/*.sh; do
-	[ -x "$f" ] && "$f" &
+set -- /usr/share/fleuret/autostart.d /etc/xdg/fleuret/autostart.d "$mine"
+for d in "$@"; do
+	for f in "$d"/*.sh; do
+		[ -e "$f" ] || continue
+		later=
+		for e in "$@"; do
+			[ -n "$later" ] && [ -e "$e/$(basename "$f")" ] && continue 2
+			[ "$e" = "$d" ] && later=1
+		done
+		[ -x "$f" ] && "$f" &
+	done
 done
 wait

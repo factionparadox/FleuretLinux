@@ -1,22 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The cartouche: the hour in the bar, the date in the apron that hangs
-// from it.
+// from it, a shell at the apron's dip and a swag of flowers either side.
 import Quickshell
 import QtQuick
 
 Item {
     id: root
     required property int bandHeight    // the bar's height
-    width: 320
-    height: bandHeight - 4 + 40
+    readonly property int opening: 300  // the apron's width, without its swags
+    width: 500
+    height: bandHeight - 4 + 52
 
     SystemClock { id: clock; precision: SystemClock.Minutes }
 
     Image {
         y: root.bandHeight - 4
-        width: 320
-        height: 40
-        source: Theme.art + "pendant-" + Theme.name + ".png"
+        width: 500
+        height: 52
+        source: Theme.art + "apron-" + Theme.name + ".png"
     }
     Text {
         anchors.horizontalCenter: parent.horizontalCenter
@@ -30,7 +31,7 @@ Item {
     }
     Text {
         anchors.horizontalCenter: parent.horizontalCenter
-        y: root.bandHeight - 5
+        y: root.bandHeight - 4
         text: Qt.locale().toString(clock.date, "dddd d MMMM")
         font.family: Theme.serif
         font.pixelSize: 14

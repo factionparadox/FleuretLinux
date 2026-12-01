@@ -64,120 +64,134 @@ PanelWindow {
 
     MouseArea { anchors.fill: parent; onClicked: Session.launcher = false }
 
-    Card {
+    // the frame is one carved piece (art/launcher-*.png): the panel is
+    // 500 x 570 inside it, 40 from its left and 96 from its top
+    Item {
+        id: card
         anchors.centerIn: parent
-        width: 540
-        height: Math.min(600, win.height - 120)
-        MouseArea { anchors.fill: parent }          // clicks on the card stay on it
+        width: 580
+        height: 720
+        scale: Math.min(1, (win.height - 40) / height)
 
         Image {
-            id: lily
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: 22
-            width: 46
-            height: 48
-            source: Theme.art + "lys-gilt@2x.png"
-            mipmap: true
+            anchors.fill: parent
+            source: Theme.art + "launcher-" + Theme.name + ".png"
         }
-        TextInput {
-            id: query
-            anchors { top: lily.bottom; topMargin: 10; left: parent.left; right: parent.right; leftMargin: 48; rightMargin: 48 }
-            horizontalAlignment: TextInput.AlignHCenter
-            font.family: Theme.serif
-            font.pixelSize: 24
-            color: Theme.ink
-            selectionColor: Theme.goldLight
-            selectedTextColor: Theme.ink
-            clip: true
-            onTextChanged: list.currentIndex = 0
-            Keys.onEscapePressed: Session.launcher = false
-            Keys.onDownPressed: list.incrementCurrentIndex()
-            Keys.onUpPressed: list.decrementCurrentIndex()
-            Keys.onReturnPressed: win.open(win.results[list.currentIndex])
-            Keys.onEnterPressed: win.open(win.results[list.currentIndex])
+        MouseArea { x: 40; y: 96; width: 500; height: 570 }      // clicks on the panel stay on it
 
-            Text {
-                anchors.centerIn: parent
-                visible: query.text === ""
-                text: "Que désirez-vous ?"
-                font: query.font
-                color: Theme.inkSoft
-                opacity: 0.6
-            }
-        }
         Item {
-            id: rule
-            anchors { top: query.bottom; topMargin: 8; left: parent.left; right: parent.right; leftMargin: 40; rightMargin: 40 }
-            height: 9
-            Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 1; color: Theme.gold }
-            Rectangle { anchors.centerIn: parent; width: 22; height: 9; color: Theme.ground }
-            Diamond { anchors.centerIn: parent; size: 5 }
-        }
-        ListView {
-            id: list
-            anchors { top: rule.bottom; topMargin: 10; bottom: hint.top; bottomMargin: 8; left: parent.left; right: parent.right; leftMargin: 26; rightMargin: 26 }
-            clip: true
-            model: win.results
-            boundsBehavior: Flickable.StopAtBounds
-            highlightMoveDuration: 120
-            highlight: Item {
-                Rectangle { anchors.fill: parent; color: Theme.goldLight; opacity: Theme.garde ? 0.16 : 0.38 }
-                Rectangle { width: parent.width; height: 1; color: Theme.gold }
-                Rectangle { y: parent.height - 1; width: parent.width; height: 1; color: Theme.gold }
+            id: inner
+            x: 40 + 30
+            y: 96 + 30
+            width: 500 - 60
+            height: 570 - 56
+
+            Image {
+                id: lily
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: 8
+                width: 46
+                height: 48
+                source: Theme.art + "lys-gilt@2x.png"
+                mipmap: true
             }
-            delegate: Item {
-                id: row
-                required property var modelData
-                required property int index
-                width: list.width
-                height: 46
-                Diamond {
-                    visible: row.ListView.isCurrentItem
-                    anchors.verticalCenter: parent.verticalCenter
-                    x: 8
-                    size: 4
-                    color: Theme.accent
-                }
+            TextInput {
+                id: query
+                anchors { top: lily.bottom; topMargin: 8; left: parent.left; right: parent.right; leftMargin: 30; rightMargin: 30 }
+                horizontalAlignment: TextInput.AlignHCenter
+                font.family: Theme.serif
+                font.pixelSize: 24
+                color: Theme.ink
+                selectionColor: Theme.goldLight
+                selectedTextColor: Theme.ink
+                clip: true
+                onTextChanged: list.currentIndex = 0
+                Keys.onEscapePressed: Session.launcher = false
+                Keys.onDownPressed: list.incrementCurrentIndex()
+                Keys.onUpPressed: list.decrementCurrentIndex()
+                Keys.onReturnPressed: win.open(win.results[list.currentIndex])
+                Keys.onEnterPressed: win.open(win.results[list.currentIndex])
+
                 Text {
-                    id: label
-                    x: 26
-                    y: 3
-                    width: parent.width - 40
-                    elide: Text.ElideRight
-                    text: row.modelData.name
-                    font.family: Theme.serif
-                    font.pixelSize: 19
-                    font.weight: row.ListView.isCurrentItem ? Font.DemiBold : Font.Normal
-                    color: Theme.ink
-                }
-                Text {
-                    x: 26
-                    y: 25
-                    width: parent.width - 40
-                    elide: Text.ElideRight
-                    text: row.modelData.comment || row.modelData.genericName || ""
-                    font.family: Theme.serif
-                    font.pixelSize: 13
-                    font.italic: true
+                    anchors.centerIn: parent
+                    visible: query.text === ""
+                    text: "Que désirez-vous ?"
+                    font: query.font
                     color: Theme.inkSoft
-                }
-                MouseArea {
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    onPositionChanged: list.currentIndex = row.index
-                    onClicked: win.open(row.modelData)
+                    opacity: 0.6
                 }
             }
-        }
-        Text {
-            id: hint
-            anchors { bottom: parent.bottom; bottomMargin: 16; horizontalCenter: parent.horizontalCenter }
-            text: "Entrée pour ouvrir  ·  Échap pour fermer"
-            font.family: Theme.serif
-            font.pixelSize: 13
-            font.italic: true
-            color: Theme.inkSoft
-            opacity: 0.8
+            Image {
+                id: rule
+                anchors { top: query.bottom; topMargin: 2; horizontalCenter: parent.horizontalCenter }
+                width: 360
+                height: 26
+                source: Theme.art + "flourish-" + Theme.name + ".png"
+            }
+            ListView {
+                id: list
+                anchors { top: rule.bottom; topMargin: 6; left: parent.left; right: parent.right }
+                height: Math.floor((hint.y - 8 - y) / 46) * 46      // whole rows only
+                clip: true
+                model: win.results
+                boundsBehavior: Flickable.StopAtBounds
+                highlightMoveDuration: 120
+                highlight: Item {
+                    Rectangle { anchors.fill: parent; color: Theme.goldLight; opacity: Theme.garde ? 0.18 : 0.42 }
+                    Rectangle { width: parent.width; height: 1; color: Theme.gold }
+                    Rectangle { y: parent.height - 1; width: parent.width; height: 1; color: Theme.gold }
+                }
+                delegate: Item {
+                    id: row
+                    required property var modelData
+                    required property int index
+                    width: list.width
+                    height: 46
+                    Fleuron {
+                        visible: row.ListView.isCurrentItem
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: 6
+                    }
+                    Text {
+                        x: 40
+                        y: 3
+                        width: parent.width - 52
+                        elide: Text.ElideRight
+                        text: row.modelData.name
+                        font.family: Theme.serif
+                        font.pixelSize: 19
+                        font.weight: row.ListView.isCurrentItem ? Font.DemiBold : Font.Normal
+                        color: Theme.ink
+                    }
+                    Text {
+                        x: 40
+                        y: 25
+                        width: parent.width - 52
+                        elide: Text.ElideRight
+                        text: row.modelData.comment || row.modelData.genericName || ""
+                        font.family: Theme.serif
+                        font.pixelSize: 13
+                        font.italic: true
+                        color: Theme.inkSoft
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onPositionChanged: list.currentIndex = row.index
+                        onClicked: win.open(row.modelData)
+                    }
+                }
+            }
+            Text {
+                id: hint
+                anchors { bottom: parent.bottom; bottomMargin: 2; horizontalCenter: parent.horizontalCenter }
+                text: "Entrée pour ouvrir  ·  Échap pour fermer"
+                font.family: Theme.serif
+                font.pixelSize: 13
+                font.italic: true
+                color: Theme.inkSoft
+                opacity: 0.85
+            }
         }
     }
 }

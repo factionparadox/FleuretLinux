@@ -105,7 +105,7 @@ is one file.
 
 | | |
 |---|---|
-| the bar | the lily opens the launcher; MangoWM's tags in Roman numerals; the window's title; the hour and date in the cartouche; network, sound and battery when there is something to read |
+| the bar | damask, marquetry and lace, with a carved bracket at each end. The lily opens the launcher; MangoWM's tags in Roman numerals; the window's title; the hour and date in the cartouche; network, sound and battery when there is something to read |
 | `Super`+`Space` | the launcher: type, `Up`/`Down`, `Enter`. The session's own actions (lock, change dress, log out, restart, power off) are at the end of the list |
 | `Super`+`L` | the lock screen. One lily for each character typed |
 | `Super`+`T` | the other dress, everywhere at once |

@@ -79,20 +79,30 @@ Empire is part of the regiment's history and is fair game.
 
 ## The shell
 
-The bar is a console table seen from the front: a plain band with a gilt
-rule beneath, and in the middle a cartouche that hangs below the band
-like the table's apron, with a scroll at each corner and a knot of
-acanthus at the dip. The hour sits in the band and the date in the
-apron. The knot is allowed to spill over the window beneath it.
+The bar is a console table seen from the front. From the top down: a
+string of marquetry, a band of damask, a gilt rule, and lace hanging
+from the rule in scallops like the edge of a valance. A carved bracket
+with a shell turns each end. In the middle hangs the cartouche, the
+table's apron: scrolls at its corners, a rocaille shell at the dip, and
+a swag of flowers caught up to the rule on either side. The hour sits in
+the band and the date in the apron; the shell is allowed to spill over
+the window beneath it.
 
 Everything on it is set in EB Garamond; there are no icon fonts. Tags
-are Roman numerals, readings are a word and a number (*Son 62*), and a
-small gilt lozenge does the work of every separator and marker.
+are Roman numerals, the one in view inside a small gilt medallion;
+readings are a word and a number (*Son 62*); a bud between two leaves
+does the work of every separator.
 
-The launcher and the lock screen are plates: the launcher a framed card
-with a carved piece in each corner, the lock screen the emblem with the
-hour to its left and the date to its right, like supporters either side
-of a shield. Both dresses use the same composition.
+The launcher is one carved frame on a damask ground: a crest with a
+shell and two unequal scrolls, swags hung from it to the corners, a bud
+half way up each side, a shell beneath. Notifications are the same frame
+small, cut in nine so it fits any text. The lock screen is a plate: the
+emblem, with a tablet either side for the hour and the date, like the
+supporters of a shield, and a carved piece in each corner of the screen.
+
+The damask under all of it is palmettes in an ogival lattice, with no
+lily in it: this ground covers whole panels, and the lily is kept for
+where it means something. Both dresses use the same compositions.
 
 ## The plates
 

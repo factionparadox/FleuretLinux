@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // MangoWM's tags on one monitor, in Roman numerals. Only tags that hold
-// a window, and the one in view, are shown. A click goes there.
+// a window, and the one in view, are shown; the one in view sits in a
+// small gilt medallion. A click goes there.
 import Quickshell
 import Quickshell.WindowManager
 import QtQuick
@@ -22,24 +23,24 @@ Row {
             id: tag
             required property var modelData
             visible: modelData.shouldDisplay
-            width: visible ? Math.max(28, numeral.implicitWidth + 16) : 0
+            width: visible ? 36 : 0
             height: root.height
 
-            Text {
-                id: numeral
+            Image {
+                visible: tag.modelData.active
                 anchors.centerIn: parent
-                anchors.verticalCenterOffset: -2
+                width: 34
+                height: 28
+                source: Theme.art + "medaillon-" + Theme.name + ".png"
+            }
+            Text {
+                anchors.centerIn: parent
+                anchors.verticalCenterOffset: -1
                 text: root.roman[Number(tag.modelData.name)]
                 font.family: Theme.serif
-                font.pixelSize: 17
-                font.weight: tag.modelData.active ? Font.DemiBold : Font.Normal
+                font.pixelSize: tag.modelData.active ? 13 : 16
+                font.weight: tag.modelData.active ? Font.Bold : Font.Normal
                 color: tag.modelData.urgent ? Theme.alert : tag.modelData.active ? Theme.accent : Theme.inkSoft
-            }
-            Diamond {
-                visible: tag.modelData.active
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: parent.height - 9
-                size: 4
             }
             MouseArea {
                 anchors.fill: parent

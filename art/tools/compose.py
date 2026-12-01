@@ -5,6 +5,7 @@ arms, tiling patterns, plates and wallpapers."""
 
 import math
 import random
+import re
 
 import kit
 from kit import C, G, fmt, pt, lerp
@@ -107,38 +108,6 @@ def cartouche(w, h, style="gilt", prefix="g", inner=None, garlands=True, seed=3)
                                n=5, size=m * 0.018, seed=seed))
         out.append(kit.garland(w * 0.7, r * 0.2, w - r * 1.2, r * 0.6, m * 0.16, style, prefix,
                                n=5, size=m * 0.018, seed=seed + 1))
-    return "\n".join(out)
-
-
-def pendant(w, h, style="gilt", prefix="g", inner=None, u=1.0):
-    """A cartouche for a bar: it hangs from the bar's lower edge like the
-    apron of a console table. Open at the top, where it joins the bar;
-    concave corners below with a scroll on each, and a dip in the middle
-    with a knot of acanthus. (0,0) is the top left of the opening; `u`
-    scales the ornament without changing the opening."""
-    r = 9 * u
-    dip = 5 * u
-    s = w * 0.11
-    band = 2.4 * u
-    run = (f"M0,0 L0,{fmt(h - r)} A{fmt(r)},{fmt(r)} 0 0 0 {fmt(r)},{fmt(h)} "
-           f"L{fmt(w / 2 - s)},{fmt(h)} "
-           f"C{fmt(w / 2 - s * 0.4)},{fmt(h)} {fmt(w / 2 - s * 0.3)},{fmt(h + dip)} {fmt(w / 2)},{fmt(h + dip)} "
-           f"C{fmt(w / 2 + s * 0.3)},{fmt(h + dip)} {fmt(w / 2 + s * 0.4)},{fmt(h)} {fmt(w / 2 + s)},{fmt(h)} "
-           f"L{fmt(w - r)},{fmt(h)} A{fmt(r)},{fmt(r)} 0 0 0 {fmt(w)},{fmt(h - r)} L{fmt(w)},0")
-    out = []
-    if inner:
-        out.append(f'<path d="{run} Z" fill="{inner}"/>')
-    out.append(moulding(run, band, style, prefix))
-    cs = 24 * u
-    for (cx, sx, curl) in ((0, 1, (1.2, 0.4)), (w, -1, (1.05, 0.5))):
-        piece = kit.c_scroll(cs * 0.42, -cs * 0.2, cs, style=style, prefix=prefix, angle=-35,
-                             curl=curl, weight=0.9)
-        piece += kit.acanthus(r * 0.12, -r * 0.12, cs * 0.5, 45, curl=1, style=style, prefix=prefix)
-        out.append(f'<g transform="translate({fmt(cx)},{fmt(h)}) scale({sx},-1)">{piece}</g>')
-    k = 14 * u
-    out.append(kit.acanthus(w / 2, h + dip, k, 158, curl=-1, style=style, prefix=prefix))
-    out.append(kit.acanthus(w / 2, h + dip, k, 22, curl=1, style=style, prefix=prefix))
-    out.append(kit.rose(w / 2, h + dip, k * 0.26, style, prefix))
     return "\n".join(out)
 
 
@@ -353,3 +322,239 @@ def text(x, y, s, size, colour, anchor="middle", italic=False, spacing=0, weight
     return (f'<text x="{fmt(x)}" y="{fmt(y)}" font-family="{SERIF}" font-size="{fmt(size)}" '
             f'font-style="{style}" font-variant="{sv}" font-weight="{weight}" fill="{colour}" '
             f'text-anchor="{anchor}" letter-spacing="{fmt(spacing)}">{s}</text>')
+
+
+# --------------------------------------------------------------------------
+# the shell's ornament: grounds, lace, brackets, frames
+# --------------------------------------------------------------------------
+
+def _flat(piece, colour):
+    """The outline of a kit shape, filled flat: for woven and inlaid work."""
+    d = re.search(r'd="([^"]+)"', piece).group(1)
+    return f'<path d="{d}" fill="{colour}"/>'
+
+
+def damask_tile(t=96, ground=None, figure=None):
+    """Damas à palmettes: an ogival lattice with a palmette of acanthus in
+    each compartment, woven tone on tone. No lily: this ground goes under
+    whole panels, and the lily is kept for where it means something.
+    Half-drop repeat, seamless at t x t."""
+    ground = ground or C["creme"]
+    figure = figure or "#E9DDBF"
+    out = [f'<rect width="{t}" height="{t}" fill="{ground}"/>']
+    for (ox, oy) in ((0, 0), (t, 0), (0, t), (t, t), (t / 2, t / 2), (-t / 2, t / 2), (t * 1.5, t / 2),
+                     (t / 2, -t / 2), (t / 2, t * 1.5)):
+        for k, sw in ((0.33, 0.022), (0.27, 0.01)):
+            d = (f"M{fmt(ox)},{fmt(oy - t / 2)} C{fmt(ox + t * k)},{fmt(oy - t * 0.25)} "
+                 f"{fmt(ox + t * k)},{fmt(oy + t * 0.25)} {fmt(ox)},{fmt(oy + t / 2)} "
+                 f"C{fmt(ox - t * k)},{fmt(oy + t * 0.25)} {fmt(ox - t * k)},{fmt(oy - t * 0.25)} {fmt(ox)},{fmt(oy - t / 2)} Z")
+            out.append(f'<path d="{d}" fill="none" stroke="{figure}" stroke-width="{fmt(t * sw)}"/>')
+
+    def palmette(cx, cy, s):
+        p = []
+        for a, ln in ((-90, 1.0), (-58, 0.86), (-122, 0.86), (-26, 0.62), (-154, 0.62)):
+            p.append(_flat(kit.leaf(cx, cy, s * ln, a, 0.3, "flat-cream"), figure))
+        for a, ln in ((90, 0.55), (60, 0.4), (120, 0.4)):
+            p.append(_flat(kit.leaf(cx, cy + s * 0.08, s * ln, a, 0.28, "flat-cream"), figure))
+        for side in (-1, 1):
+            p.append(_flat(kit.c_scroll(cx + side * s * 0.34, cy + s * 0.16, s * 0.5, style="flat-cream",
+                                        angle=90 + side * 62, flip=side > 0, curl=(1.1, 0.5)), figure))
+        p.append(f'<circle cx="{fmt(cx)}" cy="{fmt(cy + s * 0.04)}" r="{fmt(s * 0.09)}" fill="{ground}" '
+                 f'stroke="{figure}" stroke-width="{fmt(s * 0.05)}"/>')
+        return "".join(p)
+
+    s = t * 0.2
+    out.append(palmette(t / 2, t / 2 + s * 0.2, s))
+    for (cx, cy) in ((0, 0), (t, 0), (0, t), (t, t)):
+        out.append(palmette(cx, cy + s * 0.2, s))
+    for (cx, cy) in ((t / 2, 0), (t / 2, t), (0, t / 2), (t, t / 2)):
+        out.append(f'<circle cx="{fmt(cx)}" cy="{fmt(cy)}" r="{fmt(t * 0.03)}" fill="{figure}"/>')
+    return "\n".join(out)
+
+
+def frieze(p=32, style="gilt", prefix="g"):
+    """Dentelle: lace to hang under a moulding, like the edge of a
+    valance. A row of deep scallops, each an inverted C-scroll whose ends
+    roll up to the rule; a bead and a hanging leaf where two meet, a bud
+    hanging from the bottom of each. Repeats every p; (0,0) is on the
+    rule, and it hangs about 0.6 p below."""
+    out = []
+    arch = kit.c_scroll(0, 0, p * 1.04, style=style, prefix=prefix, curl=(1.0, 1.0), weight=0.8)
+    for k in range(-1, 3):
+        x = k * p + p / 2
+        out.append(f'<g transform="translate({fmt(x)},{fmt(p * 0.36)}) scale(1,-1.45)">{arch}</g>')
+        out.append(kit.leaf(x, p * 0.5, p * 0.13, 90, 0.4, style, prefix))
+        out.append(kit.rose(x, p * 0.5, p * 0.05, style, prefix))
+    for k in range(-1, 3):
+        x = k * p
+        out.append(kit.leaf(x, p * 0.14, p * 0.34, 90, 0.36, style, prefix))
+        out.append(kit.rose(x, p * 0.12, p * 0.07, style, prefix))
+    return "\n".join(out)
+
+
+def _hook(cs, style, prefix, curl=(1.2, 0.4)):
+    """The scroll and leaf that turn a frame's concave corner."""
+    return (kit.c_scroll(cs * 0.42, -cs * 0.2, cs, style=style, prefix=prefix, angle=-35, curl=curl, weight=0.9)
+            + kit.acanthus(1, -1, cs * 0.5, 45, curl=1, style=style, prefix=prefix))
+
+
+def apron(w, h, style="gilt", prefix="g", inner=None):
+    """The bar's cartouche in full dress: the apron of a console table.
+    Open at the top where it joins the bar; concave corners with a scroll
+    on each; a rocaille shell hanging at the dip between two acanthus
+    leaves; and from each corner a swag of flowers caught up to the bar's
+    rule by a knot of leaves. (0,0) is the top left of the opening;
+    ornament runs about 100 to either side and 26 below."""
+    r, dip, band = 9, 5, 2.4
+    s = w * 0.11
+    run = (f"M0,0 L0,{fmt(h - r)} A{fmt(r)},{fmt(r)} 0 0 0 {fmt(r)},{fmt(h)} "
+           f"L{fmt(w / 2 - s)},{fmt(h)} "
+           f"C{fmt(w / 2 - s * 0.4)},{fmt(h)} {fmt(w / 2 - s * 0.3)},{fmt(h + dip)} {fmt(w / 2)},{fmt(h + dip)} "
+           f"C{fmt(w / 2 + s * 0.3)},{fmt(h + dip)} {fmt(w / 2 + s * 0.4)},{fmt(h)} {fmt(w / 2 + s)},{fmt(h)} "
+           f"L{fmt(w - r)},{fmt(h)} A{fmt(r)},{fmt(r)} 0 0 0 {fmt(w)},{fmt(h - r)} L{fmt(w)},0")
+    out = []
+    for (cx, sx, seed) in ((0, 1, 3), (w, -1, 4)):
+        swag = kit.garland(-88, 4, -10, 7, 13, style, prefix, n=4, size=2.5, seed=seed)
+        swag += kit.acanthus(-88, 4, 14, 200, curl=-1, style=style, prefix=prefix)
+        swag += kit.acanthus(-88, 4, 11, 110, curl=1, style=style, prefix=prefix)
+        swag += kit.rose(-88, 4, 3, style, prefix)
+        out.append(f'<g transform="translate({fmt(cx)},0) scale({sx},1)">{swag}</g>')
+    if inner:
+        out.append(f'<path d="{run} Z" fill="{inner}"/>')
+    out.append(moulding(run, band, style, prefix))
+    for (cx, sx, curl) in ((0, 1, (1.2, 0.4)), (w, -1, (1.05, 0.5))):
+        out.append(f'<g transform="translate({fmt(cx)},{fmt(h)}) scale({sx},-1)">{_hook(27, style, prefix, curl)}</g>')
+    out.append(kit.acanthus(w / 2, h + dip - 1, 19, 152, curl=-1, style=style, prefix=prefix))
+    out.append(kit.acanthus(w / 2, h + dip - 1, 19, 28, curl=1, style=style, prefix=prefix))
+    out.append(f'<g transform="translate({fmt(w / 2)},{fmt(h + dip - 3)}) scale(1,-1)">'
+               f'{kit.rocaille_shell(0, 0, 16, style=style, prefix=prefix, ribs=7, asym=0.2)}</g>')
+    return "\n".join(out)
+
+
+def bracket(style="gilt", prefix="g"):
+    """A carved bracket for the end of the bar. It springs from the bar's
+    rule at (0,0) and fills the corner beneath it: a shell in the angle,
+    a scroll turning under it, and a swag of flowers running in along
+    the rule. Drawn for the left end; mirror it for the right. About
+    126 x 34."""
+    out = [kit.garland(38, 5, 112, 4, 12, style, prefix, n=4, size=2.5, seed=6),
+           kit.acanthus(112, 4, 13, -20, curl=1, style=style, prefix=prefix),
+           kit.acanthus(112, 4, 10, 70, curl=-1, style=style, prefix=prefix),
+           kit.rose(112, 4, 3, style, prefix),
+           f'<g transform="translate(46,2) scale(-1.5,-1.5)">{_hook(22, style, prefix)}</g>',
+           kit.acanthus(18, 3, 26, 78, curl=-1, style=style, prefix=prefix),
+           f'<g transform="translate(21,3) scale(1,-1)">'
+           f'{kit.rocaille_shell(0, 0, 13, style=style, prefix=prefix, ribs=7, asym=0.3)}</g>']
+    return "\n".join(out)
+
+
+def crest(sc=40, style="gilt", prefix="g"):
+    """The crest of a frame, to set on any panel's top edge: a rocaille
+    shell with acanthus rising behind it and an S-scroll running out
+    along the edge on either side, the right one a little shorter.
+    (0,0) is the middle of the edge; it stands about 0.9 sc above it and
+    runs 1.9 sc to either side."""
+    out = []
+    for sx, k in ((1, 1.0), (-1, 0.9)):
+        piece = kit.s_scroll(sc * 1.05 * k, -sc * 0.1, sc * 1.35 * k, style=style, prefix=prefix,
+                             weight=0.85, angle=-12, curl=(1.1, 0.9))
+        piece += kit.leaf(sc * 1.75 * k, -sc * 0.02, sc * 0.3, -20, 0.32, style, prefix)
+        piece += kit.acanthus(sc * 0.12, -sc * 0.05, sc * 0.78, -52, curl=-1, style=style, prefix=prefix)
+        out.append(f'<g transform="scale({sx},1)">{piece}</g>')
+    out.append(kit.rocaille_shell(0, sc * 0.05, sc * 0.6, style=style, prefix=prefix, asym=0.18))
+    return "\n".join(out)
+
+
+def flourish(w=360, style="gilt", prefix="g"):
+    """A rule with a life of its own: a small shell in the middle, an
+    S-scroll leaving it on either side and thinning to a hair, a leaf or
+    two on the way. (0,0) is the middle; about 22 high."""
+    out = []
+    half = w / 2
+    for sx in (1, -1):
+        n = 60
+        spine = [(16 + (half - 18) * i / n, 2.0 * math.sin(i / n * math.pi * 2.0) * (1 - i / n)) for i in range(n + 1)]
+        widths = [0.25 + 1.5 * (1 - i / n) ** 1.6 for i in range(n + 1)]
+        piece = f'<path d="{kit.ribbon(spine, widths)}" {kit.ink(style, prefix, 0.6)}/>'
+        piece += kit.s_scroll(34, -1, 46, style=style, prefix=prefix, weight=0.75, angle=-10, curl=(1.1, 0.9))
+        piece += kit.leaf(66, 0, 11, -28, 0.3, style, prefix)
+        piece += kit.leaf(half * 0.62, 0.5, 8, 24, 0.3, style, prefix)
+        piece += kit.rose(half - 4, 0, 1.7, style, prefix)
+        out.append(f'<g transform="scale({sx},1)">{piece}</g>')
+    out.append(kit.acanthus(0, 3, 13, 150, curl=-1, style=style, prefix=prefix))
+    out.append(kit.acanthus(0, 3, 13, 30, curl=1, style=style, prefix=prefix))
+    out.append(kit.rocaille_shell(0, 5, 10, style=style, prefix=prefix, ribs=7, asym=0.2))
+    return "\n".join(out)
+
+
+def medallion(w=34, h=28, style="gilt", prefix="g"):
+    """A small oval frame for one numeral: a gilt ring, a shell on top, a
+    knot of leaves beneath. (0,0) is its centre."""
+    dark = C["or_sombre"] if style == "gilt" else G["or_sombre"]
+    rx, ry = w / 2 - 4, h / 2 - 5
+    out = [f'<ellipse rx="{fmt(rx)}" ry="{fmt(ry)}" fill="none" stroke="{dark}" stroke-width="2.3"/>',
+           f'<ellipse rx="{fmt(rx)}" ry="{fmt(ry)}" fill="none" stroke="url(#{prefix}-gold-v)" stroke-width="1.5"/>',
+           kit.leaf(0, ry, 6, 150, 0.34, style, prefix), kit.leaf(0, ry, 6, 30, 0.34, style, prefix),
+           kit.rose(0, ry, 1.6, style, prefix),
+           kit.rocaille_shell(0, -ry + 1.5, 5.2, style=style, prefix=prefix, ribs=5, asym=0.15)]
+    return "\n".join(out)
+
+
+def fleuron(style="gilt", prefix="g"):
+    """The shell's punctuation mark: a bud between two leaves. (0,0) is
+    its centre; about 22 x 9."""
+    return "\n".join([kit.leaf(-2, 0, 9, 180, 0.34, style, prefix), kit.leaf(2, 0, 9, 0, 0.34, style, prefix),
+                      kit.rose(0, 0, 2.3, style, prefix)])
+
+
+def plaque(w, h, style="gilt", prefix="g", inner=None, u=1.0):
+    """A plain-edged frame whose corners carry the carving, so it can be
+    cut in nine and stretched to any size (BorderImage). (0,0) is the
+    frame's top left; the corner scrolls spill about 12 u outside it.
+    `u` scales the carving for bigger panels."""
+    r, band = 12 * u, 2.6 * u
+    d = frame_path(w, h, r, 0, 0)
+    out = []
+    if inner:
+        out.append(f'<path d="{d}" fill="{inner}"/>')
+    out.append(moulding(d, band, style, prefix))
+    fil = C["or_sombre"] if style == "gilt" else G["or_sombre"]
+    ins = 5 * u
+    out.append(f'<path d="{frame_path(w - 2 * ins, h - 2 * ins, r * 0.8, 0, 0)}" transform="translate({fmt(ins)},{fmt(ins)})" '
+               f'fill="none" stroke="{fil}" stroke-width="{fmt(0.6 * u)}" opacity="0.8"/>')
+    cs = 24 * u
+    rnd = random.Random(9)
+    for (cx, cy, sx, sy) in ((0, 0, 1, 1), (w, 0, -1, 1), (0, h, 1, -1), (w, h, -1, -1)):
+        piece = kit.c_scroll(cs * 0.5, cs * 0.22, cs, style=style, prefix=prefix, angle=-35,
+                             curl=(rnd.uniform(1.0, 1.25), 0.35), weight=0.9)
+        piece += kit.acanthus(r * 0.15, r * 0.15, cs * 0.55, 45, curl=1, style=style, prefix=prefix)
+        piece += kit.acanthus(r * 0.15, r * 0.15, cs * 0.45, 100, curl=-1, style=style, prefix=prefix)
+        out.append(f'<g transform="translate({fmt(cx)},{fmt(cy)}) scale({sx},{sy})">{piece}</g>')
+    return "\n".join(out)
+
+
+def panel(w, h, style="gilt", prefix="g", inner=None, crest_sc=40, u=1.0, swags=True):
+    """A whole framed panel: the plaque, a crest on its top edge with a
+    swag of flowers hung from it to each corner, a bud half way up each
+    side and a shell hanging from the bottom between two leaves. For
+    work of a fixed size (the launcher, the lock screen's two tablets).
+    (0,0) is the frame's top left; allow crest_sc above and half of it
+    below."""
+    k = crest_sc * 0.42
+    out = [plaque(w, h, style, prefix, inner, u)]
+    if swags:
+        for sx, seed in ((1, 21), (-1, 22)):
+            sw = kit.garland(w * 0.06, 13 * u, w * 0.5 - crest_sc * 1.2, 6 * u, crest_sc * 0.5, style, prefix,
+                             n=6, size=2.6 * u, seed=seed)
+            out.append(f'<g transform="translate({fmt(w / 2)},0) scale({sx},1) translate({fmt(-w / 2)},0)">{sw}</g>')
+    out += [f'<g transform="translate({fmt(w / 2)},0)">{crest(crest_sc, style, prefix)}</g>',
+            kit.acanthus(w / 2, h, k * 1.2, 152, curl=-1, style=style, prefix=prefix),
+            kit.acanthus(w / 2, h, k * 1.2, 28, curl=1, style=style, prefix=prefix),
+            f'<g transform="translate({fmt(w / 2)},{fmt(h - 1)}) scale(1,-1)">'
+            f'{kit.rocaille_shell(0, 0, k, style=style, prefix=prefix, ribs=7, asym=0.2)}</g>']
+    for (x, sx) in ((0, 1), (w, -1)):
+        bud = kit.acanthus(0, -2 * u, 15 * u, -90, curl=1, style=style, prefix=prefix)
+        bud += kit.acanthus(0, 2 * u, 15 * u, 90, curl=-1, style=style, prefix=prefix)
+        bud += kit.rose(0, 0, 3.4 * u, style, prefix)
+        out.append(f'<g transform="translate({fmt(x)},{fmt(h / 2)}) scale({sx},1)">{bud}</g>')
+    return "\n".join(out)

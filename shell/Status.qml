@@ -37,7 +37,7 @@ Row {
         label: "Réseau"
         value: root.network
     }
-    Diamond { visible: net.visible && sound.visible; anchors.verticalCenter: parent.verticalCenter; size: 3 }
+    Fleuron { visible: net.visible && sound.visible; anchors.verticalCenter: parent.verticalCenter }
     StatusItem {
         id: sound
         visible: !!(root.sink && root.sink.audio)
@@ -52,7 +52,7 @@ Row {
             }
         }
     }
-    Diamond { visible: (net.visible || sound.visible) && pile.visible; anchors.verticalCenter: parent.verticalCenter; size: 3 }
+    Fleuron { visible: (net.visible || sound.visible) && pile.visible; anchors.verticalCenter: parent.verticalCenter }
     StatusItem {
         id: pile
         readonly property real pct: !root.battery ? 0 : root.battery.percentage <= 1 ? root.battery.percentage * 100 : root.battery.percentage

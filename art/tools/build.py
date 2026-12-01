@@ -69,12 +69,6 @@ def ornament_set():
             f'<g transform="translate(40,70)">{cp.cartouche(360, 240, style, inner=None)}</g>',
             renders=(("", 440), ("@2x", 880)))
         put("corner-" + style, 96, 96, cp.corner(96, style), renders=(("", 96), ("@2x", 192)))
-    # the bar's cartouche, one for each dress (the ground shows through
-    # nowhere: it is filled with the bar's own colour)
-    for name, style, ground in (("cour", "gilt", C["creme"]), ("garde", "garde", G["habit"])):
-        put("pendant-" + name, 320, 40,
-            f'<g transform="translate(20,0)">{cp.pendant(280, 20, style, inner=ground)}</g>',
-            renders=(("", 320), ("@2x", 640)))
     put("trophee", 200, 200, cp.trophee(200), renders=(("", 200), ("@2x", 400)))
     for name, x, y, size, fn in (("c-scroll", 80, 50, 140, kit.c_scroll),
                                  ("s-scroll", 90, 45, 150, kit.s_scroll)):
@@ -83,6 +77,42 @@ def ornament_set():
     put("shell-gilt", 140, 90, kit.rocaille_shell(70, 80, 62))
     put("garland-gilt", 320, 90, kit.garland(10, 14, 310, 14, 50, n=7, size=6))
     put("blossom", 40, 40, kit.blossom(20, 20, 16))
+
+
+# --------------------------------------------------------------------------
+# the shell's ornament, once for each dress
+# --------------------------------------------------------------------------
+
+DRESS = (("cour", "gilt", C["creme"], "#E9DDBF"), ("garde", "garde", G["habit"], "#22346A"))
+
+
+def shell_set():
+    one, two = ("", 1), ("@2x", 2)
+
+    def both(name, w, h, body, defs=DEFS):
+        put(name, w, h, body, defs, renders=((one[0], w * one[1]), (two[0], w * two[1])))
+
+    for name, style, ground, figure in DRESS:
+        tile = cp.damask_tile(96, ground=ground, figure=figure)
+        both("tile-damas-" + name, 96, 96, tile)
+        defs = DEFS + cp.pattern_def("damas", None, 96, tile)
+        fill = "url(#damas)"
+        # the bar
+        both("dentelle-" + name, 32, 24, f'<g transform="translate(0,2)">{cp.frieze(32, style)}</g>')
+        both("apron-" + name, 500, 52,
+             f'<g transform="translate(100,0)">{cp.apron(300, 22, style, inner=fill)}</g>', defs)
+        both("bracket-" + name, 130, 36, cp.bracket(style))
+        both("medaillon-" + name, 34, 28, f'<g transform="translate(17,14)">{cp.medallion(34, 28, style)}</g>')
+        both("fleuron-" + name, 24, 10, f'<g transform="translate(12,5)">{cp.fleuron(style)}</g>')
+        # panels
+        both("flourish-" + name, 360, 26, f'<g transform="translate(180,11)">{cp.flourish(360, style)}</g>')
+        both("crest-" + name, 124, 44, f'<g transform="translate(62,31)">{cp.crest(30, style)}</g>')
+        # cut in nine and stretched, so its ground is plain; the damask is
+        # laid inside it by the shell
+        both("plaque-" + name, 184, 124,
+             f'<g transform="translate(12,12)">{cp.plaque(160, 100, style, inner=ground)}</g>')
+        both("launcher-" + name, 580, 720,
+             f'<g transform="translate(40,96)">{cp.panel(500, 570, style, inner=fill, crest_sc=74, u=1.9)}</g>', defs)
 
 
 # --------------------------------------------------------------------------
@@ -200,12 +230,29 @@ def wallpaper_garde(w, h):
     return "".join(b)
 
 
+def tablets(w, h, style, fill):
+    """The lock screen's two tablets, one either side of the emblem like
+    the supporters of a shield: the shell writes the hour in the left
+    one and the date in the right. Their centres are 0.37 h from the
+    middle, at the emblem's height; each is 0.317 h by 0.187 h."""
+    k = h / 600
+    pw, ph = 190, 112
+    out = []
+    for side in (-1, 1):
+        x = w / 2 + side * 0.37 * h - pw * k / 2
+        y = 0.40 * h - ph * k / 2
+        out.append(f'<g transform="translate({fmt(x)},{fmt(y)}) scale({fmt(k)})">'
+                   f'{cp.panel(pw, ph, style, inner=fill, crest_sc=30, swags=False)}</g>')
+    return "".join(out)
+
+
 def lock_garde(w, h):
     """The military lock screen: the emblem on the regimental blue, the
     motto on a ribbon, amaranth used once."""
     b = [f'<rect width="{w}" height="{h}" fill="{G["habit_profond"]}"/>',
          f'<rect width="{w}" height="{h}" fill="url(#seme-garde)" opacity="0.35"/>']
     b.append(emblem_at(w / 2, h * 0.4, h * 0.5, "gilt"))
+    b.append(tablets(w, h, "garde", "url(#damas-garde)"))
     rw = h * 0.5
     y = h * 0.72
     ribbon = (f"M{fmt(w / 2 - rw / 2)},{fmt(y)} C{fmt(w / 2 - rw / 4)},{fmt(y - h * 0.02)} "
@@ -227,6 +274,7 @@ def lock_cour(w, h):
          f'<rect width="{w}" height="{h}" fill="{C["papier"]}" filter="url(#p-grain)" opacity="0.5"/>',
          plate_rules(w, h, h * 0.035, C["encre_douce"])]
     b.append(emblem_at(w / 2, h * 0.4, h * 0.5, "gilt"))
+    b.append(tablets(w, h, "gilt", "url(#damas-cour)"))
     rw = h * 0.56
     y = h * 0.72
     ribbon = (f"M{fmt(w / 2 - rw / 2)},{fmt(y)} C{fmt(w / 2 - rw / 4)},{fmt(y - h * 0.02)} "
@@ -273,6 +321,8 @@ def plate_set():
     pdefs += cp.pattern_def("brocart-garde", None, 96,
                             cp.brocade_tile(96, ground=G["habit"], figure="#22346A"))
     pdefs += cp.pattern_def("seme-garde", None, 60, cp.seme_tile(60))
+    for name, _style, ground, figure in DRESS:
+        pdefs += cp.pattern_def("damas-" + name, None, 96, cp.damask_tile(96, ground=ground, figure=figure))
     put("grub-background", 1920, 1080, grub_background(1920, 1080), pdefs, renders=(("", 1920),))
     put("isolinux-splash", 640, 480, isolinux_splash(640, 480), pdefs, renders=(("", 640),))
     put("grub-select", 40, 36,
@@ -295,6 +345,7 @@ def plate_set():
 def main(argv):
     emblem_set()
     ornament_set()
+    shell_set()
     pattern_set()
     plate_set()
     want = argv[1:] if len(argv) > 1 else None

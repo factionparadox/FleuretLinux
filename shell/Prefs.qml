@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// What the user has chosen in the cabinet and wants kept: written to
+// ~/.config/fleuret/shell.json as it changes, read back at the start.
+//   lockAfter    minutes left alone before the screen locks (0: never)
+//   sleepAfter   minutes left alone before the machine sleeps (0: never)
+//   chargeLimit  how full the battery may get, in hundredths (100: full)
+pragma Singleton
+import Quickshell
+import Quickshell.Io
+import QtQuick
+
+Singleton {
+    property alias lockAfter: store.lockAfter
+    property alias sleepAfter: store.sleepAfter
+    property alias chargeLimit: store.chargeLimit
+
+    FileView {
+        path: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/fleuret/shell.json"
+        watchChanges: true
+        onFileChanged: reload()
+        onAdapterUpdated: writeAdapter()
+        onLoadFailed: e => { if (e === FileViewError.FileNotFound) writeAdapter() }
+        JsonAdapter {
+            id: store
+            property int lockAfter: 5
+            property int sleepAfter: 0
+            property int chargeLimit: 100
+        }
+    }
+}

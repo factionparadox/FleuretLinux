@@ -5,13 +5,13 @@ maintainer="Fleuret Linux"
 
 name=fleuret-desktop
 version=0.1.0
-release=4
+release=5
 source=()
-run=(mangowc swaybg fleuret-shell alacritty dbus pipewire fleuret-gtk-theme fleuret-art font-eb-garamond)
+run=(mangowc swaybg fleuret-shell alacritty dbus pipewire fleuret-gtk-theme fleuret-art font-eb-garamond grim slurp wl-clipboard)
 
 build() {
 	F=${FLEURET:-/fleuret}/desktop
-	for b in fleuret-session fleuret-autostart fleuret-theme; do
+	for b in fleuret-session fleuret-autostart fleuret-theme fleuret-capture fleuret-clip; do
 		install -Dm755 $F/bin/$b $PKG/usr/bin/$b
 	done
 	install -Dm644 $F/mango/config.conf  $PKG/etc/mango/config.conf
@@ -27,6 +27,8 @@ build() {
 	for f in $F/autostart.d/*.sh; do
 		install -Dm755 $f $PKG/usr/share/fleuret/autostart.d/$(basename $f)
 	done
+	install -Dm644 $F/system/20-fleuret.conf $PKG/etc/elogind/logind.conf.d/20-fleuret.conf
+	install -Dm644 $F/system/60-fleuret-charge.rules $PKG/usr/lib/udev/rules.d/60-fleuret-charge.rules
 	# defaults for new users
 	install -d $PKG/etc/skel
 	cp -a $F/skel/.config $PKG/etc/skel/

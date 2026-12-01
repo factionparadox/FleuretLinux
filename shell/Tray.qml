@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The tray: one small icon for each program that asks for a place in
-// it. A click wakes the program; the other button opens its menu.
+// it. A click wakes the program; the other button opens its menu
+// (TrayMenu draws it).
 import Quickshell
 import Quickshell.Widgets
 import Quickshell.Services.SystemTray
@@ -21,18 +22,13 @@ Row {
                 implicitSize: 18
                 source: item.modelData.icon
             }
-            QsMenuAnchor {
-                id: menu
-                menu: item.modelData.menu
-                anchor.item: item
-            }
             MouseArea {
                 anchors.fill: parent
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                 onClicked: m => {
                     if (m.button === Qt.RightButton || item.modelData.onlyMenu) {
                         if (item.modelData.hasMenu)
-                            menu.open();
+                            Session.menu(item.modelData.menu, item.mapToItem(null, item.width / 2, 0).x, item.QsWindow.window.screen);
                     } else {
                         item.modelData.activate();
                     }

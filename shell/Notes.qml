@@ -14,13 +14,16 @@ Singleton {
     readonly property alias server: server
 
     function forget() { record = [] }
+    function keep(app, summary, body) {     // the shell's own word, for the record
+        record = [{ app: app, summary: summary, body: body, at: new Date() }].concat(record).slice(0, 30);
+    }
 
     NotificationServer {
         id: server
         bodySupported: true
         actionsSupported: true
         onNotification: n => {
-            root.record = [{ app: n.appName, summary: n.summary, body: n.body, at: new Date() }].concat(root.record).slice(0, 30);
+            root.keep(n.appName, n.summary, n.body);
             n.tracked = true;
         }
     }

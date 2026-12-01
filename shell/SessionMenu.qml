@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Leaving: lock, sleep, log out, restart, power off. Left and Right
+// Leaving: lock, sleep, hibernate (where the machine can), log out,
+// restart, power off. Up and Down
 // move, Enter does it, Escape thinks better of it.
 import Quickshell
 import Quickshell.Wayland
@@ -17,11 +18,12 @@ PanelWindow {
 
     readonly property var choices: [
         { text: "Verrouiller", run: () => Session.lock() },
-        { text: "Mettre en veille", run: () => Session.sleep() },
+        { text: "Mettre en veille", run: () => Session.sleep(), hide: !Power.canSleep },
+        { text: "Hiberner", run: () => Session.hibernate(), hide: !Power.canHibernate },
         { text: "Quitter", run: () => Session.leave() },
         { text: "Redémarrer", run: () => Session.restart() },
         { text: "Éteindre", run: () => Session.powerOff() }
-    ]
+    ].filter(c => !c.hide)
     property int at: 0
     function go(i) { Session.leaving = false; choices[i].run() }
     onVisibleChanged: if (visible) { at = 0; keys.forceActiveFocus() }
@@ -30,14 +32,14 @@ PanelWindow {
     Cabinet {
         anchors.centerIn: parent
         width: 420
-        height: chrome + 130 + 5 * 50 + 14
+        height: chrome + 130 + win.choices.length * 50 + 14
         MouseArea { anchors.fill: parent }
         Item {
             id: keys
             focus: true
             Keys.onEscapePressed: Session.leaving = false
-            Keys.onUpPressed: win.at = (win.at + 4) % 5
-            Keys.onDownPressed: win.at = (win.at + 1) % 5
+            Keys.onUpPressed: win.at = (win.at + win.choices.length - 1) % win.choices.length
+            Keys.onDownPressed: win.at = (win.at + 1) % win.choices.length
             Keys.onReturnPressed: win.go(win.at)
             Keys.onEnterPressed: win.go(win.at)
         }

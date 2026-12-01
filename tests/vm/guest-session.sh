@@ -53,6 +53,11 @@ tour() {        # the same round in each dress
 	Q sound up; Q light up
 }
 echo "$U:lys1715" | chpasswd -c SHA512
+# the idle lock would cut into the tour: turn it off the way the cabinet
+# does, through the kept preferences, and see that the shell heard
+waitfor '[ -s $H/.config/fleuret/shell.json ]' 30
+sed -i 's/"lockAfter": *[0-9]*/"lockAfter": 0/' $H/.config/fleuret/shell.json
+waitfor '[ "$(Q power lockAfter)" = 0 ]' 30 && say "idle lock off for the test" || say "idle lock STILL ON ($(Q power lockAfter))"
 # the daily things: each reading has something real behind it
 say "user services: $(for d in pipewire wireplumber; do pgrep -u $U -x $d >/dev/null && printf '%s ' $d || printf '(no %s) ' $d; done)"
 waitfor '[ "$(Q status network)" = filaire ]' 60; say "network $(Q status network)"
@@ -64,6 +69,29 @@ before=$(Q status profile); powerprofilesctl set power-saver 2>/dev/null; sleep 
 [ "$(Q status profile)" = PowerSaver ] && say "profile set (was $before)" || say "profile NOT set ($(Q status profile))"
 tour cour
 for page in reseau bluetooth energie; do Q cabinet page $page; sleep 7; shot "cour-$page"; Q cabinet page $page; done
+# the things of every day: a picture of the screen, the clipboard's
+# memory, a tray program's menu, what the power page may do
+R() { su $U -c "XDG_RUNTIME_DIR=/run/user/$uid WAYLAND_DISPLAY=wayland-0 DBUS_SESSION_BUS_ADDRESS='$BUS' $*" 2>/dev/null; }
+cap=$(R fleuret-capture screen | tail -n 1)
+[ -s "$cap" ] && say "capture taken ($(file -b "$cap" | cut -d, -f1-2))" || say "capture FAILED"
+printf 'La beauté est une force' > /tmp/mot; chmod 644 /tmp/mot
+# su takes its children down as it leaves, so the copy stays in front for a while
+(R "timeout 20 wl-copy --foreground < /tmp/mot" &); sleep 10
+kept=$(R fleuret-clip list)
+echo "$kept" | grep -q "txt.*La beauté" && say "clipboard kept the text" || say "clipboard text MISSING"
+echo "$kept" | grep -q "	png	" && say "clipboard kept the picture" || say "clipboard picture MISSING"
+Q clipboard toggle; sleep 9; shot cour-clipboard; say "clipboard panel $(Q clipboard isOpen)"; Q clipboard toggle
+cp /root/tray-item.py /tmp/tray-item.py; chmod 755 /tmp/tray-item.py
+(R "timeout 600 python3 /tmp/tray-item.py" > /root/tray-item.log 2>&1 &)
+if waitfor '[ "$(Q tray count)" = 1 ]' 40; then
+	Q tray menu 0; sleep 8; shot cour-tray-menu; say "tray menu $(Q tray isOpen)"
+	# take a row: the program hears of it, and this one then leaves the tray
+	Q tray choose Quitter
+	waitfor '[ "$(Q tray count)" = 0 ]' 30 && say "tray menu row taken" || say "tray menu row NOT taken ($(tail -n 1 /root/tray-item.log))"
+else
+	say "tray EMPTY ($(tail -n 1 /root/tray-item.log))"
+fi
+say "power: sleep $(Q power canSleep), hibernate $(Q power canHibernate)"
 grep -q "failed to register listener" $H/.cache/fleuret/session.log && say "polkit agent NO" || say "polkit agent yes"
 Q lock lock; sleep 10
 say "lock $(Q lock isLocked)"

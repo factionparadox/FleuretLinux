@@ -1,0 +1,18 @@
+description="Takes pictures of the screen under a Wayland compositor"
+url="https://gitlab.freedesktop.org/emersion/grim"
+packager="Fleuret Linux"
+maintainer="Simon Ser"
+
+name=grim
+version=1.5.0
+release=1
+source=(https://gitlab.freedesktop.org/emersion/grim/-/archive/v$version/grim-$version.tar.gz)
+makedepends=(meson ninja wayland wayland-protocols xorg-pixman libpng libjpeg-turbo)
+run=(wayland xorg-pixman libpng libjpeg-turbo)
+
+build() {
+	cd grim-$version
+	meson setup build --prefix=/usr --buildtype=release -Dman-pages=disabled -Djpeg=enabled
+	ninja -C build
+	DESTDIR=$PKG ninja -C build install
+}

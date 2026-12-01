@@ -20,8 +20,12 @@ PanelWindow {
     readonly property var actions: [
         { name: "Verrouiller", comment: "Lock the screen", run: () => Session.lock() },
         { name: "Le cabinet", comment: "Sound, light, networks, calendar", run: () => Session.only("cabinet") },
+        { name: "Presse-papiers", comment: "What has been copied", run: () => Session.only("clip") },
+        { name: "Capture d'écran", comment: "A picture of the whole screen", run: () => Quickshell.execDetached(["fleuret-capture", "screen", "1"]) },
+        { name: "Capturer une zone", comment: "A picture of part of the screen", run: () => Quickshell.execDetached(["fleuret-capture", "region"]) },
         { name: "Changer de parure", comment: "Cour or Garde", run: () => Quickshell.execDetached(["fleuret-theme", "toggle"]) },
         { name: "Mettre en veille", comment: "Sleep", run: () => Session.sleep() },
+        { name: "Hiberner", comment: "Hibernate", run: () => Session.hibernate(), hide: !Power.canHibernate },
         { name: "Quitter la session", comment: "Log out", run: () => Session.leave() },
         { name: "Redémarrer", comment: "Restart the computer", run: () => Session.restart() },
         { name: "Éteindre", comment: "Power off", run: () => Session.powerOff() }
@@ -56,6 +60,7 @@ PanelWindow {
         if (answer !== null)
             return [{ name: "= " + answer, comment: "Entrée le copie", run: () => Quickshell.clipboardText = answer }];
         const apps = DesktopEntries.applications.values.filter(e => !e.noDisplay);
+        const actions = win.actions.filter(a => !a.hide);
         const all = apps.concat(actions);
         if (q === "")
             return apps.sort((a, b) => a.name.localeCompare(b.name)).concat(actions);

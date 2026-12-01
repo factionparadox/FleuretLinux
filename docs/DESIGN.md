@@ -133,6 +133,17 @@ screen is a plate: the emblem, a tablet either side for the hour and the
 date like the supporters of a shield, and a carved piece in each corner.
 Both dresses use the same compositions.
 
+The clipboard's memory and a tray program's menu are the same cabinet
+again: the first with a list like the launcher's (pictures in small gilt
+frames), the second a small one under its icon. Nothing a program draws
+for itself is left on the bar: a tray menu drawn by GTK or Qt would be
+the one plain thing on a carved surface.
+
+The power key asks rather than acts (elogind is told to leave it alone,
+and MangoWM opens the session menu for it), and restart and power off on
+the Énergie page want a second click. The screen locks before any sleep,
+however it was asked for.
+
 MangoWM's own shadows are kept for windows only. It gives a layer a
 plain rectangle, which is wrong for carved pieces, so the shell paints
 its shadows itself.

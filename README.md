@@ -105,14 +105,16 @@ is one file.
 
 | | |
 |---|---|
-| the bar | the lily opens the launcher; MangoWM's tags in Roman numerals; the window's title; the hour and date in the cartouche; the tray; four readings that are always there, network, Bluetooth, sound and power (a click opens that page of the cabinet); the shell at the end opens the session menu |
+| the bar | the lily opens the launcher; MangoWM's tags in Roman numerals; the window's title; the hour and date in the cartouche; the tray (the other mouse button opens a program's menu, drawn by the shell); four readings that are always there, network, Bluetooth, sound and power (a click opens that page of the cabinet); the shell at the end opens the session menu |
 | `Super`+`Space` | the launcher: type, `Up`/`Down`, `Enter`. A sum typed there is worked out. The session's own actions are at the end of the list |
-| `Super`+`D` | the cabinet, six pages that are always there: **Réglages** (volume, microphone, backlight, mute, silence, keep awake, the dress, what is playing, processor/memory/disk), **Réseau** (wired links, Wi-Fi on and off, networks in range, the key for a new one), **Bluetooth** (on and off, search, connect and pair), **Énergie** (battery, time left, power profile, lock and sleep), **Agenda**, **Avis** (recent notifications). A page whose hardware is missing says so |
-| `Super`+`Escape` | the session menu: lock, sleep, log out, restart, power off |
-| `Super`+`L` | the lock screen. One lily for each character typed. An unattended screen locks itself after five minutes |
+| `Super`+`D` | the cabinet, six pages that are always there: **Réglages** (volume, microphone, backlight, mute, silence, keep awake, the dress, what is playing, processor/memory/disk), **Réseau** (wired links, Wi-Fi on and off, networks in range, the key for a new one), **Bluetooth** (on and off, search, connect and pair), **Énergie** (battery, time left, power profile, a ceiling on the charge where the battery has one, how long before an idle screen locks and the machine sleeps, and the machine itself: lock, sleep, hibernate, leave, restart, power off), **Agenda**, **Avis** (recent notifications). A page whose hardware is missing says so |
+| `Super`+`Escape`, or the power key | the session menu: lock, sleep, hibernate (where the machine can), log out, restart, power off. The power key asks; it does not act. Held down, it still cuts the power |
+| `Super`+`V` | what has been copied, text and pictures, the last forty: `Enter` puts one back on the clipboard, `Delete` forgets it. Anything a password manager marks as secret is never kept |
+| `Print` | a picture of the screen; `Shift`+`Print` or `Super`+`Shift`+`S`, of a part you drag out. Saved in your pictures folder under `Captures` and put on the clipboard |
+| `Super`+`L` | the lock screen. One lily for each character typed. An unattended screen locks itself after five minutes (the Énergie page changes that), and the screen is locked before any sleep, a closed lid included |
 | `Super`+`T` | the other dress, everywhere at once |
 | volume, brightness and media keys | change them, with a gauge on the screen |
-| `fleuret-shell launcher`, `cabinet`, `session`, `lock`, `sound up`, `light down`, `music next` ... | the same from a terminal or a script |
+| `fleuret-shell launcher`, `cabinet`, `session`, `clipboard`, `lock`, `sound up`, `light down`, `music next` ...; `fleuret-capture`, `fleuret-clip` | the same from a terminal or a script |
 
 The shell is also the polkit agent (it asks for the administrator's
 password when a program needs it) and the notification server.
@@ -219,6 +221,8 @@ Tested so far:
 ![The cabinet](docs/screenshots/shell-cabinet-cour.jpg)
 ![The cabinet's network page](docs/screenshots/shell-reseau-cour.jpg)
 ![The cabinet's power page](docs/screenshots/shell-energie-cour.jpg)
+![What has been copied](docs/screenshots/shell-clipboard-cour.jpg)
+![A tray program's menu](docs/screenshots/shell-tray-menu-cour.jpg)
 ![The launcher](docs/screenshots/shell-launcher-cour.jpg)
 ![The lock screen](docs/screenshots/shell-lock-cour.jpg)
 ![The Garde launcher](docs/screenshots/shell-launcher-garde.jpg)
@@ -233,10 +237,10 @@ What stands behind those pages, and how far each has been run:
 | power | UPower, power-profiles-daemon (our port: NuTyX has none) | a test battery read; the profile changed |
 | Bluetooth | BlueZ | no adapter in a VM: the page says so. Untested beyond that |
 | backlight | elogind | no backlight in a VM. Untested |
-
-Not there yet: screenshots (NuTyX has no grim), a clipboard history, and
-a shell-drawn menu for tray items (the tray itself is untested: nothing
-in the VM asks for a place in it).
+| screen pictures | grim, slurp (our ports: NuTyX has neither) | a picture of the whole screen taken, saved and put on the clipboard. Dragging out a region needs a hand on the mouse: not exercised |
+| clipboard | wl-clipboard (our port), `fleuret-clip` | text and a picture copied, kept, and listed in the panel. Putting one back with `Enter` is not exercised |
+| tray | the shell's own menu | a test program takes a place in the tray; its menu opens with a tick, a greyed row, a rule and a menu within the menu; a row taken reaches the program |
+| sleep and idle | elogind | sleep is offered (the VM cannot hibernate, so that is hidden); the idle lock fires after five minutes, and the time is changed through the kept preferences. Sleep itself, the lock on a closed lid, the power key and the charge ceiling need the real machine: untested |
 
 Not yet run end to end:
 * the ISO (the squashfs, the live initramfs and GRUB from the medium)

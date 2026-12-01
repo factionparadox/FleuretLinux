@@ -1,0 +1,37 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# fleuret-capture [screen|region] [SECONDS] — a picture of the screen.
+#
+#   fleuret-capture            the whole screen
+#   fleuret-capture region     drag out the part you want (Escape gives up)
+#   fleuret-capture screen 5   the whole screen, five seconds from now
+#
+# The picture is saved in your pictures folder, under Captures, and put
+# on the clipboard; the shell says where it went.
+mode=${1:-screen}
+wait=${2:-0}
+case $mode in
+	screen|region) ;;
+	*) sed -n '3,11p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+esac
+command -v grim >/dev/null || { echo "fleuret-capture: grim is not installed" >&2; exit 1; }
+
+pictures=$(xdg-user-dir PICTURES 2>/dev/null)
+[ -n "$pictures" ] && [ "$pictures" != "$HOME" ] || pictures=$HOME/Images
+dir=$pictures/Captures
+mkdir -p "$dir" || exit 1
+file=$dir/capture-$(date +%Y-%m-%d-%H%M%S).png
+
+if [ "$mode" = region ]; then
+	# the frame in old gold, the rest of the screen under a brown veil
+	area=$(slurp -b 1a120b66 -c c9a24cff -s 00000000 -w 2) || exit 0
+	[ "$wait" -gt 0 ] 2>/dev/null && sleep "$wait"
+	grim -g "$area" "$file" || exit 1
+else
+	[ "$wait" -gt 0 ] 2>/dev/null && sleep "$wait"
+	grim "$file" || exit 1
+fi
+command -v wl-copy >/dev/null && wl-copy --type image/png < "$file"
+fleuret-shell ipc capture taken "$file" >/dev/null 2>&1
+echo "$file"

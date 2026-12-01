@@ -4,7 +4,9 @@
 //   Réglages    sound, microphone, backlight, switches, music, the machine
 //   Réseau      NetworkManager: wired links, Wi-Fi on and off, networks
 //   Bluetooth   the adapter on and off, searching, devices
-//   Énergie     battery, time left, power profile, sleep
+//   Énergie     battery, time left, power profile, charge ceiling, idle
+//               times, and the machine: lock, sleep, hibernate, leave,
+//               restart, power off
 //   Agenda      the month
 //   Avis        what applications have said
 // A page never disappears because its hardware is missing; it says what
@@ -34,6 +36,8 @@ PanelWindow {
                                   ["energie", "Énergie"], ["agenda", "Agenda"], ["avis", "Avis"]]
     readonly property string page: Session.tab
     property var asking: null            // the network whose key is being typed
+    function minutes(m) { return m === 0 ? "jamais" : m === 60 ? "1 h" : m + " min" }
+    function after(steps, now) { return steps[(steps.indexOf(now) + 1) % steps.length] }
     SystemClock { id: clock; precision: SystemClock.Hours }
     Binding { target: Net.wifi; property: "scannerEnabled"; value: win.visible && win.page === "reseau"; when: !!Net.wifi }
 
@@ -300,15 +304,57 @@ PanelWindow {
                             }
                         }
                     }
+                    Heading { visible: Power.hasCeiling; text: "La pile" }
+                    Row {
+                        visible: Power.hasCeiling
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        spacing: 2
+                        Repeater {
+                            model: [["Ménagée, 80", 80], ["Pleine, 100", 100]]
+                            Bouton {
+                                required property var modelData
+                                text: modelData[0]
+                                on: Power.ceiling === modelData[1]
+                                onClicked: Power.limit(modelData[1])
+                            }
+                        }
+                    }
+                    Note { visible: Power.hasCeiling && !Power.ceilingOurs; text: "Le plafond de charge se lit mais ne se règle pas d'ici." }
                     Heading { text: "Le repos" }
+                    Line {
+                        name: "Verrouiller après"
+                        state: win.minutes(Prefs.lockAfter)
+                        onClicked: Prefs.lockAfter = win.after([1, 2, 5, 10, 15, 30, 0], Prefs.lockAfter)
+                    }
+                    Line {
+                        visible: Power.canSleep
+                        name: "Dormir après"
+                        state: win.minutes(Prefs.sleepAfter)
+                        onClicked: Prefs.sleepAfter = win.after([0, 10, 15, 30, 60], Prefs.sleepAfter)
+                    }
+                    Note { text: "Un clic change la durée." }
+                    Bouton {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: "En éveil"; on: Session.awake; onClicked: Session.awake = !Session.awake
+                    }
+                    Heading { text: "La machine" }
                     Grid {
+                        id: machine
                         anchors.horizontalCenter: parent.horizontalCenter
                         columns: 2
                         spacing: 2
-                        Bouton { text: "En éveil"; on: Session.awake; onClicked: Session.awake = !Session.awake }
+                        // restart and power off want a second click
+                        property string armed: ""
+                        Timer { id: disarm; interval: 4000; onTriggered: machine.armed = "" }
+                        function sure(what, run) {
+                            if (armed === what) { armed = ""; run() } else { armed = what; disarm.restart() }
+                        }
                         Bouton { text: "Verrouiller"; onClicked: Session.lock() }
-                        Bouton { text: "Mettre en veille"; onClicked: Session.sleep() }
-                        Bouton { text: "Quitter…"; onClicked: Session.only("leaving") }
+                        Bouton { visible: Power.canSleep; text: "Mettre en veille"; onClicked: Session.sleep() }
+                        Bouton { visible: Power.canHibernate; text: "Hiberner"; onClicked: Session.hibernate() }
+                        Bouton { text: machine.armed === "leave" ? "Vraiment ?" : "Quitter"; on: machine.armed === "leave"; onClicked: machine.sure("leave", () => Session.leave()) }
+                        Bouton { text: machine.armed === "restart" ? "Vraiment ?" : "Redémarrer"; on: machine.armed === "restart"; onClicked: machine.sure("restart", () => Session.restart()) }
+                        Bouton { text: machine.armed === "off" ? "Vraiment ?" : "Éteindre"; on: machine.armed === "off"; onClicked: machine.sure("off", () => Session.powerOff()) }
                     }
                 }
 

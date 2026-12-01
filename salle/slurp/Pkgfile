@@ -1,0 +1,18 @@
+description="Picks a region of the screen under a Wayland compositor"
+url="https://github.com/emersion/slurp"
+packager="Fleuret Linux"
+maintainer="Simon Ser"
+
+name=slurp
+version=1.5.0
+release=1
+source=(https://github.com/emersion/slurp/archive/v$version/slurp-$version.tar.gz)
+makedepends=(meson ninja wayland wayland-protocols cairo libxkbcommon)
+run=(wayland cairo libxkbcommon)
+
+build() {
+	cd slurp-$version
+	meson setup build --prefix=/usr --buildtype=release -Dman-pages=disabled
+	ninja -C build
+	DESTDIR=$PKG ninja -C build install
+}

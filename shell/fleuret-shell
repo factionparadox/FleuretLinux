@@ -8,6 +8,7 @@
 #   fleuret-shell cabinet [reglages|reseau|bluetooth|energie|agenda|avis]
 #                             open the cabinet, at a page if you name one
 #   fleuret-shell session     the session menu: lock, sleep, leave ...
+#   fleuret-shell clipboard   what has been copied, to be had again
 #   fleuret-shell lock        lock the screen
 #   fleuret-shell sound up|down|mute
 #   fleuret-shell light up|down
@@ -18,13 +19,15 @@
 # unless you keep one of your own in ~/.config/quickshell/fleuret.
 conf=${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/fleuret
 [ -f "$conf/shell.qml" ] || conf=/usr/share/fleuret/shell
+# tray programs name their icons; draw them from the icon theme Fleuret ships
+export QS_ICON_THEME=${QS_ICON_THEME:-Papirus}
 call() { exec qs -p "$conf" ipc call "$@"; }
 case ${1:-} in
 	"")                  exec qs -p "$conf" ;;
 	cabinet)             [ -n "${2:-}" ] && call cabinet page "$2"; call cabinet toggle ;;
-	launcher|session)    call "$1" toggle ;;
+	launcher|session|clipboard) call "$1" toggle ;;
 	lock)                call lock lock ;;
 	sound|light|music)   [ -n "${2:-}" ] || { echo "fleuret-shell $1: what?" >&2; exit 2; }; call "$1" "$2" ;;
 	ipc)                 shift; call "$@" ;;
-	*)                   sed -n '3,19p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+	*)                   sed -n '3,20p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
 esac

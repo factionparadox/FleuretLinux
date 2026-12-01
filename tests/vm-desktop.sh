@@ -66,6 +66,7 @@ EOT
 		put "$REPO/art/png/wallpaper-cour-1080p.png" /usr/share/backgrounds/fleuret/wallpaper-cour-1080p.png 0100644
 	else
 		put "$REPO/tests/vm/guest-session.sh" /root/vm-guest.sh 0100755
+		put "$REPO/tests/vm/tray-item.py" /root/tray-item.py 0100755
 	fi
 } > "$T/debugfs.cmd"
 debugfs -w -f "$T/debugfs.cmd" "$img" >/dev/null 2>&1
@@ -127,7 +128,7 @@ fail=0
 if [ $mode = stack ]; then
 	wants=("VM: pid1 /usr/lib/fleurinit/fleurinit" "VM: mango up" "VM: panel up" "VM: mango still running" "VM: xwayland ok" "reboot: Power down")
 else
-	wants=("VM: pid1 /usr/lib/fleurinit/fleurinit" "VM: mango up as fleuret" "Type=wayland Active=yes" "VM: runtime dir /run/user/" "VM: wallpaper up" "VM: salut still running" "VM: shell up" "VM: network filaire" "VM: wifi card found" "VM: sound card found" "VM: battery found" "VM: profile set" "VM: launcher true" "VM: cabinet true" "VM: session menu true" "VM: polkit agent yes" "VM: lock true" "VM: wrong password: locked true" "VM: right password: locked false" "VM: mango still running" "reboot: Power down")
+	wants=("VM: pid1 /usr/lib/fleurinit/fleurinit" "VM: mango up as fleuret" "Type=wayland Active=yes" "VM: runtime dir /run/user/" "VM: wallpaper up" "VM: salut still running" "VM: shell up" "VM: network filaire" "VM: wifi card found" "VM: sound card found" "VM: battery found" "VM: profile set" "VM: launcher true" "VM: cabinet true" "VM: session menu true" "VM: capture taken" "VM: clipboard kept the text" "VM: clipboard kept the picture" "VM: clipboard panel true" "VM: tray menu true" "VM: tray menu row taken" "VM: idle lock off for the test" "VM: power: sleep true" "VM: polkit agent yes" "VM: lock true" "VM: wrong password: locked true" "VM: right password: locked false" "VM: mango still running" "reboot: Power down")
 fi
 for want in "${wants[@]}"; do
 	grep -aq -- "$want" "$log" || { warn "missing: $want"; fail=1; }

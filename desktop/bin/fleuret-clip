@@ -1,0 +1,84 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# fleuret-clip COMMAND — what has been copied, kept so it can be had again.
+#
+#   fleuret-clip watch        keep what is copied from now on (the session runs this)
+#   fleuret-clip list         what is kept, newest first: NAME <tab> KIND <tab> beginning
+#   fleuret-clip pick NAME    put that one back on the clipboard
+#   fleuret-clip drop NAME    forget that one
+#   fleuret-clip wipe         forget everything
+#
+# The last forty things are kept, text and pictures, in
+# ~/.local/state/fleuret/clip, readable by you alone. Anything a
+# password manager marks as secret is never kept. The shell's
+# clipboard panel (Super+V) is the usual way in.
+dir=${XDG_STATE_HOME:-$HOME/.local/state}/fleuret/clip
+keep=40
+big=4194304        # nothing over 4 MB is kept
+
+# NAME must be one of ours: digits, a dash, a sum, and txt or png
+entry() {
+	case $1 in
+		*[!0-9a-z.-]*|"") echo "fleuret-clip: no such entry" >&2; exit 2 ;;
+		*.txt|*.png) [ -f "$dir/$1" ] || exit 1 ;;
+		*) exit 2 ;;
+	esac
+}
+
+case ${1:-} in
+watch)
+	command -v wl-paste >/dev/null || exit 0
+	wl-paste --type text --watch "$0" store txt &
+	wl-paste --type image/png --watch "$0" store png &
+	wait
+	;;
+store)
+	# run by wl-paste, with the new contents on standard input
+	case ${CLIPBOARD_STATE:-data} in sensitive|nil|clear) cat >/dev/null; exit 0 ;; esac
+	kind=txt; [ "${2:-}" = png ] && kind=png
+	umask 077
+	mkdir -p "$dir" || exit 1
+	new=$dir/.incoming.$$
+	head -c $((big + 1)) > "$new"
+	size=$(wc -c < "$new")
+	if [ "$size" -eq 0 ] || [ "$size" -gt "$big" ] ||
+	   { [ $kind = txt ] && ! grep -q '[^[:space:]]' "$new"; }; then
+		unlink "$new"; exit 0
+	fi
+	sum=$(sha1sum < "$new" | cut -c1-16)
+	for same in "$dir"/*-"$sum".txt "$dir"/*-"$sum".png; do
+		[ -f "$same" ] && unlink "$same"
+	done
+	mv "$new" "$dir/$(date +%s%N)-$sum.$kind"
+	ls -1 "$dir" | sort -r | tail -n +$((keep + 1)) | while read -r old; do
+		unlink "$dir/$old"
+	done
+	;;
+list)
+	[ -d "$dir" ] || exit 0
+	ls -1 "$dir" | sort -r | while read -r f; do
+		case $f in
+			*.png) printf '%s\tpng\t%s\n' "$f" "$dir/$f" ;;
+			*.txt) printf '%s\ttxt\t%s\n' "$f" "$(head -c 600 "$dir/$f" | iconv -c -f UTF-8 -t UTF-8 2>/dev/null | tr '\n\t\r' '   ')" ;;
+		esac
+	done
+	;;
+pick)
+	entry "${2:-}"
+	case $2 in
+		*.png) wl-copy --type image/png < "$dir/$2" ;;
+		*)     wl-copy < "$dir/$2" ;;
+	esac
+	;;
+drop)
+	entry "${2:-}"; unlink "$dir/$2" ;;
+wipe)
+	[ -d "$dir" ] || exit 0
+	ls -1 "$dir" | while read -r f; do
+		case $f in *.txt|*.png) unlink "$dir/$f" ;; esac
+	done
+	;;
+*)
+	sed -n '3,15p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+esac

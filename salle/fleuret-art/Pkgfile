@@ -5,7 +5,7 @@ maintainer="Fleuret Linux"
 
 name=fleuret-art
 version=0.1.0
-release=4
+release=5
 source=()
 makedepends=(grub font-eb-garamond)
 
@@ -29,8 +29,6 @@ build() {
 	install -Dm644 $F/art/src/lys-symbolic.svg $PKG/usr/share/icons/hicolor/symbolic/apps/fleuret-symbolic.svg
 	install -Dm644 $F/art/png/lys-gilt@2x.png $PKG/usr/share/pixmaps/fleuret.png
 
-	# fastfetch's logo: the emblem in half blocks
-	install -Dm644 $F/art/fastfetch/emblem.ans $A/emblem.ans
 
 	# GRUB theme: fonts are cut from EB Garamond at build time
 	G=$PKG/usr/share/grub/themes/fleuret

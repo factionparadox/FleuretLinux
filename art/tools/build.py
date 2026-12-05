@@ -43,6 +43,12 @@ def emblem_set():
     for style in ("gilt", "engraved", "sanguine"):
         put("emblem-" + style, EW, EH, f'<g transform="translate(0,2)">{kit.emblem(style)}</g>',
             renders=(("", 256), ("@2x", 512)))
+    # fastfetch's logo, drawn by foot as a picture: the emblem laid on each
+    # dress's terminal ground, so no transparency is left to the terminal
+    for dress, ground in (("cour", C["creme"]), ("garde", G["habit_profond"])):
+        put("emblem-term-" + dress, EW + 16, EH + 8,
+            f'<g transform="translate(8,6)">{kit.emblem("gilt")}</g>', bg=ground,
+            renders=(("", 340),))
     put("emblem-gilt-noegg", EW, EH, f'<g transform="translate(0,2)">{kit.emblem("gilt", egg=False)}</g>')
     for style in ("gilt", "engraved", "sanguine"):
         put("lys-" + style, 100, 104, kit.fleur(style), renders=(("", 128), ("@2x", 256)))
@@ -396,11 +402,6 @@ def main(argv):
             subprocess.run(["rsvg-convert", "-w", str(width), "-o", out, path], check=True)
         n += 1
     print("wrote %d pieces into art/src and art/png" % n)
-    if not want or any("emblem" in x for x in want):
-        import termlogo
-        # fastfetch's logo: the emblem, dagger on the lily
-        termlogo.write(os.path.join(PNG, "emblem-gilt@term.png"), os.path.join(SRC, "emblem-gilt.svg"),
-                       os.path.join(ART, "fastfetch", "emblem.ans"), lines=22)
 
 
 if __name__ == "__main__":

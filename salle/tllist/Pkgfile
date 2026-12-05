@@ -1,0 +1,17 @@
+description="A C header-only typed linked list, needed to build fcft and foot"
+url="https://codeberg.org/dnkl/tllist"
+packager="Fleuret Linux"
+maintainer="Daniel Eklöf"
+
+name=tllist
+version=1.1.0
+release=1
+source=(https://codeberg.org/dnkl/tllist/archive/$version.tar.gz)
+makedepends=(meson ninja)
+
+build() {
+	cd tllist
+	meson setup build --prefix=/usr --buildtype=release
+	ninja -C build
+	DESTDIR=$PKG ninja -C build install
+}

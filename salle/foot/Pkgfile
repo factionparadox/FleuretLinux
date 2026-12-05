@@ -1,0 +1,25 @@
+description="A fast, lightweight Wayland terminal that shows pictures (sixel): Fleuret's terminal"
+url="https://codeberg.org/dnkl/foot"
+packager="Fleuret Linux"
+maintainer="Daniel Eklöf"
+
+name=foot
+version=1.28.0
+release=1
+source=(https://codeberg.org/dnkl/foot/archive/$version.tar.gz)
+makedepends=(meson ninja tllist fcft wayland wayland-protocols libxkbcommon xorg-pixman xorg-fontconfig ncurses)
+run=(fcft)
+
+build() {
+	cd foot
+	meson setup build --prefix=/usr --buildtype=release \
+		-Ddocs=disabled -Dgrapheme-clustering=disabled -Dthemes=false -Dterminfo=disabled
+	ninja -C build
+	DESTDIR=$PKG ninja -C build install
+	# ncurses carries foot's terminfo these days; only ship ours if it does not
+	if [ ! -e /usr/share/terminfo/f/foot ]; then
+		install -d $PKG/usr/share/terminfo
+		sed 's/@default_terminfo@/foot/g' foot.info > foot.ti
+		tic -x -o $PKG/usr/share/terminfo foot.ti
+	fi
+}

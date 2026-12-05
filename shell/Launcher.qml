@@ -74,7 +74,7 @@ PanelWindow {
         if (e.run)
             e.run();
         else if (e.runInTerminal)
-            Quickshell.execDetached(["alacritty", "-e"].concat(e.command));
+            Quickshell.execDetached(["foot"].concat(e.command));
         else
             e.execute();
     }

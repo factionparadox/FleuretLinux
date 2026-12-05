@@ -1,0 +1,21 @@
+description="A simple library for font loading and glyph rasterisation, for foot"
+url="https://codeberg.org/dnkl/fcft"
+packager="Fleuret Linux"
+maintainer="Daniel Eklöf"
+
+name=fcft
+version=3.3.3
+release=1
+source=(https://codeberg.org/dnkl/fcft/archive/$version.tar.gz)
+makedepends=(meson ninja tllist freetype xorg-fontconfig xorg-pixman)
+
+build() {
+	cd fcft
+	# no text shaping: it needs utf8proc, which NuTyX does not carry, and
+	# a terminal set in DejaVu Sans Mono has no ligatures to shape
+	meson setup build --prefix=/usr --libdir=lib --buildtype=release \
+		-Dgrapheme-shaping=disabled -Drun-shaping=disabled \
+		-Dtest-text-shaping=false -Ddocs=disabled
+	ninja -C build
+	DESTDIR=$PKG ninja -C build install
+}

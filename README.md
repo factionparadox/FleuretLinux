@@ -166,8 +166,10 @@ GTK themes are built on the target from GTK's own default theme,
 recoloured by role through `art/palette.json`, so they always match the
 installed GTK.
 
-fastfetch shows the emblem, the dagger on the lily, drawn in half
-blocks since Alacritty shows no pictures.
+The terminal is foot, which can show pictures, so fastfetch draws the
+emblem, the dagger on the lily, as the real gilt artwork rather than as
+text. Fleuret builds its own fastfetch for this (with ImageMagick), and
+foot with its fcft and tllist, since NuTyX carries none of them.
 
 EB Garamond is the house face everywhere a proportional face can go:
 GTK, the shell, the installer, GRUB, and fontconfig's default serif and

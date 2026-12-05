@@ -5,9 +5,9 @@ maintainer="Fleuret Linux"
 
 name=fleuret-desktop
 version=0.1.0
-release=8
+release=9
 source=()
-run=(mangowc swaybg fleuret-shell alacritty dbus pipewire fleuret-gtk-theme fleuret-icon-theme fleuret-cursors fleuret-art font-eb-garamond grim slurp wl-clipboard wlr-randr wlopm wlsunset)
+run=(mangowc swaybg fleuret-shell foot fastfetch dbus pipewire fleuret-gtk-theme fleuret-icon-theme fleuret-cursors fleuret-art font-eb-garamond grim slurp wl-clipboard wlr-randr wlopm wlsunset)
 
 build() {
 	F=${FLEURET:-/fleuret}/desktop
@@ -19,7 +19,7 @@ build() {
 	install -Dm644 $F/mango/fleuret.conf $PKG/usr/share/fleuret/mango/config.conf
 	for t in cour garde; do
 		install -Dm644 $F/mango/$t.conf     $PKG/usr/share/fleuret/mango/$t.conf
-		install -Dm644 $F/alacritty/$t.toml $PKG/usr/share/fleuret/alacritty/$t.toml
+		install -Dm644 $F/foot/$t.ini $PKG/usr/share/fleuret/foot/$t.ini
 	done
 	for f in $F/theme.d/*.sh; do
 		install -Dm755 $f $PKG/usr/share/fleuret/theme.d/$(basename $f)

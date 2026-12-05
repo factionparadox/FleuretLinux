@@ -5,13 +5,14 @@ maintainer="Leon Henrik Plickat"
 
 name=wlopm
 version=1.0.0
-release=1
+release=2
 source=(https://git.sr.ht/~leon_plickat/wlopm/archive/v$version.tar.gz)
 makedepends=(wayland)
 run=(wayland)
 
 build() {
-	cd wlopm-$version
+	# the forge's archive names the folder after the tag and commit
+	cd wlopm-*/
 	make PREFIX=/usr
 	install -d $PKG/usr/share/bash-completion/completions
 	make PREFIX=/usr DESTDIR=$PKG install

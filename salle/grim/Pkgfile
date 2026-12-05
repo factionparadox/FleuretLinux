@@ -5,13 +5,14 @@ maintainer="Simon Ser"
 
 name=grim
 version=1.5.0
-release=1
+release=2
 source=(https://gitlab.freedesktop.org/emersion/grim/-/archive/v$version/grim-$version.tar.gz)
 makedepends=(meson ninja wayland wayland-protocols xorg-pixman libpng libjpeg-turbo)
 run=(wayland xorg-pixman libpng libjpeg-turbo)
 
 build() {
-	cd grim-$version
+	# the forge's archive names the folder after the tag and commit
+	cd grim-*/
 	meson setup build --prefix=/usr --buildtype=release -Dman-pages=disabled -Djpeg=enabled
 	ninja -C build
 	DESTDIR=$PKG ninja -C build install

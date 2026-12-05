@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # salut-backend CONFIG.json [--dry-run]
+# salut-backend --probe DEVICE        (what is on a partition kept as /home)
 #
 # The part of the Fleuret installer that runs as root. The window (salut)
 # writes a small JSON description of what to do; this script does it and
@@ -90,11 +91,58 @@ def find_image():
 
 # --------------------------------------------------------------------------
 
+LINUX_FS = ("ext4", "ext3", "ext2", "btrfs", "xfs", "f2fs", "jfs", "reiserfs")
+MKFS = {"ext4": ["mkfs.ext4", "-F", "-L"], "btrfs": ["mkfs.btrfs", "-f", "-L"],
+        "xfs": ["mkfs.xfs", "-f", "-L"]}
+OPTS = {"btrfs": "compress=zstd:2,noatime", "ext4": "noatime", "xfs": "noatime"}
+
+
+def blkid(dev, tag):
+    if DRY:
+        return {"TYPE": "ext4"}.get(tag, "")
+    r = subprocess.run(["blkid", "-o", "value", "-s", tag, dev], capture_output=True, text=True)
+    return r.stdout.strip()
+
+
+def disk_of(part):
+    m = re.match(r"(/dev/(?:nvme\d+n\d+|mmcblk\d+|[a-z]+))", part or "")
+    return m.group(1) if m else None
+
+
+def plan_of(cfg):
+    """Turn what the window sent into one plan: which partition is /, which
+    is the EFI partition, and what (if anything) is /home and swap. Each
+    entry says whether it is formatted."""
+    mode = cfg.get("mode", "erase")
+    plan = {"root": None, "esp": None, "home": None, "swap": None}
+    if mode == "manual":                     # the older two-field form
+        plan["root"] = {"path": cfg["root"], "format": True}
+        if cfg.get("esp"):
+            plan["esp"] = {"path": cfg["esp"], "format": bool(cfg.get("format_esp"))}
+    elif mode == "parts":
+        for p in cfg.get("parts", []):
+            role, path = p.get("role"), p.get("path")
+            if not path or role not in ("root", "home-keep", "home-format", "swap",
+                                        "esp-keep", "esp-format"):
+                continue
+            key = role.split("-")[0]
+            if plan[key]:
+                raise RuntimeError("two partitions are both meant to be %s" % key)
+            plan[key] = {"path": path, "format": role.endswith("format") or role == "root"}
+        if not plan["root"]:
+            raise RuntimeError("no partition was chosen for Fleuret itself")
+        used = [v["path"] for v in plan.values() if v]
+        if len(used) != len(set(used)):
+            raise RuntimeError("one partition was given two jobs")
+    return plan
+
+
 def partition(cfg):
-    disk = cfg["disk"]
     fs = cfg.get("filesystem", "ext4")
     efi = efi_booted() or DRY
+    plan = {"root": None, "esp": None, "home": None, "swap": None}
     if cfg.get("mode", "erase") == "erase":
+        disk = cfg["disk"]
         progress(0.02, "Preparing %s" % disk)
         run(["swapoff", "-a"], check=False)
         run(["wipefs", "-a", "-f", disk])
@@ -108,31 +156,94 @@ def partition(cfg):
         run(["partprobe", disk], check=False)
         run(["udevadm", "settle"], check=False)
         time.sleep(0 if DRY else 1)
-        esp = part_name(disk, 1) if efi else None
-        root = part_name(disk, 2)
-        if esp:
-            run(["mkfs.vfat", "-F", "32", "-n", "FLEURETEFI", esp])
+        plan["root"] = {"path": part_name(disk, 2), "format": True}
+        if efi:
+            plan["esp"] = {"path": part_name(disk, 1), "format": True}
     else:
-        root = cfg["root"]
-        esp = cfg.get("esp")
-        if esp and cfg.get("format_esp"):
-            run(["mkfs.vfat", "-F", "32", "-n", "FLEURETEFI", esp])
+        plan = plan_of(cfg)
+        cfg.setdefault("disk", disk_of(plan["root"]["path"]))
+        progress(0.02, "Preparing the partitions you chose")
+        run(["swapoff", "-a"], check=False)
+        for key in ("root", "home", "esp", "swap"):
+            p = plan[key]
+            if p and not DRY and os.path.ismount(p["path"]):
+                raise RuntimeError("%s is in use; close what is using it first" % p["path"])
+            if p and not DRY:
+                run(["umount", p["path"]], check=False, quiet=True)
+        h = plan["home"]
+        if h and not h["format"]:
+            have = blkid(h["path"], "TYPE")
+            if have not in LINUX_FS and not DRY:
+                raise RuntimeError("%s holds %s, not a Linux file system, so it cannot "
+                                   "be kept as /home" % (h["path"], have or "nothing"))
+            h["fstype"] = have
+        e = plan["esp"]
+        if e and not e["format"] and not DRY and blkid(e["path"], "TYPE") != "vfat":
+            raise RuntimeError("%s is not FAT, so it cannot be kept as the EFI partition"
+                               % e["path"])
+    e = plan["esp"]
+    if e and e["format"]:
+        progress(0.04, "Formatting the EFI partition")
+        run(["mkfs.vfat", "-F", "32", "-n", "FLEURETEFI", e["path"]])
+    sw = plan["swap"]
+    if sw and (sw["format"] or (not DRY and blkid(sw["path"], "TYPE") != "swap")):
+        progress(0.05, "Making swap on %s" % sw["path"])
+        run(["mkswap", "-L", "fleuret-swap", sw["path"]])
     progress(0.06, "Making the %s file system" % fs)
-    mk = {"ext4": ["mkfs.ext4", "-F", "-L", "fleuret"],
-          "btrfs": ["mkfs.btrfs", "-f", "-L", "fleuret"],
-          "xfs": ["mkfs.xfs", "-f", "-L", "fleuret"]}[fs]
-    run(mk + [root])
-    return root, esp
+    run(MKFS[fs] + ["fleuret", plan["root"]["path"]])
+    h = plan["home"]
+    if h and h["format"]:
+        progress(0.08, "Making /home")
+        run(MKFS[fs] + ["fleuret-home", h["path"]])
+        h["fstype"] = fs
+    return plan
 
 
-def mount_target(root, esp, fs):
+def probe(dev):
+    """What is on a partition that is to be kept as /home: the folders at
+    its top and who owns them. Mounted read-only, for a moment."""
+    mnt = "/run/salut-probe"
+    os.makedirs(mnt, exist_ok=True)
+    out = {"device": dev, "fstype": blkid(dev, "TYPE"), "folders": []}
+    if out["fstype"] not in LINUX_FS:
+        print(json.dumps(out))
+        return 0
+    if subprocess.run(["mount", "-o", "ro", dev, mnt], capture_output=True).returncode != 0:
+        out["error"] = "could not be mounted"
+        print(json.dumps(out))
+        return 0
+    try:
+        for name in sorted(os.listdir(mnt)):
+            full = os.path.join(mnt, name)
+            if os.path.isdir(full) and not os.path.islink(full) and name != "lost+found":
+                st = os.stat(full)
+                out["folders"].append({"name": name, "uid": st.st_uid, "gid": st.st_gid})
+    finally:
+        subprocess.run(["umount", mnt], capture_output=True)
+    print(json.dumps(out))
+    return 0
+
+
+def mount_target(plan, fs):
     os.makedirs(TARGET, exist_ok=True)
-    opts = {"btrfs": "compress=zstd:2,noatime", "ext4": "noatime", "xfs": "noatime"}[fs]
-    run(["mount", "-o", opts, root, TARGET])
-    if esp:
+    run(["mount", "-o", OPTS[fs], plan["root"]["path"], TARGET])
+    if plan["esp"]:
         if not DRY:
             os.makedirs(TARGET + "/boot/efi", exist_ok=True)
-        run(["mount", esp, TARGET + "/boot/efi"])
+        run(["mount", plan["esp"]["path"], TARGET + "/boot/efi"])
+
+
+def mount_home(plan):
+    """After the system is copied: the image's own /home (the live user's)
+    is cleared first, so nothing of it is written onto a /home you kept."""
+    h = plan["home"]
+    if not h:
+        return
+    progress(0.71, "Joining /home")
+    if not DRY:
+        for name in os.listdir(TARGET + "/home"):
+            run(["rm", "-rf", os.path.join(TARGET, "home", name)], quiet=True)
+    run(["mount", "-o", OPTS.get(h["fstype"], "noatime"), h["path"], TARGET + "/home"])
 
 
 def copy_system():
@@ -182,15 +293,20 @@ def write(path, text, mode=0o644):
     os.chmod(full, mode)
 
 
-def configure(cfg, root, esp):
+def configure(cfg, plan):
     fs = cfg.get("filesystem", "ext4")
     progress(0.72, "Writing the file system table")
     lines = ["# /etc/fstab — written by salut, the Fleuret installer",
-             "UUID=%s  /  %s  %s  0 1" % (uuid_of(root), fs,
-                                         {"btrfs": "compress=zstd:2,noatime",
-                                          "ext4": "noatime", "xfs": "noatime"}[fs])]
-    if esp:
-        lines.append("UUID=%s  /boot/efi  vfat  umask=0077,noatime  0 2" % uuid_of(esp))
+             "UUID=%s  /  %s  %s  0 1" % (uuid_of(plan["root"]["path"]), fs, OPTS[fs])]
+    if plan["esp"]:
+        lines.append("UUID=%s  /boot/efi  vfat  umask=0077,noatime  0 2"
+                     % uuid_of(plan["esp"]["path"]))
+    h = plan["home"]
+    if h:
+        lines.append("UUID=%s  /home  %s  %s  0 2" % (uuid_of(h["path"]), h["fstype"],
+                                                      OPTS.get(h["fstype"], "noatime")))
+    if plan["swap"]:
+        lines.append("UUID=%s  none  swap  defaults  0 0" % uuid_of(plan["swap"]["path"]))
     swap = int(cfg.get("swap_gb", 0))
     if swap > 0:
         progress(0.74, "Making a %d GB swap file" % swap)
@@ -221,11 +337,31 @@ def configure(cfg, root, esp):
     write("/etc/mango/keyboard.conf",
           "# written by salut\nxkb_rules_layout=%s\n" % XKB.get(keymap, keymap))
 
+    # the live user goes first, so the new account can take number 1000;
+    # its home left with the image's /home before a kept /home was mounted,
+    # and it is never -r here, in case a kept folder shares its name
+    chroot("userdel fleuret 2>/dev/null || true", check=False)
+    if not plan["home"]:
+        chroot("rm -rf /home/fleuret", check=False)
+
     progress(0.8, "Welcoming %s" % cfg["user"]["name"])
     u = cfg["user"]
     groups = "audio,video,input,users" + (",wheel" if u.get("admin", True) else "")
-    chroot("useradd -m -G %s -s /usr/bin/bash -c %s %s" % (
-        groups, shq(u.get("full_name", u["name"])), u["name"]))
+    home = "/home/" + u["name"]
+    existing = not DRY and os.path.isdir(TARGET + home)
+    if existing:
+        # a folder kept from before: the account takes its owner's number,
+        # so every file in it is still yours, and Fleuret's starting files
+        # are added only where you have none of your own
+        st = os.stat(TARGET + home)
+        uid = st.st_uid if st.st_uid >= 1000 else 1000
+        say("log", "keeping %s (owner %d)" % (home, st.st_uid))
+        chroot("useradd -M -d %s -u %d -U -G %s -s /usr/bin/bash -c %s %s" % (
+            home, uid, groups, shq(u.get("full_name", u["name"])), u["name"]))
+        chroot("runuser -u %s -- cp -rn /etc/skel/. %s" % (u["name"], home), check=False)
+    else:
+        chroot("useradd -m -u 1000 -G %s -s /usr/bin/bash -c %s %s" % (
+            groups, shq(u.get("full_name", u["name"])), u["name"]))
     # -c: hash it here. Without it chpasswd goes through PAM, and NuTyX's
     # /etc/pam.d/chpasswd ends in pam_permit: it reports success and
     # changes nothing.
@@ -235,24 +371,22 @@ def configure(cfg, root, esp):
     if u.get("autologin"):
         write("/etc/fleuret/autologin", u["name"] + "\n")
     theme = cfg.get("theme", "cour")
-    home = "/home/" + u["name"]
-    chroot("HOME=%s USER=%s fleuret-theme %s >/dev/null 2>&1; chown -R %s: %s/.config"
-           % (home, u["name"], theme, u["name"], home), check=False)
+    chroot("runuser -u %s -- env HOME=%s USER=%s fleuret-theme %s >/dev/null 2>&1"
+           % (u["name"], home, u["name"], theme), check=False)
 
     progress(0.84, "Removing the live session's helpers")
     for pkg in LIVE_ONLY:        # pkgrm takes one package at a time
         chroot("pkgrm %s" % pkg, check=False)
     chroot("rm -f /etc/sudoers.d/90-live /etc/polkit-1/rules.d/00-live.rules /etc/machine-id /var/lib/dbus/machine-id")
-    chroot("userdel -r fleuret 2>/dev/null || true", check=False)
 
 
 def shq(s):
     return "'" + s.replace("'", "'\\''") + "'"
 
 
-def bootloader(cfg, esp):
+def bootloader(cfg, plan):
     progress(0.88, "Installing the boot loader")
-    if efi_booted() or (DRY and esp):
+    if efi_booted() or (DRY and plan["esp"]):
         chroot("grub-install --target=x86_64-efi --efi-directory=/boot/efi "
                "--bootloader-id=Fleuret --recheck")
         # a copy in the fallback path too, for firmware that forgets entries
@@ -270,7 +404,7 @@ def bootloader(cfg, esp):
 
 def unmount():
     for m in ("sys/firmware/efi/efivars", "run", "sys", "proc", "dev/pts", "dev",
-              "boot/efi", ""):
+              "boot/efi", "home", ""):
         path = os.path.join(TARGET, m).rstrip("/")
         if DRY or os.path.ismount(path):
             run(["umount", "-l", path], check=False)
@@ -278,6 +412,10 @@ def unmount():
 
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    if "--probe" in sys.argv:
+        if os.geteuid() != 0:
+            return 1
+        return probe(args[0]) if args else 2
     if not args:
         print(__doc__ if __doc__ else "usage: salut-backend CONFIG.json [--dry-run]")
         return 2
@@ -289,17 +427,18 @@ def main():
         say("error", "salut-backend must run as root")
         return 1
     for key in ("disk", "user"):
-        if key not in cfg and not (key == "disk" and cfg.get("mode") == "manual"):
+        if key not in cfg and not (key == "disk" and cfg.get("mode") in ("manual", "parts")):
             say("error", "missing %s in the configuration" % key)
             return 1
     try:
         fs = cfg.get("filesystem", "ext4")
-        root, esp = partition(cfg)
-        mount_target(root, esp, fs)
+        plan = partition(cfg)
+        mount_target(plan, fs)
         copy_system()
+        mount_home(plan)
         bind_mounts()
-        configure(cfg, root, esp)
-        bootloader(cfg, esp)
+        configure(cfg, plan)
+        bootloader(cfg, plan)
         progress(0.98, "Tidying up")
         run(["sync"])
         unmount()

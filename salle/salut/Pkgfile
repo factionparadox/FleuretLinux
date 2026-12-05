@@ -5,9 +5,9 @@ maintainer="Fleuret Linux"
 
 name=salut
 version=0.1.0
-release=4
+release=5
 source=()
-run=(python python-gobject python-cairo gobject-introspection gtk4 gtk4.lib gptfdisk dosfstools e2fsprogs btrfs-progs xfsprogs squashfs grub efibootmgr util-linux fleuret-art)
+run=(python python-gobject python-cairo gobject-introspection gtk4 gtk4.lib gptfdisk dosfstools e2fsprogs btrfs-progs xfsprogs squashfs grub efibootmgr util-linux fleuret-art gparted)
 
 build() {
 	F=${FLEURET:-/fleuret}/salut

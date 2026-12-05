@@ -49,7 +49,7 @@ papirus-icon-theme hicolor-icon-theme noto-fonts noto-fonts-emoji
 ttf-linux-libertine dejavu-ttf imagemagick firefox nautilus gnome-text-editor loupe
 papers qt6-base qt6-declarative qt6-wayland qt6-svg qt6-shadertools
 xorg-xwayland xorg-xkeyboard-config xorg-xkbcomp seatd mesa vulkan-icd-loader cjson pcre2 pango cairo
-gdk-pixbuf librsvg jemalloc"
+gdk-pixbuf librsvg jemalloc gparted"
 
 # Units piquet starts at boot (NuTyX packages ship these unit files)
 PIQUET_ENABLE="systemd-timesyncd.service NetworkManager.service bluetooth.service upower.service

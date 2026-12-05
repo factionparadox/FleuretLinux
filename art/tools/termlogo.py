@@ -17,13 +17,22 @@ COLS = 38          # characters wide; rows follow (two pixels a row)
 CUT = 110          # alpha below this is background
 
 
-def write(png, svg, out, cols=COLS):
+def write(png, svg, out, cols=COLS, lines=None):
+    """lines, if given, sets the height in terminal lines instead, and
+    the width follows the drawing's shape."""
     import os
     os.makedirs(os.path.dirname(out), exist_ok=True)
     big = png.replace(".png", "-big.png")
-    subprocess.run(["rsvg-convert", "-w", str(cols * 8), "-o", big, svg], check=True)
+    if lines:
+        subprocess.run(["rsvg-convert", "-h", str(lines * 16), "-o", big, svg], check=True)
+    else:
+        subprocess.run(["rsvg-convert", "-w", str(cols * 8), "-o", big, svg], check=True)
     im = Image.open(big).convert("RGBA")
-    rows = cols if cols % 2 == 0 else cols + 1        # square box -> cols px tall = cols/2 rows
+    if lines:
+        rows = lines * 2
+        cols = max(1, round(im.width * rows / im.height))
+    else:
+        rows = cols if cols % 2 == 0 else cols + 1    # square box -> cols px tall = cols/2 rows
     im = im.resize((cols, rows), Image.LANCZOS)
     os.remove(big)
     px = im.load()

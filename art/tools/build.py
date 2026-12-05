@@ -403,10 +403,11 @@ def main(argv):
             subprocess.run(["rsvg-convert", "-w", str(width), "-o", out, path], check=True)
         n += 1
     print("wrote %d pieces into art/src and art/png" % n)
-    if not want or any("unicorn" in x for x in want):
+    if not want or any(x in ("emblem", "unicorn") for x in want):
         import termlogo
-        termlogo.write(os.path.join(PNG, "unicorn-flat@term.png"), os.path.join(SRC, "unicorn-flat.svg"),
-                       os.path.join(ART, "fastfetch", "unicorn.ans"))
+        # fastfetch's logo: the emblem, dagger on the lily
+        termlogo.write(os.path.join(PNG, "emblem-gilt@term.png"), os.path.join(SRC, "emblem-gilt.svg"),
+                       os.path.join(ART, "fastfetch", "emblem.ans"), lines=22)
 
 
 if __name__ == "__main__":

@@ -168,9 +168,9 @@ installed GTK.
 
 The small mark is a unicorn, a nod to NuTyX, the base Fleuret grows
 from: a dished head on an arched neck, a spiral horn and a mane of
-tapering pen strokes, in the same gilt bronze as the rest. It is
-fastfetch's logo (drawn in half blocks, since Alacritty shows no
-pictures) and the icon theme's start-here.
+tapering pen strokes, in the same gilt bronze as the rest. It is the
+icon theme's start-here. fastfetch shows the emblem, the dagger on the
+lily, drawn in half blocks since Alacritty shows no pictures.
 
 <img src="art/png/unicorn-gilt@2x.png" width="160" alt="The Fleuret unicorn">
 

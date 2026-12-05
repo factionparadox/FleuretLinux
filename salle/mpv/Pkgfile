@@ -1,0 +1,24 @@
+description="mpv, the video and music player (NuTyX carries none)"
+url="https://mpv.io"
+packager="Fleuret Linux"
+maintainer="the mpv developers"
+
+# 0.41: 0.42 wants libplacebo 7.387, and NuTyX has 7.360
+name=mpv
+version=0.41.0
+release=1
+source=(https://github.com/mpv-player/mpv/archive/v$version/mpv-$version.tar.gz)
+makedepends=(meson ninja ffmpeg libplacebo libass luajit uchardet libarchive lcms2 shaderc
+             vulkan-headers vulkan-icd-loader libva libvdpau pipewire alsa-lib pulseaudio
+             wayland wayland-protocols libxkbcommon mesa libjpeg-turbo rubberband)
+run=(ffmpeg libplacebo libass luajit)
+
+build() {
+	cd mpv-$version
+	meson setup build --prefix=/usr --buildtype=release \
+		-Dlibmpv=false -Dlua=luajit -Dmanpage-build=disabled \
+		-Dwayland=enabled -Dpipewire=enabled -Dvulkan=enabled \
+		-Djavascript=disabled -Dcdda=disabled -Ddvdnav=disabled
+	ninja -C build
+	DESTDIR=$PKG ninja -C build install
+}

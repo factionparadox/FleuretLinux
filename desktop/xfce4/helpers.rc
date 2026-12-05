@@ -1,0 +1,4 @@
+# Fleuret Linux: Thunar's "Open terminal here" opens foot
+TerminalEmulator=foot
+FileManager=thunar
+WebBrowser=firefox

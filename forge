@@ -8,6 +8,8 @@
 #   sudo ./forge <stage>    run one stage again
 #   sudo ./forge salle mangowc quickshell
 #                           build only the named ports
+#   sudo ./forge again      everything after the base, again (new
+#                           packages, ports, image, ISO): after a git pull
 #   sudo ./forge chroot     a shell inside the image
 #   sudo ./forge clean      throw the work tree away (asks first)
 #
@@ -28,7 +30,7 @@ for s in "$REPO"/forge.d/[0-9]*.sh; do . "$s"; done
 STAGES=(bootstrap packages salle fleuret live iso)
 
 usage() {
-	sed -n '4,18p' "$0" | sed 's/^# \{0,1\}//'
+	sed -n '4,20p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 cleanup() { umount_chroot "$ROOTFS" 2>/dev/null || true; }
@@ -55,6 +57,14 @@ main() {
 			for s in "${STAGES[@]}"; do
 				if stage_is_done "$s"; then info "$s already done"; else run_stage "$s"; fi
 			done
+			msg "Fleuret is ready in $OUT"
+			;;
+		again)
+			# everything after the base system, again: new packages from the
+			# config, then every port (the unchanged ones are only reinstalled,
+			# which also puts Fleuret's systemd back over NuTyX's), the image
+			# and the ISO
+			for s in packages salle fleuret live iso; do run_stage "$s"; done
 			msg "Fleuret is ready in $OUT"
 			;;
 		chroot)

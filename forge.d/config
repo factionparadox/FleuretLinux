@@ -24,7 +24,7 @@ OUT="${OUT:-$REPO/out}"
 ISO_LABEL="FLEURET"
 
 # Extra NuTyX collections beside os, apps, kernels and ncbu
-EXTRA_COLLECTIONS="gnome"
+EXTRA_COLLECTIONS="gnome xfce"
 
 # ---------------------------------------------------------------- packages
 PKGS_SYSTEM="sudo nano vim less file man-db bash-completion htop fastfetch
@@ -46,7 +46,8 @@ blueman pipewire alsa-utils udisks2 gvfs upower
 acpid xdg-desktop-portal xdg-desktop-portal-gtk
 xdg-user-dirs xdg-utils gtk3 gtk4 libadwaita adwaita-icon-theme
 papirus-icon-theme hicolor-icon-theme noto-fonts noto-fonts-emoji
-ttf-linux-libertine dejavu-ttf imagemagick firefox nautilus gnome-text-editor loupe
+ttf-linux-libertine dejavu-ttf imagemagick firefox thunar thunar-archive-plugin tumbler xarchiver
+galculator libreoffice gnome-text-editor loupe
 papers qt6-base qt6-declarative qt6-wayland qt6-svg qt6-shadertools
 xorg-xwayland xorg-xkeyboard-config xorg-xkbcomp seatd mesa vulkan-icd-loader cjson pcre2 pango cairo
 gdk-pixbuf librsvg jemalloc gparted"

@@ -2,6 +2,7 @@
 # Lines are port names; '#' starts a comment.
 linux-headers
 fleurinit
+systemd
 elogind
 polkit
 power-profiles-daemon

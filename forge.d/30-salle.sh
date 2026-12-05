@@ -12,7 +12,7 @@ salle_stamp() {   # a hash of everything a port is built from
 	case $1 in
 		fleurinit)         dirs+=("$REPO/fleurinit") ;;
 		piquet)            dirs+=("$REPO/piquet/piquet") ;;
-		fleuret-rc)        dirs+=("$REPO/rc" "$REPO/rootfs") ;;
+		fleuret-rc)        dirs+=("$REPO/rc" "$REPO/rootfs" "$REPO/salle/systemd") ;;
 		fleuret-art)       dirs+=("$REPO/art/png" "$REPO/art/src" "$REPO/art/grub" "$REPO/art/palette.json") ;;
 		fleuret-gtk-theme) dirs+=("$REPO/theme" "$REPO/art/palette.json") ;;
 		fleuret-icon-theme) dirs+=("$REPO/theme/build-icons.py" "$REPO/art/src/lys-gilt.svg" "$REPO/art/src/lys-symbolic.svg") ;;

@@ -5,7 +5,7 @@ maintainer="Fleuret Linux"
 
 name=fleuret-rc
 version=0.1.0
-release=5
+release=6
 source=()
 run=(fleurinit elogind piquet dbus util-linux procps-ng kbd)
 
@@ -28,6 +28,10 @@ build() {
 	install -Dm755 $F/rc/getty $PKG/usr/lib/fleuret/getty
 	install -Dm755 $F/rc/fleuret-plate $PKG/usr/bin/fleuret-plate
 	install -Dm755 $F/rc/fleuret-upgrade $PKG/usr/bin/fleuret-upgrade
+	# the liberated systemd's port, for fleuret-upgrade to rebuild it
+	for f in Pkgfile liberate-birthdate.patch HELD; do
+		install -Dm644 $F/salle/systemd/$f $PKG/usr/share/fleuret/salle/systemd/$f
+	done
 	install -Dm755 $F/rc/power-source $PKG/usr/lib/fleuret/power-source
 	install -Dm644 $F/rc/timesyncd-fleuret.conf $PKG/usr/lib/systemd/system/systemd-timesyncd.service.d/10-fleuret.conf
 	install -Dm644 $F/rc/60-fleuret-power.rules $PKG/usr/lib/udev/rules.d/60-fleuret-power.rules

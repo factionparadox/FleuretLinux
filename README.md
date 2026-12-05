@@ -20,7 +20,7 @@ systemd ever booting.
 | Base | NuTyX binaries via `cards`, plus Fleuret's own `salle` collection |
 | PID 1 | FleurInit: `/etc/rc`, `/etc/ttys`, `rc.d` ordered by `rcorder`, `rc.conf` |
 | Services | `piquet`: runs `.service` and `.socket` units directly |
-| Sessions | elogind; systemd stays installed only as libsystemd, udevd, tmpfiles and sysusers |
+| Sessions | elogind; systemd (liberated: no birthDate, no homed or userdbd) stays installed only as libsystemd, udevd, tmpfiles and sysusers |
 | Desktop | MangoWM, Quickshell, GTK 3 and 4 themes Fleuret-Cour and Fleuret-Garde |
 | Target | Framework 13 Pro (Intel and AMD boards) |
 
@@ -125,6 +125,16 @@ The shell is also the polkit agent (it asks for the administrator's
 password when a program needs it) and the notification server.
 
 ## How FleurInit and systemd share the house
+
+Fleuret's systemd is its own build, not NuTyX's: the same version, with
+the `birthDate` field systemd added to its user records (for age
+verification) patched out, and with `systemd-homed` and `systemd-userdbd`
+not built at all. The patch is ported from Jeffrey Sardina's Liberated
+systemd, the fork the AUR's `systemd-liberated-git` builds. It is held
+over NuTyX's build like polkit and fastfetch, and when NuTyX moves
+systemd on, `fleuret-upgrade` builds the liberated systemd at the new
+version before it upgrades anything else. If the patch ever stops
+fitting, it stops and asks rather than upgrade around it.
 
 NuTyX dropped SysV at the end of 2026, so every NuTyX package now expects
 systemd. Fleuret keeps systemd installed for its libraries and tools but

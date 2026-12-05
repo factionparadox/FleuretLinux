@@ -7,8 +7,86 @@
 # of the packages it shares a name with NuTyX for are put back (see
 # /etc/rc.d/held). cards will list Fleuret's ports as "unmaintained":
 # that only means NuTyX does not carry them. It does not remove them.
+#
+# systemd is one of those, and it is the one that has to keep pace:
+# Fleuret's has the birthDate field patched out, and other NuTyX packages
+# are built against NuTyX's systemd. So when NuTyX moves systemd on, this
+# first builds the liberated systemd at the same version, from the port
+# in /usr/share/fleuret/salle/systemd, and only then upgrades the rest.
 [ "$(id -u)" -eq 0 ] || exec sudo "$0" "$@"
+
+PORT=/usr/share/fleuret/salle/systemd
+HELD=/usr/share/fleuret/held
+WORK=/var/tmp/salle/systemd       # pkgmk names the collection after the parent: 'salle'
+
+say()  { printf '⚜ %s\n' "$*"; }
+warn() { printf '⚠ %s\n' "$*" >&2; }
+
+# one keypress, no Enter; anything but y is no
+yes_no() {
+	printf '%s [y/N] ' "$1"
+	if [ -t 0 ]; then
+		old=$(stty -g); stty -icanon -echo min 1
+		k=$(dd bs=1 count=1 2>/dev/null); stty "$old"
+	else
+		k=n
+	fi
+	echo "$k"
+	[ "$k" = y ] || [ "$k" = Y ]
+}
+
+# the systemd version NuTyX now carries
+nutyx_systemd() {
+	sed -n 's/^@systemd\.cards-\([^-]*\)-.*/\1/p' /var/lib/pkg/depot/*/.REPO 2>/dev/null | sort -V | tail -1
+}
+
+liberate_systemd() {
+	[ -f "$PORT/Pkgfile" ] || return 0
+	want=$(nutyx_systemd)
+	[ -n "$want" ] || return 0
+	ls "$HELD"/systemd.cards-"$want"-* >/dev/null 2>&1 && return 0   # built already
+	say "NuTyX now has systemd $want. Building Fleuret's liberated systemd $want first; this takes a while."
+	rm -rf "$WORK"; mkdir -p "${WORK%/*}"; cp -a "$PORT" "$WORK"
+	sed -i "s/^version=.*/version=$want/; s/^release=.*/release=1/" "$WORK/Pkgfile"
+	# what it builds with, and the .devel half of each that has one
+	deps=$(bash -c '. "$1"; echo "${makedepends[*]}"' _ "$WORK/Pkgfile")
+	todo="cards.devel python pkgconf make patch"
+	for d in $deps; do
+		todo="$todo $d"
+		grep -qs "^@$d\.devel\.cards-" /var/lib/pkg/depot/*/.REPO && todo="$todo $d.devel"
+	done
+	cards install $todo || { warn "could not install what systemd builds with."; return 1; }
+	if ! (cd "$WORK" && pkgmk -d -cf /etc/pkgmk.conf); then
+		warn "Fleuret's systemd $want did not build. If it stopped at liberate-birthdate.patch,"
+		warn "systemd has changed under the patch and it needs porting before NuTyX's systemd can go in."
+		return 1
+	fi
+	mkdir -p "$HELD"
+	rm -f "$HELD"/systemd.cards-* "$HELD"/systemd.*.cards-*
+	for f in "$WORK"/systemd*.cards-*; do
+		[ -f "$f" ] || continue
+		n=${f##*/}; n=${n%%.cards-*}
+		# replace the halves that are installed (a language you never
+		# installed stays uninstalled); systemd itself always goes in
+		if [ -d "/var/lib/pkg/DB/$n" ]; then
+			pkgadd -u -f "$f" || { warn "could not install $f"; return 1; }
+		elif [ "$n" = systemd ]; then
+			pkgadd -f "$f" || { warn "could not install $f"; return 1; }
+		fi
+		case ${f##*/} in *.devel.cards-*|*.doc.cards-*|*.man.cards-*) ;; *) cp "$f" "$HELD/" ;; esac
+	done
+	say "liberated systemd $want is installed."
+}
+
 cards sync || exit 1
+if ! liberate_systemd; then
+	# NuTyX's newer systemd would go in and then be swapped back for the
+	# older liberated one, under packages built against the newer. Stop
+	# rather than do that by surprise.
+	have=$(sed -n 's/^V//p' /var/lib/pkg/DB/systemd/META 2>/dev/null)
+	warn "Nothing has been upgraded yet."
+	yes_no "Upgrade everything else anyway, keeping your liberated systemd${have:+ $have}?" || exit 1
+fi
 cards upgrade "$@"
 status=$?
 service held onestart 2>/dev/null || /etc/rc.d/held onestart

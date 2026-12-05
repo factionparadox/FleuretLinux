@@ -1,0 +1,1 @@
+NuTyX has a systemd of its own; ours has the birthDate field patched out and no homed or userdbd. rc.d/held keeps ours installed, and fleuret-upgrade rebuilds it when NuTyX moves systemd on.

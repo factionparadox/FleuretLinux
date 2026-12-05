@@ -1,19 +1,19 @@
-description="Fleuret's icons: its own drawings for places, devices and files in Cour and Garde, over Papirus dressed in Fleuret's colours"
+description="Fleuret's icons: its own drawings for programs, places, devices and files in Cour and Garde, over Papirus's glyphs dressed in Fleuret's colours"
 url="https://github.com/factionparadox/FleuretLinux"
 packager="Fleuret Linux"
 maintainer="Fleuret Linux"
 
 name=fleuret-icon-theme
 version=0.1.0
-release=2
+release=3
 source=()
 makedepends=(papirus-icon-theme python)
 run=(papirus-icon-theme)
 
 build() {
 	F=${FLEURET:-/fleuret}
-	# build-icons.py recolours the Papirus installed right here, so the
-	# theme always matches it; Papirus serves whatever Fleuret leaves alone
+	# build-icons.py recolours the Papirus installed right here and links
+	# in the rest of it, all but its program icons, which Fleuret draws
 	python3 $F/theme/build-icons.py --papirus /usr/share/icons/Papirus \
 		--logo $F/art/src/lys-gilt.svg --out $PKG/usr/share/icons
 	[ -f $PKG/usr/share/icons/Fleuret/index.theme ]
@@ -22,4 +22,6 @@ build() {
 	# (drawn in the repository by art/tools/icons.py)
 	cp -a $F/art/icons/Fleuret-Cour $F/art/icons/Fleuret-Garde $PKG/usr/share/icons/
 	[ -f $PKG/usr/share/icons/Fleuret-Garde/scalable/places/folder.svg ]
+	[ -f $PKG/usr/share/icons/Fleuret-Garde/scalable/apps/firefox.svg ]
+	! ls $PKG/usr/share/icons/Fleuret/*/apps/firefox.svg 2>/dev/null
 }

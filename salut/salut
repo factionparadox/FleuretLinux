@@ -689,7 +689,7 @@ class Salut(Gtk.ApplicationWindow):
     def page_parure(self):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
         box.append(heading("La parure", "Dress for court, or for the guard. You can change your "
-                                        "mind any time with fleuret-theme or Super+T."))
+                                        "mind any time with fleuret-theme or Super+Shift+T."))
         row = Gtk.Box(spacing=20, homogeneous=True)
         first = None
         for key, name, desc, img in (

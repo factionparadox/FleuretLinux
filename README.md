@@ -117,7 +117,8 @@ is one file.
 | `Super`+`V` | what has been copied, text and pictures, the last forty: `Enter` puts one back on the clipboard, `Delete` forgets it. Anything a password manager marks as secret is never kept |
 | `Print` | a picture of the screen; `Shift`+`Print` or `Super`+`Shift`+`S`, of a part you drag out. Saved in your pictures folder under `Captures` and put on the clipboard |
 | `Super`+`L` | the lock screen. One lily for each character typed. An unattended screen locks itself after five minutes (the Énergie page changes that), and the screen is locked before any sleep, a closed lid included |
-| `Super`+`T` | the other dress, everywhere at once |
+| `Super`+`T` or `Super`+`Return` | a terminal (foot). `Super`+`E`, the files (Thunar); `Super`+`B`, Firefox |
+| `Super`+`Shift`+`T` | the other dress, everywhere at once |
 | volume, brightness and media keys | change them, with a gauge on the screen |
 | `fleuret-shell launcher`, `cabinet`, `session`, `clipboard`, `lock`, `sound up`, `light down`, `music next` ...; `fleuret-capture`, `fleuret-clip` | the same from a terminal or a script |
 
@@ -199,17 +200,29 @@ GTK, the shell, the installer, GRUB, and fontconfig's default serif and
 sans-serif, so Firefox and anything else that asks for a default gets
 it too. The terminal and the text console keep a monospace.
 
-Fleuret draws its own icons for what you meet everywhere: folders and
-places, drives and devices, and documents by type. One set of shapes,
+Fleuret draws its own icons for what you meet everywhere: the programs
+it ships, folders and places, drives and devices, and documents by type. One set of shapes,
 two dresses that switch with the rest: in the Cour, cream lacquer and
 gilt with the marks in bleu roi; in the Garde, regimental blue with red
 facings and gold lace. A folder's front is a cartouche edged in gilt,
-a document is a sheet with its corner turned and a gilt rule. Program
-icons stay as their makers drew them, from the **Fleuret** theme
-underneath (Papirus in Fleuret's colours, built on the target from the
-Papirus that is installed), and the start-here logo is the gilt lily.
+a document is a sheet with its corner turned and a gilt rule.
+
+Each program is an object of the period in the same lacquer and gilt:
+Thunar a commode, Firefox a terrestrial globe, foot a slate, mpv a little
+theatre, xarchiver a coffer, galculator a Pascaline, the text editor a
+scroll, Loupe an oval frame, Papers an open book, GParted a cut disc,
+htop a gauge, Bluetooth a medallion, the network settings a Chappe
+telegraph. LibreOffice is one bound set, a colour of morocco for each
+program with its mark on the cover. The launcher shows them beside each
+name. A program Fleuret does not ship keeps the icon it came with:
+nothing falls back to Papirus's program icons. Toolbar glyphs and status
+icons come from the **Fleuret** theme underneath (Papirus in Fleuret's
+colours, built on the target from the Papirus that is installed), and
+the start-here logo is the gilt lily.
 
 ![](docs/screenshots/icons.png)
+
+![](docs/screenshots/icons-apps.png)
 
 The **Fleuret-cursors** theme is old gold edged in ink; links are pointed at
 with the fleur-de-lis, and the busy cursor is a ring of gilt beads.

@@ -5,7 +5,7 @@ maintainer="Fleuret Linux"
 
 name=fleuret-desktop
 version=0.1.0
-release=10
+release=11
 source=()
 run=(mangowc swaybg fleuret-shell foot fastfetch mpv dbus pipewire fleuret-gtk-theme fleuret-icon-theme fleuret-cursors fleuret-art font-eb-garamond grim slurp wl-clipboard wlr-randr wlopm wlsunset)
 

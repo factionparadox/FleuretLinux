@@ -190,10 +190,30 @@ PanelWindow {
                         anchors.verticalCenter: parent.verticalCenter
                         x: 6
                     }
+                    // the program's own picture: Fleuret's drawing in the
+                    // dress being worn, or whatever the program brought
+                    Image {
+                        id: glyph
+                        readonly property string want: row.modelData.icon || ""
+                        property bool ours: true
+                        onWantChanged: ours = true
+                        x: 36
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 32
+                        height: 32
+                        sourceSize: Qt.size(64, 64)
+                        asynchronous: true
+                        visible: status === Image.Ready
+                        source: want === "" ? ""
+                              : want.startsWith("/") ? "file://" + want
+                              : ours ? "file:///usr/share/icons/Fleuret-" + (Theme.garde ? "Garde" : "Cour") + "/scalable/apps/" + want + ".svg"
+                              : Quickshell.iconPath(want, true)
+                        onStatusChanged: if (status === Image.Error && ours) ours = false
+                    }
                     Text {
-                        x: 40
+                        x: 78
                         y: 3
-                        width: parent.width - 52
+                        width: parent.width - 90
                         elide: Text.ElideRight
                         text: row.modelData.name
                         font.family: Theme.serif
@@ -202,9 +222,9 @@ PanelWindow {
                         color: Theme.ink
                     }
                     Text {
-                        x: 40
+                        x: 78
                         y: 25
-                        width: parent.width - 52
+                        width: parent.width - 90
                         elide: Text.ElideRight
                         text: row.modelData.comment || row.modelData.genericName || ""
                         font.family: Theme.serif

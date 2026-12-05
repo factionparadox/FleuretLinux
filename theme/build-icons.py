@@ -9,10 +9,12 @@ Like the GTK themes, it is made on the target from what is really there,
 so it always matches the installed Papirus. Papirus draws its folders in
 four colours; Fleuret's folders are French blue with a bleu-roi back,
 the paper inside is cream and the mark on the front (documents, music,
-pictures...) is old gold. Documents' paper turns cream as well. Program
-icons are left alone: a program should look like itself. Everything this
-theme does not draw comes from Papirus underneath, and the start-here
-and distributor logos are the gilt fleur-de-lis.
+pictures...) is old gold. Documents' paper turns cream as well. The rest
+of Papirus (toolbar glyphs, status icons, emblems) is linked in as it is,
+but not its program icons and not by inheritance: a program's icon comes
+from Fleuret-Cour or Fleuret-Garde, which draw their own, or else from
+the program itself (hicolor). The start-here and distributor logos are
+the gilt fleur-de-lis.
 """
 
 import argparse
@@ -88,8 +90,8 @@ def build(papirus, logo, out, name="Fleuret"):
     for key, bucket in (("Directories", keep), ("ScaledDirectories", keep_scaled)):
         for d in split(head.get(key, "")):
             size, _, ctx = d.partition("/")
-            if ctx not in CONTEXTS:
-                continue
+            if ctx == "apps" or idx.has_section(d) and idx[d].get("Context") == "Applications":
+                continue                           # programs: never Papirus's
             src_size = os.path.join(papirus, size)
             if not os.path.isdir(os.path.join(papirus, d)):
                 continue
@@ -99,7 +101,11 @@ def build(papirus, logo, out, name="Fleuret"):
                     os.symlink(os.readlink(src_size), os.path.join(theme, size))
                     linked.add(size)
                 continue
-            copy_context(os.path.join(papirus, d), os.path.join(theme, d), CONTEXTS[ctx])
+            if ctx in CONTEXTS:
+                copy_context(os.path.join(papirus, d), os.path.join(theme, d), CONTEXTS[ctx])
+            else:                                  # as Papirus has it, linked
+                os.makedirs(os.path.join(theme, size), exist_ok=True)
+                os.symlink(os.path.abspath(os.path.join(papirus, d)), os.path.join(theme, d))
 
     # drop links that point outside what this theme draws: Papirus has them
     for root, _, files in os.walk(theme):
@@ -120,7 +126,7 @@ def build(papirus, logo, out, name="Fleuret"):
 
     lines = ["[Icon Theme]", "Name=%s" % name,
              "Comment=Fleuret Linux: Papirus dressed in French blue, cream and old gold",
-             "Inherits=Papirus,hicolor", "Example=folder", "FollowsColorScheme=true"]
+             "Inherits=hicolor", "Example=folder", "FollowsColorScheme=true"]
     for k in ("DesktopDefault", "DesktopSizes", "ToolbarDefault", "ToolbarSizes",
               "MainToolbarDefault", "MainToolbarSizes", "SmallDefault", "SmallSizes",
               "PanelDefault", "PanelSizes", "DialogDefault", "DialogSizes"):
@@ -153,8 +159,9 @@ def copy_context(src, dst, table):
             new = recolour(text, table)
             if table is PLACES:
                 new = gild(new)
-            if new == text:
-                continue                       # unchanged: Papirus serves it
+            if new == text:                    # unchanged: link Papirus's own
+                os.symlink(os.path.abspath(s), d)
+                continue
             with open(d, "w", encoding="utf-8", errors="surrogateescape") as fh:
                 fh.write(new)
 

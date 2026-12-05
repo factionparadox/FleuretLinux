@@ -1,0 +1,25 @@
+description="Vesktop, Discord with Vencord, as a Wayland window (NuTyX carries only Discord's own)"
+url="https://github.com/Vencord/Vesktop"
+packager="Fleuret Linux"
+maintainer="Vencord"
+
+# Vesktop's own build of Electron, as its releases ship it
+name=vesktop
+version=1.6.8
+release=1
+source=(https://github.com/Vencord/Vesktop/releases/download/v$version/vesktop-$version.tar.gz
+        vesktop vesktop.desktop)
+run=(nss at-spi2-core cups alsa-lib libxkbcommon libnotify libsecret gtk3 mesa
+     xorg-libdrm xorg-libxtst xorg-libxscrnsaver pipewire xdg-desktop-portal-wlr)
+PKGMK_GROUPS=()
+PKGMK_NO_STRIP="yes"
+
+build() {
+	install -d $PKG/opt
+	cp -a vesktop-$version $PKG/opt/vesktop
+	# Chromium's sandbox helper must be setuid root
+	chmod 4755 $PKG/opt/vesktop/chrome-sandbox
+	install -Dm755 vesktop $PKG/usr/bin/vesktop
+	install -Dm644 vesktop.desktop $PKG/usr/share/applications/vesktop.desktop
+	[ -x $PKG/opt/vesktop/vesktop ]
+}

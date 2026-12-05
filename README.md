@@ -117,7 +117,7 @@ is one file.
 | `Super`+`V` | what has been copied, text and pictures, the last forty: `Enter` puts one back on the clipboard, `Delete` forgets it. Anything a password manager marks as secret is never kept |
 | `Print` | a picture of the screen; `Shift`+`Print` or `Super`+`Shift`+`S`, of a part you drag out. Saved in your pictures folder under `Captures` and put on the clipboard |
 | `Super`+`L` | the lock screen. One lily for each character typed. An unattended screen locks itself after five minutes (the Énergie page changes that), and the screen is locked before any sleep, a closed lid included |
-| `Super`+`T` or `Super`+`Return` | a terminal (foot). `Super`+`E`, the files (Thunar); `Super`+`B`, Firefox |
+| `Super`+`T` or `Super`+`Return` | a terminal (foot). `Super`+`E`, the files (Thunar); `Super`+`B`, Firefox; `Super`+`C`, Vesktop |
 | `Super`+`Shift`+`T` | the other dress, everywhere at once |
 | volume, brightness and media keys | change them, with a gauge on the screen |
 | `fleuret-shell launcher`, `cabinet`, `session`, `clipboard`, `lock`, `sound up`, `light down`, `music next` ...; `fleuret-capture`, `fleuret-clip` | the same from a terminal or a script |
@@ -194,6 +194,9 @@ The terminal is foot, which can show pictures, so fastfetch draws the
 emblem, the dagger on the lily, as the real gilt artwork rather than as
 text. Fleuret builds its own fastfetch for this (with ImageMagick), and
 foot with its fcft and tllist, since NuTyX carries none of them.
+Vesktop (Discord with Vencord) comes from its own release, with
+xdg-desktop-portal-wlr built here so it, and Firefox, can share the
+screen; with two screens, you click the one to share.
 
 EB Garamond is the house face everywhere a proportional face can go:
 GTK, the shell, the installer, GRUB, and fontconfig's default serif and
@@ -211,7 +214,7 @@ Each program is an object of the period in the same lacquer and gilt:
 Thunar a commode, Firefox a terrestrial globe, foot a slate, mpv a little
 theatre, xarchiver a coffer, galculator a Pascaline, the text editor a
 scroll, Loupe an oval frame, Papers an open book, GParted a cut disc,
-htop a gauge, Bluetooth a medallion, the network settings a Chappe
+htop a gauge, Bluetooth a medallion, Vesktop a painted fan, the network settings a Chappe
 telegraph. LibreOffice is one bound set, a colour of morocco for each
 program with its mark on the cover. The launcher shows them beside each
 name. A program Fleuret does not ship keeps the icon it came with:

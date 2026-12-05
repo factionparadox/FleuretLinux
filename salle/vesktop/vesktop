@@ -1,0 +1,5 @@
+#!/bin/sh
+# Vesktop as a Wayland window; screen sharing goes through PipeWire and
+# xdg-desktop-portal-wlr.
+exec /opt/vesktop/vesktop --ozone-platform-hint=auto \
+	--enable-features=WaylandWindowDecorations,WebRTCPipeWireCapturer "$@"

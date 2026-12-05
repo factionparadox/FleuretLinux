@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Vesktop
+GenericName=Internet Messenger
+GenericName[fr]=Messagerie
+Comment=Discord, with Vencord
+Comment[fr]=Discord, avec Vencord
+Exec=vesktop %U
+Icon=vesktop
+StartupWMClass=vesktop
+Categories=Network;InstantMessaging;Chat;
+Keywords=discord;vencord;chat;
+MimeType=x-scheme-handler/discord;

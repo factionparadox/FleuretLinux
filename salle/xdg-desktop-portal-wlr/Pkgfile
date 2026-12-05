@@ -1,0 +1,28 @@
+description="xdg-desktop-portal-wlr: screen sharing and screenshots for programs on a wlroots desktop (NuTyX carries none)"
+url="https://github.com/emersion/xdg-desktop-portal-wlr"
+packager="Fleuret Linux"
+maintainer="emersion"
+
+name=xdg-desktop-portal-wlr
+version=0.8.5
+release=1
+source=(https://github.com/emersion/xdg-desktop-portal-wlr/archive/v$version/xdg-desktop-portal-wlr-$version.tar.gz
+        mango-portals.conf config)
+makedepends=(meson ninja pipewire wayland wayland-protocols inih xorg-libdrm mesa)
+run=(pipewire inih xdg-desktop-portal slurp)
+PKGMK_GROUPS=()
+
+build() {
+	cd xdg-desktop-portal-wlr-$version
+	# sd-bus from Fleuret's own systemd; piquet starts no user units, so
+	# D-Bus starts the portal when a program first asks for it
+	meson setup build --prefix=/usr --libexecdir=/usr/lib --buildtype=release \
+		-Dsd-bus-provider=libsystemd -Dsystemd=disabled -Dman-pages=disabled
+	meson compile -C build
+	DESTDIR=$PKG meson install -C build
+	cd ..
+	# which portal answers what, for XDG_CURRENT_DESKTOP=mango
+	install -Dm644 mango-portals.conf $PKG/usr/share/xdg-desktop-portal/mango-portals.conf
+	install -Dm644 config $PKG/etc/xdg/xdg-desktop-portal-wlr/config
+	[ -x $PKG/usr/lib/xdg-desktop-portal-wlr ]
+}

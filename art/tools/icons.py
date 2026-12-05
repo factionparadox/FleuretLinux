@@ -623,6 +623,40 @@ def app_telegraph(d):
             '<circle cx="32" cy="18" r="2.6" fill="url(#gilt)"/><circle cx="32" cy="9" r="2" fill="url(#gilt)"/>')
 
 
+def app_fan(d):
+    """Vesktop: a painted fan, the period's instrument of conversation."""
+    px, py, R, r = 32, 50, 34, 7
+    n = 10
+    a0, a1 = 205, 335
+    pt = lambda rad, a: (px + rad * math.cos(math.radians(a)), py + rad * math.sin(math.radians(a)))
+    leaf = ""
+    for i in range(n):
+        u, v = a0 + (a1 - a0) * i / n, a0 + (a1 - a0) * (i + 1) / n
+        (x0, y0), (x1, y1) = pt(R, u), pt(R, v)
+        (x2, y2), (x3, y3) = pt(r + 8, v), pt(r + 8, u)
+        fill = "url(#drape)" if i % 2 else "url(#paper)"
+        leaf += ('<path d="M%.2f,%.2f A%s,%s 0 0 1 %.2f,%.2f L%.2f,%.2f A%s,%s 0 0 0 %.2f,%.2f Z" fill="%s" '
+                 'stroke="%s" stroke-width="0.5"/>' % (x0, y0, R, R, x1, y1, x2, y2, r + 8, r + 8, x3, y3, fill, d["edge"]))
+    (bx0, by0), (bx1, by1) = pt(R, a0), pt(R, a1)
+    rim = ('<path d="M%.2f,%.2f A%s,%s 0 0 1 %.2f,%.2f" fill="none" stroke="url(#gilt)" stroke-width="2.4"/>'
+           % (bx0, by0, R, R, bx1, by1))
+    (ix0, iy0), (ix1, iy1) = pt(r + 8, a0), pt(r + 8, a1)
+    inner = ('<path d="M%.2f,%.2f A%s,%s 0 0 1 %.2f,%.2f" fill="none" stroke="url(#gilt)" stroke-width="1.4"/>'
+             % (ix0, iy0, r + 8, r + 8, ix1, iy1))
+    sticks = ""
+    for i in range(n + 1):
+        a = a0 + (a1 - a0) * i / n
+        (x, y) = pt(r + 8, a)
+        sticks += ('<path d="M%.2f,%.2f L%.2f,%.2f" stroke="%s" stroke-width="1.6" stroke-linecap="round"/>'
+                   % (px, py, x, y, d["edge"]))
+    guards = "".join('<path d="M%.2f,%.2f L%.2f,%.2f" stroke="url(#giltl)" stroke-width="3.2" stroke-linecap="round"/>'
+                     % ((px, py) + pt(R + 1, a)) for a in (a0, a1))
+    return (leaf + sticks + inner + rim + guards +
+            at(32, 24.5, 0.42, m_lys(d["edge"] if d is DRESS["cour"] else d["edge_hi"])) +
+            '<circle cx="32" cy="50" r="3.6" fill="url(#gilt)"/><circle cx="32" cy="50" r="1.4" fill="%s"/>' % d["ink"] +
+            '<path d="M32,53.5 Q29,58 33,61" fill="none" stroke="url(#drape)" stroke-width="1.6" stroke-linecap="round"/>')
+
+
 def app_cartouche(d):
     return ('<path d="M32,4 C38,9 46,6 50,10 C54,14 51,20 56,26 C60,31 56,38 56,42 C56,50 48,52 44,56 '
             'C40,60 35,57 32,61 C29,57 24,60 20,56 C16,52 8,50 8,42 C8,38 4,31 8,26 C13,20 10,14 14,10 '
@@ -638,7 +672,7 @@ APPS = {
     "libreoffice-base": app_office("base", m_drums), "libreoffice-math": app_office("math", m_root),
     "xarchiver": app_coffer, "galculator": app_pascaline, "org.gnome.TextEditor": app_scroll,
     "org.gnome.Loupe": app_oval, "org.gnome.Papers": app_open_book, "gparted": app_pie, "htop": app_gauge,
-    "blueman": app_rune, "preferences-system-network": app_telegraph, "application-default-icon": app_cartouche,
+    "blueman": app_rune, "vesktop": app_fan, "preferences-system-network": app_telegraph, "application-default-icon": app_cartouche,
 }
 APP_ALIASES = {   # what desktop entries (ours and others') ask for
     "firefox": ["org.mozilla.firefox", "firefox-esr", "web-browser", "internet-web-browser", "browser"],
@@ -659,6 +693,8 @@ APP_ALIASES = {   # what desktop entries (ours and others') ask for
     "blueman": ["blueman-device", "blueman-manager", "bluetooth", "preferences-system-bluetooth"],
     "preferences-system-network": ["nm-connection-editor", "network-manager", "preferences-system-network-connections",
                                    "network-wired"],
+    "vesktop": ["dev.vencord.Vesktop", "discord", "com.discordapp.Discord", "discord-canary", "webcord",
+                "legcord", "armcord", "internet-chat"],
     "application-default-icon": ["application-x-executable-fleuret", "exec", "applications-other"],
 }
 

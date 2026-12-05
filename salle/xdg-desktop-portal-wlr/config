@@ -1,0 +1,5 @@
+# Fleuret: with more than one screen, pick the one to share by clicking
+# it, outlined in old gold.
+[screencast]
+chooser_type=simple
+chooser_cmd=slurp -f %o -or -b 1F3A7A40 -c B08D3AFF -w 3

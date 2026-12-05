@@ -166,13 +166,8 @@ GTK themes are built on the target from GTK's own default theme,
 recoloured by role through `art/palette.json`, so they always match the
 installed GTK.
 
-The small mark is a unicorn, a nod to NuTyX, the base Fleuret grows
-from: a dished head on an arched neck, a spiral horn and a mane of
-tapering pen strokes, in the same gilt bronze as the rest. It is the
-icon theme's start-here. fastfetch shows the emblem, the dagger on the
-lily, drawn in half blocks since Alacritty shows no pictures.
-
-<img src="art/png/unicorn-gilt@2x.png" width="160" alt="The Fleuret unicorn">
+fastfetch shows the emblem, the dagger on the lily, drawn in half
+blocks since Alacritty shows no pictures.
 
 EB Garamond is the house face everywhere a proportional face can go:
 GTK, the shell, the installer, GRUB, and fontconfig's default serif and
@@ -182,7 +177,8 @@ it too. The terminal and the text console keep a monospace.
 The **Fleuret** icon theme is Papirus dressed for the house, built on
 the target from the Papirus that is installed: folders in bleu de France
 with a bleu roi back, a gilt edge and an old-gold mark, and cream paper
-in documents. Program icons stay as their makers drew them. The
+in documents. Program icons stay as their makers drew them, and the
+start-here logo is the gilt lily. The
 **Fleuret-cursors** theme is old gold edged in ink; links are pointed at
 with the fleur-de-lis, and the busy cursor is a ring of gilt beads.
 

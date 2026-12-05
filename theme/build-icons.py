@@ -3,7 +3,7 @@
 """Build the Fleuret icon theme from the Papirus that is installed.
 
     python3 theme/build-icons.py --papirus /usr/share/icons/Papirus \\
-        --unicorn art/src/unicorn-flat.svg --out $PKG/usr/share/icons
+        --logo art/src/lys-gilt.svg --out $PKG/usr/share/icons
 
 Like the GTK themes, it is made on the target from what is really there,
 so it always matches the installed Papirus. Papirus draws its folders in
@@ -12,7 +12,7 @@ the paper inside is cream and the mark on the front (documents, music,
 pictures...) is old gold. Documents' paper turns cream as well. Program
 icons are left alone: a program should look like itself. Everything this
 theme does not draw comes from Papirus underneath, and the start-here
-and distributor logos are the unicorn.
+and distributor logos are the gilt fleur-de-lis.
 """
 
 import argparse
@@ -77,7 +77,7 @@ def split(v):
     return [d for d in (x.strip() for x in v.split(",")) if d]
 
 
-def build(papirus, unicorn, out, name="Fleuret"):
+def build(papirus, logo, out, name="Fleuret"):
     theme = os.path.join(out, name)
     shutil.rmtree(theme, ignore_errors=True)
     os.makedirs(theme)
@@ -108,14 +108,14 @@ def build(papirus, unicorn, out, name="Fleuret"):
             if os.path.islink(p) and not os.path.exists(p):
                 os.remove(p)
 
-    # the unicorn as the distribution's logo
+    # the lily as the distribution's logo
     apps = os.path.join(theme, "scalable", "apps")
     os.makedirs(apps)
-    for n in ("start-here", "distributor-logo", "distributor-logo-fleuret", "fleuret-unicorn",
+    for n in ("start-here", "distributor-logo", "distributor-logo-fleuret",
               "start-here-symbolic", "distributor-logo-symbolic"):
-        src = unicorn
+        src = logo
         if n.endswith("-symbolic"):
-            src = unicorn.replace("unicorn-flat.svg", "unicorn-symbolic.svg")
+            src = logo.replace("lys-gilt.svg", "lys-symbolic.svg")
         shutil.copyfile(src, os.path.join(apps, n + ".svg"))
 
     lines = ["[Icon Theme]", "Name=%s" % name,
@@ -162,10 +162,10 @@ def copy_context(src, dst, table):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--papirus", default="/usr/share/icons/Papirus")
-    ap.add_argument("--unicorn", default=os.path.join(HERE, "..", "art", "src", "unicorn-flat.svg"))
+    ap.add_argument("--logo", default=os.path.join(HERE, "..", "art", "src", "lys-gilt.svg"))
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
-    t = build(a.papirus, a.unicorn, a.out)
+    t = build(a.papirus, a.logo, a.out)
     n = sum(len(fs) for _, _, fs in os.walk(t))
     print("wrote %s (%d files)" % (t, n))
 

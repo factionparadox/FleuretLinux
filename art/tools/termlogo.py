@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The unicorn for a terminal: truecolour half-block art.
+"""A picture for a terminal: truecolour half-block art.
 
 Fleuret's terminal (Alacritty) draws no pictures, so fastfetch's logo is
 text: every character cell is an upper half block whose foreground is

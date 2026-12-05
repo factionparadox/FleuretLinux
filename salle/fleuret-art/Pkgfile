@@ -29,9 +29,7 @@ build() {
 	install -Dm644 $F/art/src/lys-symbolic.svg $PKG/usr/share/icons/hicolor/symbolic/apps/fleuret-symbolic.svg
 	install -Dm644 $F/art/png/lys-gilt@2x.png $PKG/usr/share/pixmaps/fleuret.png
 
-	# the unicorn: the icon theme's start-here; the emblem is fastfetch's logo
-	install -Dm644 $F/art/src/unicorn-flat.svg $PKG/usr/share/icons/hicolor/scalable/apps/fleuret-unicorn.svg
-	install -Dm644 $F/art/src/unicorn-symbolic.svg $PKG/usr/share/icons/hicolor/symbolic/apps/fleuret-unicorn-symbolic.svg
+	# fastfetch's logo: the emblem in half blocks
 	install -Dm644 $F/art/fastfetch/emblem.ans $A/emblem.ans
 
 	# GRUB theme: fonts are cut from EB Garamond at build time

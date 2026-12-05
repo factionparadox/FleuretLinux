@@ -1,4 +1,4 @@
-description="The Fleuret icon theme: Papirus dressed in French blue, cream and old gold, with the unicorn as the logo"
+description="The Fleuret icon theme: Papirus dressed in French blue, cream and old gold, with the fleur-de-lis as the logo"
 url="https://github.com/factionparadox/FleuretLinux"
 packager="Fleuret Linux"
 maintainer="Fleuret Linux"
@@ -15,7 +15,7 @@ build() {
 	# build-icons.py recolours the Papirus installed right here, so the
 	# theme always matches it; Papirus serves whatever Fleuret leaves alone
 	python3 $F/theme/build-icons.py --papirus /usr/share/icons/Papirus \
-		--unicorn $F/art/src/unicorn-flat.svg --out $PKG/usr/share/icons
+		--logo $F/art/src/lys-gilt.svg --out $PKG/usr/share/icons
 	[ -f $PKG/usr/share/icons/Fleuret/index.theme ]
 	[ -f $PKG/usr/share/icons/Fleuret/scalable/apps/start-here.svg ]
 }

@@ -131,8 +131,8 @@ Singleton {
         target: "capture"
         function taken(file: string): void {
             const name = file.slice(file.lastIndexOf("/") + 1);
-            Notes.keep("Capture", name, file);
-            root.say("Capture prise", name);
+            Notes.keep(Lang.t("Capture", "Screenshot"), name, file);
+            root.say(Lang.t("Capture prise", "Screenshot taken"), name);
         }
     }
     IpcHandler {

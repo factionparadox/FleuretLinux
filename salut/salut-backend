@@ -373,6 +373,9 @@ def configure(cfg, plan):
     theme = cfg.get("theme", "cour")
     chroot("runuser -u %s -- env HOME=%s USER=%s fleuret-theme %s >/dev/null 2>&1"
            % (u["name"], home, u["name"], theme), check=False)
+    langue = "en" if cfg.get("langue") == "en" else "fr"
+    chroot("runuser -u %s -- env HOME=%s USER=%s fleuret-langue %s >/dev/null 2>&1"
+           % (u["name"], home, u["name"], langue), check=False)
 
     progress(0.84, "Removing the live session's helpers")
     for pkg in LIVE_ONLY:        # pkgrm takes one package at a time

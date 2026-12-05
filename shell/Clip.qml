@@ -72,7 +72,7 @@ PanelWindow {
             id: title
             anchors.horizontalCenter: parent.horizontalCenter
             y: 8
-            text: "Ce qui fut copié"
+            text: Lang.t("Ce qui fut copié", "What was copied")
             size: 22
             style: Text.Raised; styleColor: Theme.cut
         }
@@ -101,7 +101,7 @@ PanelWindow {
             Text {
                 anchors.centerIn: parent
                 visible: query.text === ""
-                text: "Chercher…"
+                text: Lang.t("Chercher…", "Search…")
                 font: query.font
                 color: Theme.inkSoft
                 opacity: 0.6
@@ -120,7 +120,7 @@ PanelWindow {
             y: 150
             soft: true
             font.italic: true
-            text: win.entries.length === 0 ? "Rien n'a encore été copié." : "Rien de tel."
+            text: win.entries.length === 0 ? Lang.t("Rien n'a encore été copié.", "Nothing has been copied yet.") : Lang.t("Rien de tel.", "Nothing like that.")
         }
         ListView {
             id: list
@@ -199,7 +199,7 @@ PanelWindow {
             soft: true
             size: 13
             font.italic: true
-            text: "Entrée le reprend  ·  Suppr l'oublie  ·  Échap ferme"
+            text: Lang.t("Entrée le reprend  ·  Suppr l'oublie  ·  Échap ferme", "Enter takes it back  ·  Del forgets it  ·  Esc closes")
         }
         Label {
             visible: win.entries.length > 0
@@ -208,7 +208,7 @@ PanelWindow {
             size: 13
             font.weight: Font.Bold
             color: Theme.accent
-            text: "Tout oublier"
+            text: Lang.t("Tout oublier", "Forget it all")
             MouseArea { anchors.fill: parent; anchors.margins: -6; onClicked: win.wipe() }
         }
     }

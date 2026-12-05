@@ -31,12 +31,12 @@ Scope {
                 root.note = "";
                 Session.locked = false;
             } else {
-                root.note = "Ce n'est pas cela.";
+                root.note = Lang.t("Ce n'est pas cela.", "That is not it.");
             }
         }
         onError: {
             root.typed = "";
-            root.note = "On ne peut vérifier le mot de passe.";
+            root.note = Lang.t("On ne peut vérifier le mot de passe.", "The password cannot be checked.");
         }
     }
     WlSessionLock {

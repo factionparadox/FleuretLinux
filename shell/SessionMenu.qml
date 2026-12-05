@@ -17,12 +17,12 @@ PanelWindow {
     WlrLayershell.namespace: "fleuret-session"
 
     readonly property var choices: [
-        { text: "Verrouiller", run: () => Session.lock() },
-        { text: "Mettre en veille", run: () => Session.sleep(), hide: !Power.canSleep },
-        { text: "Hiberner", run: () => Session.hibernate(), hide: !Power.canHibernate },
-        { text: "Quitter", run: () => Session.leave() },
-        { text: "Redémarrer", run: () => Session.restart() },
-        { text: "Éteindre", run: () => Session.powerOff() }
+        { text: Lang.t("Verrouiller", "Lock"), run: () => Session.lock() },
+        { text: Lang.t("Mettre en veille", "Sleep"), run: () => Session.sleep(), hide: !Power.canSleep },
+        { text: Lang.t("Hiberner", "Hibernate"), run: () => Session.hibernate(), hide: !Power.canHibernate },
+        { text: Lang.t("Quitter", "Log out"), run: () => Session.leave() },
+        { text: Lang.t("Redémarrer", "Restart"), run: () => Session.restart() },
+        { text: Lang.t("Éteindre", "Power off"), run: () => Session.powerOff() }
     ].filter(c => !c.hide)
     property int at: 0
     function go(i) { Session.leaving = false; choices[i].run() }
@@ -52,7 +52,7 @@ PanelWindow {
         Label {
             anchors.horizontalCenter: parent.horizontalCenter
             y: 70
-            text: "Vous nous quittez ?"
+            text: Lang.t("Vous nous quittez ?", "Leaving us?")
             size: 22
             style: Text.Raised; styleColor: Theme.cut
         }

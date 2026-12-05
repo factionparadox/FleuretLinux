@@ -28,7 +28,7 @@ Scope {
             height: chrome + 200
             Label {
                 x: 16; y: 12; width: parent.width - 32
-                text: "Il faut votre permission"
+                text: Lang.t("Il faut votre permission", "Your permission is needed")
                 size: 21
                 horizontalAlignment: Text.AlignHCenter
                 style: Text.Raised; styleColor: Theme.cut
@@ -63,7 +63,7 @@ Scope {
                 font.italic: true
                 color: win.flow && win.flow.supplementaryIsError ? Theme.alert : Theme.inkSoft
                 text: win.flow && win.flow.supplementaryMessage ? win.flow.supplementaryMessage
-                      : win.flow && win.flow.failed ? "Ce n'est pas cela." : "Votre mot de passe, puis Entrée  ·  Échap pour refuser"
+                      : win.flow && win.flow.failed ? Lang.t("Ce n'est pas cela.", "That is not it.") : Lang.t("Votre mot de passe, puis Entrée  ·  Échap pour refuser", "Your password, then Enter  ·  Esc to refuse")
             }
             TextInput {
                 id: input

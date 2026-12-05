@@ -43,7 +43,7 @@ Singleton {
         return Math.floor(m / 60) + " h " + String(m % 60).padStart(2, "0");
     }
     readonly property string remaining: !hasBattery ? ""
-        : charging && battery.timeToFull > 0 ? "Pleine dans " + span(battery.timeToFull)
-        : !charging && battery.timeToEmpty > 0 ? "Encore " + span(battery.timeToEmpty)
-        : battery.state === UPowerDeviceState.FullyCharged ? "Pleine" : ""
+        : charging && battery.timeToFull > 0 ? Lang.t("Pleine dans ", "Full in ") + span(battery.timeToFull)
+        : !charging && battery.timeToEmpty > 0 ? Lang.t("Encore ", "Left: ") + span(battery.timeToEmpty)
+        : battery.state === UPowerDeviceState.FullyCharged ? Lang.t("Pleine", "Full") : ""
 }

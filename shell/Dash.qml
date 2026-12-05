@@ -32,11 +32,11 @@ PanelWindow {
     WlrLayershell.namespace: "fleuret-cabinet"
     onVisibleChanged: { Sys.watched = visible; if (visible) flick.forceActiveFocus() }
 
-    readonly property var pages: [["reglages", "Réglages"], ["reseau", "Réseau"], ["bluetooth", "Bluetooth"],
-                                  ["energie", "Énergie"], ["agenda", "Agenda"], ["avis", "Avis"]]
+    readonly property var pages: [["reglages", Lang.t("Réglages", "Settings")], ["reseau", Lang.t("Réseau", "Network")], ["bluetooth", "Bluetooth"],
+                                  ["energie", Lang.t("Énergie", "Power")], ["agenda", Lang.t("Agenda", "Calendar")], ["avis", Lang.t("Avis", "Notices")]]
     readonly property string page: Session.tab
     property var asking: null            // the network whose key is being typed
-    function minutes(m) { return m === 0 ? "jamais" : m === 60 ? "1 h" : m + " min" }
+    function minutes(m) { return m === 0 ? Lang.t("jamais", "never") : m === 60 ? "1 h" : m + " min" }
     function after(steps, now) { return steps[(steps.indexOf(now) + 1) % steps.length] }
     SystemClock { id: clock; precision: SystemClock.Hours }
     Binding { target: Net.wifi; property: "scannerEnabled"; value: win.visible && win.page === "reseau"; when: !!Net.wifi }
@@ -107,7 +107,7 @@ PanelWindow {
                 }
                 Label {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: Qt.locale().toString(clock.date, "dddd d MMMM yyyy")
+                    text: Lang.locale().toString(clock.date, "dddd d MMMM yyyy")
                     size: 20
                     style: Text.Raised; styleColor: Theme.cut
                 }
@@ -141,25 +141,26 @@ PanelWindow {
                     visible: win.page === "reglages"
                     width: parent.width
                     spacing: 4
-                    Reading { visible: Sound.ready; label: Sound.muted ? "Son coupé" : "Son"; value: Sound.volume; onMoved: to => Sound.set(to) }
-                    Note { visible: !Sound.ready; text: "Aucune sortie son : PipeWire n'en présente pas." }
-                    Reading { visible: Sound.mic; label: "Micro"; value: Sound.mic ? Sound.source.audio.volume : 0; onMoved: to => Sound.setMic(to) }
-                    Reading { visible: Light.available; label: "Lumière"; value: Light.level; onMoved: to => Light.set(to) }
-                    Note { visible: !Light.available; text: "Cet écran n'a pas de rétroéclairage réglable." }
-                    Reading { visible: Light.hasKeys; label: "Clavier"; value: Light.keysLevel; onMoved: to => Light.setKeys(to) }
-                    Line { name: "Échelle de l'écran"; state: Display.chosen === "auto" ? "selon l'écran" : "× " + Display.chosen; onClicked: Display.next() }
+                    Reading { visible: Sound.ready; label: Sound.muted ? Lang.t("Son coupé", "Sound off") : Lang.t("Son", "Sound"); value: Sound.volume; onMoved: to => Sound.set(to) }
+                    Note { visible: !Sound.ready; text: Lang.t("Aucune sortie son : PipeWire n'en présente pas.", "No sound output: PipeWire offers none.") }
+                    Reading { visible: Sound.mic; label: Lang.t("Micro", "Microphone"); value: Sound.mic ? Sound.source.audio.volume : 0; onMoved: to => Sound.setMic(to) }
+                    Reading { visible: Light.available; label: Lang.t("Lumière", "Brightness"); value: Light.level; onMoved: to => Light.set(to) }
+                    Note { visible: !Light.available; text: Lang.t("Cet écran n'a pas de rétroéclairage réglable.", "This screen's backlight cannot be set.") }
+                    Reading { visible: Light.hasKeys; label: Lang.t("Clavier", "Keyboard"); value: Light.keysLevel; onMoved: to => Light.setKeys(to) }
+                    Line { name: Lang.t("Échelle de l'écran", "Screen scale"); state: Display.chosen === "auto" ? Lang.t("selon l'écran", "as the screen likes") : "× " + Display.chosen; onClicked: Display.next() }
                     Grid {
                         anchors.horizontalCenter: parent.horizontalCenter
                         columns: 2
                         spacing: 2
-                        Bouton { text: Sound.muted ? "Son coupé" : "Couper le son"; on: Sound.muted; onClicked: Sound.mute() }
-                        Bouton { text: "Silence"; on: Notes.silence; onClicked: Notes.silence = !Notes.silence }
-                        Bouton { text: "En éveil"; on: Session.awake; onClicked: Session.awake = !Session.awake }
-                        Bouton { text: "Veilleuse"; on: Prefs.nightLight; onClicked: Prefs.nightLight = !Prefs.nightLight }
+                        Bouton { text: Sound.muted ? Lang.t("Son coupé", "Sound off") : Lang.t("Couper le son", "Mute"); on: Sound.muted; onClicked: Sound.mute() }
+                        Bouton { text: Lang.t("Silence", "Do not disturb"); on: Notes.silence; onClicked: Notes.silence = !Notes.silence }
+                        Bouton { text: Lang.t("En éveil", "Stay awake"); on: Session.awake; onClicked: Session.awake = !Session.awake }
+                        Bouton { text: Lang.t("Veilleuse", "Night light"); on: Prefs.nightLight; onClicked: Prefs.nightLight = !Prefs.nightLight }
                         Bouton { text: Theme.garde ? "La Garde" : "La Cour"; onClicked: Quickshell.execDetached(["fleuret-theme", "toggle"]) }
+                        Bouton { text: Lang.en ? "Français" : "English"; onClicked: Quickshell.execDetached(["fleuret-langue", "toggle"]) }
                     }
-                    Heading { text: "La musique" }
-                    Note { visible: !Session.player; text: "Rien ne joue." }
+                    Heading { text: Lang.t("La musique", "Music") }
+                    Note { visible: !Session.player; text: Lang.t("Rien ne joue.", "Nothing is playing.") }
                     Label {
                         visible: !!Session.player
                         width: col.width
@@ -178,14 +179,14 @@ PanelWindow {
                         visible: !!Session.player
                         anchors.horizontalCenter: parent.horizontalCenter
                         spacing: 22
-                        Label { text: "Précédent"; MouseArea { anchors.fill: parent; onClicked: Session.player.previous() } }
-                        Label { text: Session.player && Session.player.isPlaying ? "Pause" : "Jouer"; font.weight: Font.Bold; MouseArea { anchors.fill: parent; onClicked: Session.player.togglePlaying() } }
-                        Label { text: "Suivant"; MouseArea { anchors.fill: parent; onClicked: Session.player.next() } }
+                        Label { text: Lang.t("Précédent", "Previous"); MouseArea { anchors.fill: parent; onClicked: Session.player.previous() } }
+                        Label { text: Session.player && Session.player.isPlaying ? "Pause" : Lang.t("Jouer", "Play"); font.weight: Font.Bold; MouseArea { anchors.fill: parent; onClicked: Session.player.togglePlaying() } }
+                        Label { text: Lang.t("Suivant", "Next"); MouseArea { anchors.fill: parent; onClicked: Session.player.next() } }
                     }
-                    Heading { text: "La machine" }
-                    Reading { live: false; label: "Processeur"; value: Sys.cpu }
-                    Reading { live: false; label: "Mémoire"; value: Sys.memory }
-                    Reading { live: false; label: "Disque"; value: Sys.disk }
+                    Heading { text: Lang.t("La machine", "The machine") }
+                    Reading { live: false; label: Lang.t("Processeur", "Processor"); value: Sys.cpu }
+                    Reading { live: false; label: Lang.t("Mémoire", "Memory"); value: Sys.memory }
+                    Reading { live: false; label: Lang.t("Disque", "Disk"); value: Sys.disk }
                 }
 
                 // -------------------------------------------------- Réseau
@@ -193,28 +194,28 @@ PanelWindow {
                     visible: win.page === "reseau"
                     width: parent.width
                     spacing: 4
-                    Note { visible: !Net.running; text: "NetworkManager ne répond pas : le réseau n'est pas géré." }
-                    Heading { visible: Net.running; text: "Filaire" }
-                    Note { visible: Net.running && Net.wired.length === 0; text: "Pas de prise filaire." }
+                    Note { visible: !Net.running; text: Lang.t("NetworkManager ne répond pas : le réseau n'est pas géré.", "NetworkManager is not answering: the network is not managed.") }
+                    Heading { visible: Net.running; text: Lang.t("Filaire", "Wired") }
+                    Note { visible: Net.running && Net.wired.length === 0; text: Lang.t("Pas de prise filaire.", "No wired socket.") }
                     Repeater {
                         model: Net.wired
                         Line {
                             required property var modelData
                             name: modelData.name
                             marked: modelData.connected
-                            state: modelData.connected ? "relié" : modelData.hasLink ? "branché" : "débranché"
+                            state: modelData.connected ? Lang.t("relié", "connected") : modelData.hasLink ? Lang.t("branché", "plugged in") : Lang.t("débranché", "unplugged")
                         }
                     }
                     Heading { visible: Net.running; text: "Wi-Fi" }
-                    Note { visible: Net.running && !Net.wifi; text: "Pas de carte Wi-Fi." }
+                    Note { visible: Net.running && !Net.wifi; text: Lang.t("Pas de carte Wi-Fi.", "No Wi-Fi card.") }
                     Bouton {
                         visible: !!Net.wifi
                         anchors.horizontalCenter: parent.horizontalCenter
-                        text: Networking.wifiEnabled ? "Wi-Fi allumé" : "Wi-Fi éteint"
+                        text: Networking.wifiEnabled ? Lang.t("Wi-Fi allumé", "Wi-Fi on") : Lang.t("Wi-Fi éteint", "Wi-Fi off")
                         on: Networking.wifiEnabled
                         onClicked: Networking.wifiEnabled = !Networking.wifiEnabled
                     }
-                    Note { visible: !!Net.wifi && Networking.wifiEnabled && Net.networks.length === 0; text: "On cherche des réseaux…" }
+                    Note { visible: !!Net.wifi && Networking.wifiEnabled && Net.networks.length === 0; text: Lang.t("On cherche des réseaux…", "Looking for networks…") }
                     Repeater {
                         model: Net.wifi && Networking.wifiEnabled ? Net.networks : []
                         Item {
@@ -225,8 +226,8 @@ PanelWindow {
                             Line {
                                 name: net.modelData.name
                                 marked: net.modelData.connected
-                                state: (net.modelData.connected ? "relié" : net.modelData.stateChanging ? "…" : net.modelData.known ? "connu"
-                                        : net.modelData.security === WifiSecurityType.Open ? "ouvert" : "à clef")
+                                state: (net.modelData.connected ? Lang.t("relié", "connected") : net.modelData.stateChanging ? "…" : net.modelData.known ? Lang.t("connu", "known")
+                                        : net.modelData.security === WifiSecurityType.Open ? Lang.t("ouvert", "open") : Lang.t("à clef", "locked"))
                                        + "  " + Math.round(net.modelData.signalStrength * 100)
                                 onClicked: {
                                     const n = net.modelData;
@@ -248,7 +249,7 @@ PanelWindow {
                                     clip: true
                                     onAccepted: { net.modelData.connectWithPsk(text); win.asking = null }
                                     Keys.onEscapePressed: win.asking = null
-                                    Label { visible: key.text === ""; text: "La clef, puis Entrée"; soft: true; font.italic: true; size: 14 }
+                                    Label { visible: key.text === ""; text: Lang.t("La clef, puis Entrée", "The key, then Enter"); soft: true; font.italic: true; size: 14 }
                                 }
                             }
                         }
@@ -260,16 +261,16 @@ PanelWindow {
                     visible: win.page === "bluetooth"
                     width: parent.width
                     spacing: 4
-                    Note { visible: !Net.adapter; text: "Pas d'adaptateur Bluetooth, ou bluetoothd ne répond pas." }
+                    Note { visible: !Net.adapter; text: Lang.t("Pas d'adaptateur Bluetooth, ou bluetoothd ne répond pas.", "No Bluetooth adapter, or bluetoothd is not answering.") }
                     Row {
                         visible: !!Net.adapter
                         anchors.horizontalCenter: parent.horizontalCenter
                         spacing: 2
-                        Bouton { text: Net.adapter && Net.adapter.enabled ? "Allumé" : "Éteint"; on: !!Net.adapter && Net.adapter.enabled; onClicked: Net.adapter.enabled = !Net.adapter.enabled }
-                        Bouton { text: Net.adapter && Net.adapter.discovering ? "On cherche…" : "Chercher"; on: !!Net.adapter && Net.adapter.discovering
+                        Bouton { text: Net.adapter && Net.adapter.enabled ? Lang.t("Allumé", "On") : Lang.t("Éteint", "Off"); on: !!Net.adapter && Net.adapter.enabled; onClicked: Net.adapter.enabled = !Net.adapter.enabled }
+                        Bouton { text: Net.adapter && Net.adapter.discovering ? Lang.t("On cherche…", "Looking…") : Lang.t("Chercher", "Search"); on: !!Net.adapter && Net.adapter.discovering
                                  onClicked: Net.adapter.discovering = !Net.adapter.discovering }
                     }
-                    Note { visible: !!Net.adapter && Net.adapter.enabled && Net.gear.length === 0; text: "Aucun appareil connu. « Chercher » en trouve." }
+                    Note { visible: !!Net.adapter && Net.adapter.enabled && Net.gear.length === 0; text: Lang.t("Aucun appareil connu. « Chercher » en trouve.", "No known devices. Search finds some.") }
                     Repeater {
                         model: Net.adapter && Net.adapter.enabled ? Net.gear : []
                         Line {
@@ -277,7 +278,7 @@ PanelWindow {
                             name: modelData.name || modelData.address
                             marked: modelData.connected
                             state: (modelData.state === BluetoothDeviceState.Connecting || modelData.pairing ? "…"
-                                    : modelData.connected ? "relié" : modelData.paired ? "appairé" : "nouveau")
+                                    : modelData.connected ? Lang.t("relié", "connected") : modelData.paired ? Lang.t("appairé", "paired") : Lang.t("nouveau", "new"))
                                    + (modelData.batteryAvailable ? "  " + Math.round(modelData.battery * 100) : "")
                             onClicked: modelData.connected ? modelData.disconnect() : modelData.paired ? modelData.connect() : modelData.pair()
                         }
@@ -289,15 +290,15 @@ PanelWindow {
                     visible: win.page === "energie"
                     width: parent.width
                     spacing: 4
-                    Reading { visible: Net.hasBattery; live: false; label: Net.charging ? "Charge" : "Pile"; value: Net.charge }
+                    Reading { visible: Net.hasBattery; live: false; label: Net.charging ? Lang.t("Charge", "Charging") : Lang.t("Pile", "Battery"); value: Net.charge }
                     Note { visible: Net.hasBattery && Net.remaining !== ""; text: Net.remaining }
-                    Note { visible: !Net.hasBattery; text: "Sur secteur : cette machine n'a pas de pile." }
-                    Heading { text: "Le régime" }
+                    Note { visible: !Net.hasBattery; text: Lang.t("Sur secteur : cette machine n'a pas de pile.", "On mains power: this machine has no battery.") }
+                    Heading { text: Lang.t("Le régime", "Power mode") }
                     Column {
                         anchors.horizontalCenter: parent.horizontalCenter
                         spacing: 2
                         Repeater {
-                            model: [["Économie", PowerProfile.PowerSaver], ["Équilibre", PowerProfile.Balanced], ["Vigueur", PowerProfile.Performance]]
+                            model: [[Lang.t("Économie", "Saver"), PowerProfile.PowerSaver], [Lang.t("Équilibre", "Balanced"), PowerProfile.Balanced], [Lang.t("Vigueur", "Performance"), PowerProfile.Performance]]
                             Bouton {
                                 required property var modelData
                                 visible: modelData[1] !== PowerProfile.Performance || PowerProfiles.hasPerformanceProfile
@@ -307,13 +308,13 @@ PanelWindow {
                             }
                         }
                     }
-                    Heading { visible: Power.hasCeiling; text: "La pile" }
+                    Heading { visible: Power.hasCeiling; text: Lang.t("La pile", "The battery") }
                     Row {
                         visible: Power.hasCeiling
                         anchors.horizontalCenter: parent.horizontalCenter
                         spacing: 2
                         Repeater {
-                            model: [["Ménagée, 80", 80], ["Pleine, 100", 100]]
+                            model: [[Lang.t("Ménagée, 80", "Gentle, 80"), 80], [Lang.t("Pleine, 100", "Full, 100"), 100]]
                             Bouton {
                                 required property var modelData
                                 text: modelData[0]
@@ -322,30 +323,30 @@ PanelWindow {
                             }
                         }
                     }
-                    Note { visible: Power.hasCeiling && !Power.ceilingOurs; text: "Le plafond de charge se lit mais ne se règle pas d'ici." }
-                    Heading { text: "Le repos" }
+                    Note { visible: Power.hasCeiling && !Power.ceilingOurs; text: Lang.t("Le plafond de charge se lit mais ne se règle pas d'ici.", "The charge limit can be read but not set from here.") }
+                    Heading { text: Lang.t("Le repos", "Resting") }
                     Line {
-                        name: "Verrouiller après"
+                        name: Lang.t("Verrouiller après", "Lock after")
                         state: win.minutes(Prefs.lockAfter)
                         onClicked: Prefs.lockAfter = win.after([1, 2, 5, 10, 15, 30, 0], Prefs.lockAfter)
                     }
                     Line {
-                        name: "Éteindre l'écran après"
+                        name: Lang.t("Éteindre l'écran après", "Screen off after")
                         state: win.minutes(Prefs.screenOffAfter)
                         onClicked: Prefs.screenOffAfter = win.after([0, 2, 5, 10, 15, 30], Prefs.screenOffAfter)
                     }
                     Line {
                         visible: Power.canSleep
-                        name: "Dormir après"
+                        name: Lang.t("Dormir après", "Sleep after")
                         state: win.minutes(Prefs.sleepAfter)
                         onClicked: Prefs.sleepAfter = win.after([0, 10, 15, 30, 60], Prefs.sleepAfter)
                     }
-                    Note { text: "Un clic change la durée." }
+                    Note { text: Lang.t("Un clic change la durée.", "A click changes the time.") }
                     Bouton {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        text: "En éveil"; on: Session.awake; onClicked: Session.awake = !Session.awake
+                        text: Lang.t("En éveil", "Stay awake"); on: Session.awake; onClicked: Session.awake = !Session.awake
                     }
-                    Heading { text: "La machine" }
+                    Heading { text: Lang.t("La machine", "The machine") }
                     Grid {
                         id: machine
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -357,12 +358,12 @@ PanelWindow {
                         function sure(what, run) {
                             if (armed === what) { armed = ""; run() } else { armed = what; disarm.restart() }
                         }
-                        Bouton { text: "Verrouiller"; onClicked: Session.lock() }
-                        Bouton { visible: Power.canSleep; text: "Mettre en veille"; onClicked: Session.sleep() }
-                        Bouton { visible: Power.canHibernate; text: "Hiberner"; onClicked: Session.hibernate() }
-                        Bouton { text: machine.armed === "leave" ? "Vraiment ?" : "Quitter"; on: machine.armed === "leave"; onClicked: machine.sure("leave", () => Session.leave()) }
-                        Bouton { text: machine.armed === "restart" ? "Vraiment ?" : "Redémarrer"; on: machine.armed === "restart"; onClicked: machine.sure("restart", () => Session.restart()) }
-                        Bouton { text: machine.armed === "off" ? "Vraiment ?" : "Éteindre"; on: machine.armed === "off"; onClicked: machine.sure("off", () => Session.powerOff()) }
+                        Bouton { text: Lang.t("Verrouiller", "Lock"); onClicked: Session.lock() }
+                        Bouton { visible: Power.canSleep; text: Lang.t("Mettre en veille", "Sleep"); onClicked: Session.sleep() }
+                        Bouton { visible: Power.canHibernate; text: Lang.t("Hiberner", "Hibernate"); onClicked: Session.hibernate() }
+                        Bouton { text: machine.armed === "leave" ? Lang.t("Vraiment ?", "Really?") : Lang.t("Quitter", "Log out"); on: machine.armed === "leave"; onClicked: machine.sure("leave", () => Session.leave()) }
+                        Bouton { text: machine.armed === "restart" ? Lang.t("Vraiment ?", "Really?") : Lang.t("Redémarrer", "Restart"); on: machine.armed === "restart"; onClicked: machine.sure("restart", () => Session.restart()) }
+                        Bouton { text: machine.armed === "off" ? Lang.t("Vraiment ?", "Really?") : Lang.t("Éteindre", "Power off"); on: machine.armed === "off"; onClicked: machine.sure("off", () => Session.powerOff()) }
                     }
                 }
 
@@ -371,7 +372,7 @@ PanelWindow {
                     visible: win.page === "agenda"
                     width: parent.width
                     spacing: 4
-                    Heading { text: Qt.locale().toString(clock.date, "MMMM yyyy") }
+                    Heading { text: Lang.locale().toString(clock.date, "MMMM yyyy") }
                     Grid {
                         id: month
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -382,7 +383,7 @@ PanelWindow {
                         Repeater {
                             model: 7
                             Label { required property int index; width: 54; height: 22; horizontalAlignment: Text.AlignHCenter; soft: true; size: 13; font.italic: true
-                                    text: Qt.locale().dayName((index + 1) % 7, Locale.ShortFormat) }
+                                    text: Lang.locale().dayName((index + 1) % 7, Locale.ShortFormat) }
                         }
                         Repeater {
                             model: Math.ceil((month.lead + month.days) / 7) * 7
@@ -405,8 +406,8 @@ PanelWindow {
                     visible: win.page === "avis"
                     width: parent.width
                     spacing: 4
-                    Bouton { anchors.horizontalCenter: parent.horizontalCenter; text: "Silence"; on: Notes.silence; onClicked: Notes.silence = !Notes.silence }
-                    Note { visible: Notes.record.length === 0; text: "Personne n'a rien dit." }
+                    Bouton { anchors.horizontalCenter: parent.horizontalCenter; text: Lang.t("Silence", "Do not disturb"); on: Notes.silence; onClicked: Notes.silence = !Notes.silence }
+                    Note { visible: Notes.record.length === 0; text: Lang.t("Personne n'a rien dit.", "Nobody has said anything.") }
                     Repeater {
                         model: Notes.record.slice(0, 10)
                         Item {
@@ -421,7 +422,7 @@ PanelWindow {
                     Label {
                         visible: Notes.record.length > 0
                         anchors.horizontalCenter: parent.horizontalCenter
-                        text: "Tout oublier"
+                        text: Lang.t("Tout oublier", "Forget it all")
                         soft: true; font.italic: true
                         MouseArea { anchors.fill: parent; onClicked: Notes.forget() }
                     }

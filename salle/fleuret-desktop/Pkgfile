@@ -11,7 +11,7 @@ run=(mangowc swaybg fleuret-shell foot fastfetch mpv dbus pipewire fleuret-gtk-t
 
 build() {
 	F=${FLEURET:-/fleuret}/desktop
-	for b in fleuret-session fleuret-autostart fleuret-theme fleuret-capture fleuret-clip fleuret-display fleuret-mount; do
+	for b in fleuret-session fleuret-autostart fleuret-theme fleuret-capture fleuret-clip fleuret-display fleuret-mount fleuret-langue; do
 		install -Dm755 $F/bin/$b $PKG/usr/bin/$b
 	done
 	install -Dm644 $F/mango/config.conf  $PKG/etc/mango/config.conf
@@ -31,7 +31,10 @@ build() {
 	install -Dm644 $F/system/mimeapps.list $PKG/etc/xdg/mimeapps.list
 	install -Dm644 $F/xfce4/helpers.rc $PKG/etc/xdg/xfce4/helpers.rc
 	install -Dm644 $F/xfce4/foot.desktop $PKG/usr/share/xfce4/helpers/foot.desktop
-	install -Dm644 $F/fastfetch/config.jsonc $PKG/etc/xdg/fastfetch/config.jsonc
+	install -Dm644 $F/fastfetch/fr.jsonc $PKG/etc/xdg/fastfetch/config.jsonc
+	for l in fr en; do
+		install -Dm644 $F/fastfetch/$l.jsonc $PKG/usr/share/fleuret/fastfetch/$l.jsonc
+	done
 	install -Dm644 $F/system/20-fleuret.conf $PKG/etc/elogind/logind.conf.d/20-fleuret.conf
 	install -Dm644 $F/system/60-fleuret-charge.rules $PKG/usr/lib/udev/rules.d/60-fleuret-charge.rules
 	# defaults for new users

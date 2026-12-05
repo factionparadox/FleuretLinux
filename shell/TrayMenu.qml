@@ -69,7 +69,7 @@ PanelWindow {
                 visible: win.path.length > 0
                 width: col.width
                 height: 30
-                Label { x: 10; anchors.verticalCenter: parent.verticalCenter; text: "‹  Retour"; soft: true; font.italic: true }
+                Label { x: 10; anchors.verticalCenter: parent.verticalCenter; text: Lang.t("‹  Retour", "‹  Back"); soft: true; font.italic: true }
                 MouseArea { anchors.fill: parent; onClicked: win.path = win.path.slice(0, -1) }
             }
             Repeater {

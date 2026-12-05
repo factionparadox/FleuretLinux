@@ -6,6 +6,7 @@
 //   chargeLimit  how full the battery may get, in hundredths (100: full)
 //   screenOffAfter  minutes left alone before the screen sleeps (0: never)
 //   nightLight   warm the screen's colours in the evening
+//   langue       the shell's voice: "fr" or "en" (see Lang.qml)
 pragma Singleton
 import Quickshell
 import Quickshell.Io
@@ -17,6 +18,7 @@ Singleton {
     property alias chargeLimit: store.chargeLimit
     property alias screenOffAfter: store.screenOffAfter
     property alias nightLight: store.nightLight
+    property alias langue: store.langue
 
     FileView {
         path: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/fleuret/shell.json"
@@ -31,6 +33,7 @@ Singleton {
             property int chargeLimit: 100
             property int screenOffAfter: 10
             property bool nightLight: false
+            property string langue: "fr"
         }
     }
 }

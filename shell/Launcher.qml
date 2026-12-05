@@ -18,17 +18,17 @@ PanelWindow {
     WlrLayershell.namespace: "fleuret-launcher"
 
     readonly property var actions: [
-        { name: "Verrouiller", comment: "Lock the screen", run: () => Session.lock() },
-        { name: "Le cabinet", comment: "Sound, light, networks, calendar", run: () => Session.only("cabinet") },
-        { name: "Presse-papiers", comment: "What has been copied", run: () => Session.only("clip") },
-        { name: "Capture d'écran", comment: "A picture of the whole screen", run: () => Quickshell.execDetached(["fleuret-capture", "screen", "1"]) },
-        { name: "Capturer une zone", comment: "A picture of part of the screen", run: () => Quickshell.execDetached(["fleuret-capture", "region"]) },
-        { name: "Changer de parure", comment: "Cour or Garde", run: () => Quickshell.execDetached(["fleuret-theme", "toggle"]) },
-        { name: "Mettre en veille", comment: "Sleep", run: () => Session.sleep() },
-        { name: "Hiberner", comment: "Hibernate", run: () => Session.hibernate(), hide: !Power.canHibernate },
-        { name: "Quitter la session", comment: "Log out", run: () => Session.leave() },
-        { name: "Redémarrer", comment: "Restart the computer", run: () => Session.restart() },
-        { name: "Éteindre", comment: "Power off", run: () => Session.powerOff() }
+        { name: Lang.t("Verrouiller", "Lock"), comment: "Lock the screen", run: () => Session.lock() },
+        { name: Lang.t("Le cabinet", "The cabinet"), comment: "Sound, light, networks, calendar", run: () => Session.only("cabinet") },
+        { name: Lang.t("Presse-papiers", "Clipboard"), comment: "What has been copied", run: () => Session.only("clip") },
+        { name: Lang.t("Capture d'écran", "Screenshot"), comment: "A picture of the whole screen", run: () => Quickshell.execDetached(["fleuret-capture", "screen", "1"]) },
+        { name: Lang.t("Capturer une zone", "Capture an area"), comment: "A picture of part of the screen", run: () => Quickshell.execDetached(["fleuret-capture", "region"]) },
+        { name: Lang.t("Changer de parure", "Change dress"), comment: "Cour or Garde", run: () => Quickshell.execDetached(["fleuret-theme", "toggle"]) },
+        { name: Lang.t("Mettre en veille", "Sleep"), comment: Lang.t("Sleep", ""), run: () => Session.sleep() },
+        { name: Lang.t("Hiberner", "Hibernate"), comment: Lang.t("Hibernate", ""), run: () => Session.hibernate(), hide: !Power.canHibernate },
+        { name: Lang.t("Quitter la session", "Log out"), comment: Lang.t("Log out", ""), run: () => Session.leave() },
+        { name: Lang.t("Redémarrer", "Restart"), comment: "Restart the computer", run: () => Session.restart() },
+        { name: Lang.t("Éteindre", "Power off"), comment: Lang.t("Power off", ""), run: () => Session.powerOff() }
     ]
 
     // A sum typed in the box is worked out: digits, + - * / ^ % and
@@ -58,7 +58,7 @@ PanelWindow {
         const q = query.text.trim().toLowerCase();
         const answer = sum(q);
         if (answer !== null)
-            return [{ name: "= " + answer, comment: "Entrée le copie", run: () => Quickshell.clipboardText = answer }];
+            return [{ name: "= " + answer, comment: Lang.t("Entrée le copie", "Enter copies it"), run: () => Quickshell.clipboardText = answer }];
         const apps = DesktopEntries.applications.values.filter(e => !e.noDisplay);
         const actions = win.actions.filter(a => !a.hide);
         const all = apps.concat(actions);
@@ -144,7 +144,7 @@ PanelWindow {
                 Text {
                     anchors.centerIn: parent
                     visible: query.text === ""
-                    text: "Que désirez-vous ?"
+                    text: Lang.t("Que désirez-vous ?", "What would you like?")
                     font: query.font
                     color: Theme.inkSoft
                     opacity: 0.6
@@ -230,7 +230,7 @@ PanelWindow {
             Text {
                 id: hint
                 anchors { bottom: parent.bottom; bottomMargin: 2; horizontalCenter: parent.horizontalCenter }
-                text: "Entrée pour ouvrir  ·  Échap pour fermer"
+                text: Lang.t("Entrée pour ouvrir  ·  Échap pour fermer", "Enter to open  ·  Esc to close")
                 font.family: Theme.serif
                 font.pixelSize: 13
                 font.italic: true

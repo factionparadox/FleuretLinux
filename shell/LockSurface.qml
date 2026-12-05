@@ -100,7 +100,7 @@ Item {
         spacing: 3 * root.k
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: Qt.locale().toString(clock.date, "dddd")
+            text: Lang.locale().toString(clock.date, "dddd")
             font.family: Theme.serif
             font.pixelSize: 44 * root.k
             font.italic: true
@@ -115,7 +115,7 @@ Item {
         }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: Qt.locale().toString(clock.date, "d MMMM yyyy")
+            text: Lang.locale().toString(clock.date, "d MMMM yyyy")
             font.family: Theme.serif
             font.pixelSize: 31 * root.k
             color: Theme.inkSoft
@@ -150,7 +150,7 @@ Item {
     Text {
         anchors.horizontalCenter: parent.horizontalCenter
         y: root.at(0.868)
-        text: root.lock.busy ? "Un instant…" : root.lock.note !== "" ? root.lock.note : "Votre mot de passe"
+        text: root.lock.busy ? Lang.t("Un instant…", "One moment…") : root.lock.note !== "" ? root.lock.note : Lang.t("Votre mot de passe", "Your password")
         font.family: Theme.serif
         font.pixelSize: 24 * root.k
         font.italic: true

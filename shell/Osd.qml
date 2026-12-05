@@ -32,7 +32,7 @@ PanelWindow {
         crest: false
         Label {
             x: 14; y: 8
-            text: win.word ? Session.word : win.sound ? (Sound.muted ? "Son coupé" : "Son") : "Lumière"
+            text: win.word ? Session.word : win.sound ? (Sound.muted ? Lang.t("Son coupé", "Sound off") : Lang.t("Son", "Sound")) : Lang.t("Lumière", "Brightness")
             size: 16
             font.italic: true
         }

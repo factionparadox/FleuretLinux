@@ -40,6 +40,41 @@ STEPS = [("bienvenue", "Bienvenue"), ("lieu", "Le lieu"), ("disque", "Le disque"
          ("vous", "Vous"), ("parure", "La parure"), ("recap", "Récapitulatif"),
          ("travail", "L'installation")]
 
+# French by default, as Fleuret is; English for anyone who would rather
+# (the header's button, or ~/.config/fleuret/langue, as fleuret-langue
+# writes it). The body text is English either way; the headings, steps
+# and buttons follow. The installed system is set to the same.
+EN = {"Bienvenue": "Welcome", "Le lieu": "The place", "Le disque": "The disk", "Vous": "You",
+      "La parure": "The dress", "Récapitulatif": "Summary", "L'installation": "Installing",
+      "Bienvenue à Fleuret": "Welcome to Fleuret", "Retour": "Back", "Suivant": "Next",
+      "Installer Fleuret": "Install Fleuret", "Installer": "Install",
+      "Salut — installer Fleuret": "Salut — install Fleuret",
+      "En garde. This takes a few minutes.": "This takes a few minutes."}
+
+
+def _langue():
+    try:
+        with open(os.path.join(os.environ.get("XDG_CONFIG_HOME") or
+                               os.path.expanduser("~/.config"), "fleuret", "langue")) as f:
+            return "en" if f.read().strip() == "en" else "fr"
+    except OSError:
+        return "fr"
+
+
+LANG = os.environ.get("SALUT_LANG") or _langue()
+TR = []         # (widget, French) for every label that changes with the language
+
+
+def T(fr):
+    return EN.get(fr, fr) if LANG == "en" else fr
+
+
+def tr_label(fr, **kw):
+    lab = Gtk.Label(label=T(fr), **kw)
+    TR.append((lab, fr))
+    return lab
+
+
 CSS = b"""
 .salut-hero { margin-top: 18px; }
 .salut-motto { font-family: "EB Garamond", "Linux Libertine O", serif; font-style: italic;
@@ -178,11 +213,11 @@ def picture(name, height):
 
 def heading(text, sub=None):
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-    t = Gtk.Label(label=text, xalign=0)
+    t = tr_label(text, xalign=0)
     t.add_css_class("salut-heading")
     box.append(t)
     if sub:
-        s = Gtk.Label(label=sub, xalign=0, wrap=True)
+        s = tr_label(sub, xalign=0, wrap=True)
         s.add_css_class("dim-label")
         box.append(s)
     return box
@@ -207,7 +242,7 @@ def dropdown(pairs, selected=0):
 class Salut(Gtk.ApplicationWindow):
 
     def __init__(self, app):
-        super().__init__(application=app, title="Salut — installer Fleuret")
+        super().__init__(application=app, title=T("Salut — installer Fleuret"))
         self.set_default_size(980, 680)
         self.cfg = {"mode": "erase", "filesystem": "ext4", "swap_gb": 0, "theme": "cour"}
         self.disks = list_disks()
@@ -216,10 +251,14 @@ class Salut(Gtk.ApplicationWindow):
         title = Gtk.Label(label="Salut")
         title.add_css_class("title")
         hb.set_title_widget(title)
-        self.back = Gtk.Button(label="Retour")
+        self.voice = Gtk.Button(label="Français" if LANG == "en" else "English",
+                                tooltip_text="Français / English")
+        self.voice.connect("clicked", self.on_voice)
+        hb.pack_start(self.voice)
+        self.back = Gtk.Button(label=T("Retour"))
         self.back.connect("clicked", lambda *_: self.go(-1))
         hb.pack_start(self.back)
-        self.next = Gtk.Button(label="Suivant")
+        self.next = Gtk.Button(label=T("Suivant"))
         self.next.add_css_class("suggested-action")
         self.next.connect("clicked", lambda *_: self.go(1))
         hb.pack_end(self.next)
@@ -239,7 +278,7 @@ class Salut(Gtk.ApplicationWindow):
         self.sidebar.add_css_class("salut-steps")
         side.append(self.sidebar)
         for _, name in STEPS:
-            lab = Gtk.Label(label=name, xalign=0)
+            lab = tr_label(name, xalign=0)
             lab.add_css_class("salut-step")
             self.sidebar.append(lab)
             self.step_labels.append(lab)
@@ -260,6 +299,16 @@ class Salut(Gtk.ApplicationWindow):
         self.index = 0
         self.show_step()
 
+    def on_voice(self, *_):
+        global LANG
+        LANG = "fr" if LANG == "en" else "en"
+        self.voice.set_label("Français" if LANG == "en" else "English")
+        self.set_title(T("Salut — installer Fleuret"))
+        self.back.set_label(T("Retour"))
+        for lab, fr in TR:
+            lab.set_label(T(fr))
+        self.show_step()
+
     # ---- navigation ------------------------------------------------------
     def show_step(self):
         key = STEPS[self.index][0]
@@ -276,14 +325,14 @@ class Salut(Gtk.ApplicationWindow):
         self.next.remove_css_class("destructive-action")
         self.next.add_css_class("suggested-action")
         if key == "bienvenue":
-            self.next.set_label("Installer Fleuret")
+            self.next.set_label(T("Installer Fleuret"))
         elif key == "recap":
             self.refresh_recap()
-            self.next.set_label("Installer")
+            self.next.set_label(T("Installer"))
             self.next.remove_css_class("suggested-action")
             self.next.add_css_class("destructive-action")
         else:
-            self.next.set_label("Suivant")
+            self.next.set_label(T("Suivant"))
         self.validate()
 
     def go(self, delta):
@@ -336,7 +385,7 @@ class Salut(Gtk.ApplicationWindow):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, halign=Gtk.Align.CENTER)
         box.add_css_class("salut-hero")
         box.append(picture("emblem-gilt@2x.png", 260))
-        t = Gtk.Label(label="Bienvenue à Fleuret")
+        t = tr_label("Bienvenue à Fleuret")
         t.add_css_class("salut-heading")
         box.append(t)
         m = Gtk.Label(label="La beauté est une force")
@@ -727,6 +776,7 @@ class Salut(Gtk.ApplicationWindow):
         c["timezone"] = self.tz_list[self.tz.get_selected()] if self.tz_list else "UTC"
         c["hostname"] = self.hostname.get_text().strip() or "fleuret"
         c["user"] = self.user_values()
+        c["langue"] = LANG
         return c
 
     def page_travail(self):

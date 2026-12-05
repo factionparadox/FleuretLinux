@@ -124,6 +124,19 @@ is one file.
 The shell is also the polkit agent (it asks for the administrator's
 password when a program needs it) and the notification server.
 
+## French, or English
+
+Fleuret speaks French: the shell, the cabinet, the lock screen, Salut,
+fastfetch's labels. Anyone who would rather have English can switch
+with the button in the cabinet's Réglages, the button in Salut's
+header, or
+
+    fleuret-langue en        (fr to go back, toggle for the other one)
+
+The shell changes at once. Names stay French in both: Fleuret, La Cour,
+La Garde and the motto. Salut sets the installed system to whichever
+language it was used in.
+
 ## How FleurInit and systemd share the house
 
 Fleuret's systemd is its own build, not NuTyX's: the same version, with

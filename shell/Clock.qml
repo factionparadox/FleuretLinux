@@ -35,7 +35,7 @@ Item {
     Text {
         anchors.horizontalCenter: parent.horizontalCenter
         y: root.bandHeight - 4
-        text: Qt.locale().toString(clock.date, "dddd d MMMM")
+        text: Lang.locale().toString(clock.date, "dddd d MMMM")
         font.family: Theme.serif
         font.pixelSize: 14
         font.italic: true

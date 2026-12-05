@@ -1,0 +1,43 @@
+// Fleuret Linux — fastfetch, in English (fleuret-langue en). foot draws the emblem as a real picture
+// (sixel); Fleuret's fastfetch is built with ImageMagick to make it.
+// fleuret-theme links emblem-term.png to the emblem on the current
+// dress's ground, so it sits on cream in the Cour and on blue in the Garde.
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+  "logo": {
+    "type": "sixel",
+    "source": "~/.local/share/fleuret/emblem-term.png",
+    "height": 20,
+    "padding": { "top": 1, "left": 2, "right": 3 }
+  },
+  "display": {
+    "separator": "  ",
+    "color": { "keys": "38;2;176;141;58", "title": "38;2;176;141;58" }
+  },
+  "modules": [
+    "title",
+    { "type": "separator", "string": "─" },
+    { "type": "os", "key": "System" },
+    { "type": "custom", "key": "Base", "format": "NuTyX · cards · FleurInit" },
+    { "type": "host", "key": "Host" },
+    { "type": "kernel", "key": "Kernel" },
+    { "type": "uptime", "key": "Uptime" },
+    { "type": "packages", "key": "Packages" },
+    { "type": "shell", "key": "Shell" },
+    { "type": "display", "key": "Display" },
+    { "type": "wm", "key": "Compositor" },
+    { "type": "theme", "key": "Theme" },
+    { "type": "icons", "key": "Icons" },
+    { "type": "cursor", "key": "Cursor" },
+    { "type": "font", "key": "Font" },
+    { "type": "terminal", "key": "Terminal" },
+    { "type": "cpu", "key": "CPU" },
+    { "type": "gpu", "key": "GPU" },
+    { "type": "memory", "key": "Memory" },
+    { "type": "disk", "key": "Disk", "folders": "/" },
+    { "type": "battery", "key": "Battery" },
+    { "type": "locale", "key": "Locale" },
+    "break",
+    "colors"
+  ]
+}

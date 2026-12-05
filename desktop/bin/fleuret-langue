@@ -1,0 +1,45 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# fleuret-langue — the voice Fleuret speaks in, French or English.
+#
+#   fleuret-langue            say which it is
+#   fleuret-langue fr | en    choose
+#   fleuret-langue toggle     the other one
+#
+# It changes the shell at once (through ~/.config/fleuret/shell.json),
+# fastfetch's labels, and what Salut and scripts read from
+# ~/.config/fleuret/langue. Names stay French in both: Fleuret, La Cour,
+# La Garde, the motto.
+conf=${XDG_CONFIG_HOME:-$HOME/.config}
+now=$(cat "$conf/fleuret/langue" 2>/dev/null || echo fr)
+case ${1:-} in
+	fr|en) want=$1 ;;
+	toggle) if [ "$now" = en ]; then want=fr; else want=en; fi ;;
+	"") echo "$now"; exit 0 ;;
+	*) sed -n '6,9p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+esac
+mkdir -p "$conf/fleuret" "$conf/fastfetch"
+echo "$want" > "$conf/fleuret/langue"
+
+# the shell: one key in its settings, which it watches
+python3 - "$conf/fleuret/shell.json" "$want" <<'PY'
+import json, sys
+path, want = sys.argv[1], sys.argv[2]
+try:
+    with open(path) as f:
+        data = json.load(f)
+except (OSError, ValueError):
+    data = {}
+data["langue"] = want
+# written in place, not replaced: the shell is watching this very file
+with open(path, "w") as f:
+    json.dump(data, f, indent=4)
+PY
+
+# fastfetch: only a config that is ours, or none, is changed
+ff=$conf/fastfetch/config.jsonc
+if [ ! -e "$ff" ] || readlink "$ff" | grep -q '^/usr/share/fleuret/fastfetch/'; then
+	ln -sfn "/usr/share/fleuret/fastfetch/$want.jsonc" "$ff"
+fi
+echo "$want"

@@ -1,4 +1,6 @@
 #!/bin/sh
 command -v gtk-update-icon-cache >/dev/null &&
-	gtk-update-icon-cache -qtf /usr/share/icons/Fleuret
+	for t in Fleuret Fleuret-Cour Fleuret-Garde; do
+		gtk-update-icon-cache -qtf /usr/share/icons/$t
+	done
 true

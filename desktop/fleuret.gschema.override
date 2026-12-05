@@ -3,7 +3,7 @@
 # changes the same keys for the user when the dress changes.
 [org.gnome.desktop.interface]
 gtk-theme='Fleuret-Cour'
-icon-theme='Fleuret'
+icon-theme='Fleuret-Cour'
 font-name='EB Garamond 11'
 document-font-name='EB Garamond 12'
 monospace-font-name='DejaVu Sans Mono 10'

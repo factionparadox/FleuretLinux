@@ -15,7 +15,7 @@ salle_stamp() {   # a hash of everything a port is built from
 		fleuret-rc)        dirs+=("$REPO/rc" "$REPO/rootfs" "$REPO/salle/systemd") ;;
 		fleuret-art)       dirs+=("$REPO/art/png" "$REPO/art/src" "$REPO/art/grub" "$REPO/art/palette.json") ;;
 		fleuret-gtk-theme) dirs+=("$REPO/theme" "$REPO/art/palette.json") ;;
-		fleuret-icon-theme) dirs+=("$REPO/theme/build-icons.py" "$REPO/art/src/lys-gilt.svg" "$REPO/art/src/lys-symbolic.svg") ;;
+		fleuret-icon-theme) dirs+=("$REPO/art/icons" "$REPO/theme/build-icons.py" "$REPO/art/src/lys-gilt.svg" "$REPO/art/src/lys-symbolic.svg") ;;
 		fleuret-cursors)   dirs+=("$REPO/art/cursors") ;;
 		fleuret-shell)     dirs+=("$REPO/shell") ;;
 		fleuret-desktop)   dirs+=("$REPO/desktop") ;;

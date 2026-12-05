@@ -1,11 +1,11 @@
-description="The Fleuret icon theme: Papirus dressed in French blue, cream and old gold, with the fleur-de-lis as the logo"
+description="Fleuret's icons: its own drawings for places, devices and files in Cour and Garde, over Papirus dressed in Fleuret's colours"
 url="https://github.com/factionparadox/FleuretLinux"
 packager="Fleuret Linux"
 maintainer="Fleuret Linux"
 
 name=fleuret-icon-theme
 version=0.1.0
-release=1
+release=2
 source=()
 makedepends=(papirus-icon-theme python)
 run=(papirus-icon-theme)
@@ -18,4 +18,8 @@ build() {
 		--logo $F/art/src/lys-gilt.svg --out $PKG/usr/share/icons
 	[ -f $PKG/usr/share/icons/Fleuret/index.theme ]
 	[ -f $PKG/usr/share/icons/Fleuret/scalable/apps/start-here.svg ]
+	# the hand-drawn icons, one theme per dress, over the one above
+	# (drawn in the repository by art/tools/icons.py)
+	cp -a $F/art/icons/Fleuret-Cour $F/art/icons/Fleuret-Garde $PKG/usr/share/icons/
+	[ -f $PKG/usr/share/icons/Fleuret-Garde/scalable/places/folder.svg ]
 }

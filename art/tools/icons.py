@@ -1,0 +1,476 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Fleuret's own icons: places, devices and files, in both dresses.
+
+    python3 art/tools/icons.py        # writes art/icons/Fleuret-Cour and
+                                      # art/icons/Fleuret-Garde
+
+The icons you meet everywhere (folders, drives, documents) are drawn
+here; everything else comes from the Fleuret theme underneath (Papirus
+in Fleuret's colours), so a program's own icon still looks like itself.
+
+One set of shapes, two dresses:
+  La Cour   cream lacquer and gilt, the marks in bleu roi
+  La Garde  regimental blue, red facings, gold lace, the marks in gold
+A folder's front is a cartouche (its top a shallow arch, edged in gilt),
+a document is a sheet with its corner turned and a gilt rule, and a
+device is a lacquered case with gilt edges. Every icon is drawn on a
+64 x 64 grid and kept bold enough to read at 16.
+"""
+
+import json
+import math
+import os
+import shutil
+
+import kit
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, "..", "icons")
+P = json.load(open(os.path.join(HERE, "..", "palette.json")))
+C, G = P["cour"], P["garde"]
+
+DRESS = {
+    "cour": dict(
+        name="Fleuret-Cour", comment="Fleuret Linux, La Cour: cream lacquer, gilt and bleu roi",
+        back=(C["or_clair"], C["or_vieux"], C["or_sombre"]), front=("#FBF6EA", C["creme"], C["papier"]),
+        edge=C["or_vieux"], edge_hi=C["or_clair"], mark=C["bleu_roi"], sheet_mark=C["bleu_roi"], ink=C["encre"],
+        paper=("#FFFDF6", C["creme"], C["papier"]), band=C["or_vieux"],
+        case=(C["creme"], C["papier"], C["papier_ombre"]), metal=("#E9ECF0", "#B9BEC6", "#8A9099"),
+        tint={"pdf": C["sanguine"], "image": C["bleu_france"], "audio": C["amarante"], "video": C["bleu_roi"],
+              "archive": C["or_sombre"], "sheet": "#4E7A4A", "slides": C["sanguine"], "code": C["encre_douce"],
+              "font": C["encre"], "exec": C["encre_douce"], "unknown": C["encre_douce"]}),
+    "garde": dict(
+        name="Fleuret-Garde", comment="Fleuret Linux, La Garde: regimental blue, red facings and gold lace",
+        back=("#C23A44", G["parement"], "#6E1720"), front=(G["habit_clair"], G["habit"], G["habit_profond"]),
+        edge=G["or_vieux"], edge_hi=G["or_clair"], mark=G["or_clair"], sheet_mark=G["habit"], ink=G["encre"],
+        paper=("#FFFFFF", G["dentelle"], "#E2DCCD"), band=G["parement"],
+        case=(G["habit_clair"], G["habit"], G["habit_profond"]), metal=("#E9ECF0", "#B9BEC6", "#8A9099"),
+        tint={"pdf": G["parement"], "image": G["habit_clair"], "audio": G["amarante"], "video": G["habit"],
+              "archive": G["or_sombre"], "sheet": "#3F6B45", "slides": G["parement"], "code": G["habit"],
+              "font": G["encre"], "exec": G["habit"], "unknown": G["habit"]}),
+}
+
+
+def grad(gid, stops, x2="0", y2="1"):
+    s = "".join('<stop offset="%s" stop-color="%s"/>' % (o, c)
+                for o, c in zip(("0", "0.55", "1")[:len(stops)] if len(stops) == 3 else ("0", "1"), stops))
+    return '<linearGradient id="%s" x1="0" y1="0" x2="%s" y2="%s">%s</linearGradient>' % (gid, x2, y2, s)
+
+
+def defs(d):
+    return "".join([
+        grad("back", d["back"]), grad("front", d["front"]), grad("paper", d["paper"], x2="0.3"),
+        grad("case", d["case"]), grad("metal", d["metal"], x2="1", y2="0"),
+        grad("gilt", (d["edge_hi"], d["edge"], C["or_sombre"] if d is DRESS["cour"] else G["or_sombre"])),
+        '<filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur in="SourceAlpha" '
+        'stdDeviation="1.1"/><feOffset dy="1.2"/><feComponentTransfer><feFuncA type="linear" slope="0.35"/>'
+        '</feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>'])
+
+
+def svg(d, body):
+    return ('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">'
+            '<defs>%s</defs><g filter="url(#sh)">%s</g></svg>' % (defs(d), body))
+
+
+# ---------------------------------------------------------------- marks
+# Each mark is drawn about (0, 0) in a 24-unit box, in one colour `c`.
+
+def stroke(c, w=2.4):
+    return 'fill="none" stroke="%s" stroke-width="%s" stroke-linecap="round" stroke-linejoin="round"' % (c, w)
+
+
+def m_lys(c):
+    P_ = kit.fleur_paths()
+    body = "".join('<path d="%s"/>' % P_[k] for k in ("left", "right", "foot_l", "foot_r", "foot_c", "centre", "band"))
+    return '<g fill="%s" transform="translate(-11,-12) scale(0.22)">%s</g>' % (c, body)
+
+
+def m_docs(c):
+    return ('<path d="M-7,-10 H4 L8,-6 V10 H-7 Z" %s/>' % stroke(c, 2.2) +
+            '<path d="M-3,-3 H4 M-3,1.5 H4 M-3,6 H2" %s/>' % stroke(c, 2.0))
+
+
+def m_download(c):
+    return ('<path d="M0,-10 V3 M-6,-3 L0,3 L6,-3" %s/>' % stroke(c, 2.6) +
+            '<path d="M-9,4 V9 H9 V4" %s/>' % stroke(c, 2.4))
+
+
+def m_music(c):
+    return ('<path d="M-3,6 V-8 L9,-10 V4" %s/>' % stroke(c, 2.2) +
+            '<ellipse cx="-6" cy="6.5" rx="3.6" ry="2.8" fill="%s"/>' % c +
+            '<ellipse cx="6" cy="4.5" rx="3.6" ry="2.8" fill="%s"/>' % c +
+            '<path d="M-3,-4 L9,-6" %s/>' % stroke(c, 2.6))
+
+
+def m_picture(c):
+    return ('<rect x="-10" y="-8" width="20" height="16" rx="2" %s/>' % stroke(c, 2.2) +
+            '<path d="M-9,7 L-3,0 L1,4 L4,1.5 L9,6" %s/>' % stroke(c, 2.0) +
+            '<circle cx="4" cy="-3" r="2.3" fill="%s"/>' % c)
+
+
+def m_video(c):
+    return ('<rect x="-10" y="-8" width="20" height="16" rx="3" %s/>' % stroke(c, 2.2) +
+            '<path d="M-3,-4.5 L5,0 L-3,4.5 Z" fill="%s"/>' % c)
+
+
+def m_desktop(c):
+    return ('<rect x="-10" y="-9" width="20" height="13" rx="1.5" %s/>' % stroke(c, 2.2) +
+            '<path d="M0,4 V8 M-5,9 H5" %s/>' % stroke(c, 2.4))
+
+
+def m_templates(c):
+    return ('<path d="M-7,-10 H4 L8,-6 V10 H-7 Z" %s stroke-dasharray="3 2.4"/>' % stroke(c, 2.0) +
+            '<path d="M0,-3 V5 M-4,1 H4" %s/>' % stroke(c, 2.2))
+
+
+def m_public(c):
+    return ('<circle cx="-4.5" cy="-4" r="3.2" fill="%s"/><circle cx="4.5" cy="-4" r="3.2" fill="%s"/>' % (c, c) +
+            '<path d="M-10,8 C-10,2 1,2 1,8 M-1,8 C-1,2 10,2 10,8" %s/>' % stroke(c, 2.2))
+
+
+def m_home(c):
+    return ('<path d="M-10,0 L0,-9 L10,0" %s/>' % stroke(c, 2.4) +
+            '<path d="M-7,-2 V9 H7 V-2" %s/>' % stroke(c, 2.2) +
+            '<rect x="-2" y="3" width="4" height="6" fill="%s"/>' % c)
+
+
+def m_globe(c):
+    return ('<circle r="9.5" %s/>' % stroke(c, 2.2) +
+            '<ellipse rx="4" ry="9.5" %s/>' % stroke(c, 1.8) +
+            '<path d="M-9.5,0 H9.5 M-8,-5 H8 M-8,5 H8" %s/>' % stroke(c, 1.6))
+
+
+def m_lines(c):
+    return '<path d="M-8,-7 H8 M-8,-2 H8 M-8,3 H8 M-8,8 H3" %s/>' % stroke(c, 2.2)
+
+
+def m_seal(c, d):
+    return ('<circle r="9" fill="%s"/>' % c +
+            '<circle r="6.4" fill="none" stroke="%s" stroke-width="1" opacity="0.6"/>' % d["paper"][0] +
+            '<g transform="scale(0.62)">%s</g>' % m_lys(d["paper"][0]))
+
+
+def m_box(c):
+    return ('<rect x="-10" y="-6" width="20" height="15" rx="1.5" %s/>' % stroke(c, 2.2) +
+            '<path d="M-10,-6 L-7,-10 H7 L10,-6" %s/>' % stroke(c, 2.0) +
+            '<path d="M0,-6 V9" %s/>' % stroke(c, 2.6) +
+            '<path d="M0,-6 C-5,-12 -8,-6 0,-6 C8,-6 5,-12 0,-6" %s/>' % stroke(c, 1.8))
+
+
+def m_initial(c, d):
+    return ('<rect x="-9" y="-9" width="8" height="8" rx="1" fill="%s"/>' % c +
+            '<path d="M2,-7.5 H9 M2,-3 H9 M-9,2 H9 M-9,6.5 H6" %s/>' % stroke(c, 2.0))
+
+
+def m_grid(c):
+    return ('<rect x="-10" y="-8" width="20" height="16" rx="1" %s/>' % stroke(c, 2.0) +
+            '<path d="M-10,-3 H10 M-10,2.5 H10 M-3.5,-8 V8 M3.5,-8 V8" %s/>' % stroke(c, 1.6))
+
+
+def m_bars(c):
+    return ('<path d="M-10,8 H10" %s/>' % stroke(c, 2.2) +
+            '<rect x="-8" y="0" width="4" height="7" fill="%s"/><rect x="-2" y="-5" width="4" height="12" fill="%s"/>'
+            '<rect x="4" y="-9" width="4" height="16" fill="%s"/>' % (c, c, c))
+
+
+def m_code(c):
+    return '<path d="M-5,-7 L-11,0 L-5,7 M5,-7 L11,0 L5,7 M2,-9 L-2,9" %s/>' % stroke(c, 2.4)
+
+
+def m_gear(c):
+    teeth = []
+    for i in range(8):
+        a = i * math.pi / 4
+        x, y = 9.5 * math.cos(a), 9.5 * math.sin(a)
+        teeth.append('<circle cx="%.2f" cy="%.2f" r="2.3" fill="%s"/>' % (x, y, c))
+    return ('<circle r="7.6" fill="%s"/>' % c + "".join(teeth) +
+            '<circle r="3.2" fill="#FFFFFF" opacity="0.85"/>')
+
+
+def m_text(c, t, size=15, dy=5.2):
+    return ('<text x="0" y="%s" font-family="EB Garamond, serif" font-weight="700" font-size="%s" '
+            'text-anchor="middle" fill="%s">%s</text>' % (dy, size, c, t))
+
+
+def m_disc(c):
+    return ('<circle r="9.5" %s/>' % stroke(c, 2.2) + '<circle r="3" %s/>' % stroke(c, 2.0) +
+            '<path d="M-6,-3 A6.6,6.6 0 0 1 -1,-6.4" %s/>' % stroke(c, 1.6))
+
+
+def at(x, y, s, body):
+    return '<g transform="translate(%s,%s) scale(%s)">%s</g>' % (x, y, s, body)
+
+
+# ---------------------------------------------------------------- shapes
+
+def folder(d, mark=None, open_=False):
+    back = ('<path d="M5,15 Q5,10 10,10 H23 Q26,10 28,12.5 L30,14 H54 Q59,14 59,19 V50 H5 Z" '
+            'fill="url(#back)" stroke="%s" stroke-width="0.8"/>' % d["edge"])
+    paper = '<rect x="10" y="17" width="44" height="18" rx="1.5" fill="%s" opacity="0.95"/>' % d["paper"][0]
+    top = "M3,25 C13,25 21,21 32,21 C43,21 51,25 61,25" if not open_ else "M7,25 C15,25 22,22 32,22 C42,22 49,25 57,25"
+    front_d = top + (" L61,52 Q61,56 57,56 L7,56 Q3,56 3,52 Z" if not open_ else " L60,52 Q60,56 56,56 L8,56 Q4,56 4,52 Z")
+    front = '<path d="%s" fill="url(#front)" stroke="url(#gilt)" stroke-width="1.8" stroke-linejoin="round"/>' % front_d
+    lace = '<path d="%s" fill="none" stroke="%s" stroke-width="0.7" opacity="0.55" transform="translate(0,2.2)"/>' % (
+        top.replace("M3,25", "M6,25").replace("61,25", "58,25"), d["edge_hi"])
+    bead = '<circle cx="32" cy="21" r="1.7" fill="url(#gilt)"/>'
+    m = at(32, 40, 0.92, (mark or m_lys)(d["mark"])) if mark is not False else ""
+    return back + paper + front + lace + bead + m
+
+
+def sheet(d, mark_svg):
+    body = ('<path d="M13,5 H41 L52,16 V58 Q52,60 50,60 H15 Q13,60 13,58 Z" fill="url(#paper)" '
+            'stroke="url(#gilt)" stroke-width="1.6" stroke-linejoin="round"/>')
+    fold = ('<path d="M41,5 V14 Q41,16 43,16 H52" fill="%s" stroke="url(#gilt)" stroke-width="1.4" '
+            'stroke-linejoin="round"/>' % d["paper"][2])
+    band = '<path d="M17,53 H48" stroke="%s" stroke-width="2.2" stroke-linecap="round" opacity="0.85"/>' % d["band"]
+    return body + fold + band + at(32.5, 34, 1.05, mark_svg)
+
+
+def case(d, inner):
+    return inner
+
+
+def drive(d):
+    return ('<rect x="6" y="18" width="52" height="30" rx="5" fill="url(#case)" stroke="url(#gilt)" stroke-width="1.8"/>'
+            '<path d="M10,38 H54" stroke="%s" stroke-width="0.9" opacity="0.6"/>' % d["edge"] +
+            '<circle cx="48" cy="43" r="2" fill="%s"/>' % ("#6FBF73") +
+            '<rect x="12" y="41" width="22" height="3.2" rx="1.6" fill="%s" opacity="0.55"/>' % d["mark"] +
+            at(20, 28, 0.42, m_lys(d["mark"])))
+
+
+def usb(d):
+    return ('<rect x="25" y="44" width="14" height="15" rx="1.5" fill="url(#metal)" stroke="%s" stroke-width="0.8"/>' % C["encre_douce"] +
+            '<rect x="28" y="49" width="3" height="3" fill="%s"/><rect x="33" y="49" width="3" height="3" fill="%s"/>' % (C["encre_douce"], C["encre_douce"]) +
+            '<rect x="19" y="5" width="26" height="41" rx="5" fill="url(#case)" stroke="url(#gilt)" stroke-width="1.8"/>'
+            + at(32, 24, 0.62, m_lys(d["mark"])))
+
+
+def sdcard(d):
+    return ('<path d="M18,6 H40 L48,14 V56 Q48,58 46,58 H18 Q16,58 16,56 V8 Q16,6 18,6 Z" fill="url(#case)" '
+            'stroke="url(#gilt)" stroke-width="1.8" stroke-linejoin="round"/>' +
+            "".join('<rect x="%d" y="9" width="3.2" height="9" rx="0.8" fill="url(#gilt)"/>' % x for x in (21, 26, 31, 36))
+            + at(32, 38, 0.6, m_lys(d["mark"])))
+
+
+def disc(d):
+    return ('<circle cx="32" cy="32" r="26" fill="url(#case)" stroke="url(#gilt)" stroke-width="1.8"/>'
+            '<circle cx="32" cy="32" r="18" fill="none" stroke="%s" stroke-width="0.8" opacity="0.45"/>' % d["edge_hi"] +
+            '<path d="M14,22 A20,20 0 0 1 28,12" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" opacity="0.6"/>'
+            '<circle cx="32" cy="32" r="7.5" fill="url(#gilt)"/><circle cx="32" cy="32" r="3.2" fill="%s"/>' % d["ink"])
+
+
+def laptop(d):
+    return ('<rect x="10" y="10" width="44" height="31" rx="3" fill="url(#case)" stroke="url(#gilt)" stroke-width="1.8"/>'
+            '<rect x="14" y="14" width="36" height="23" rx="1.2" fill="%s"/>' % d["ink"] +
+            at(32, 25.5, 0.5, m_lys(d["edge_hi"])) +
+            '<path d="M4,46 H60 L56,53 Q55,55 53,55 H11 Q9,55 8,53 Z" fill="url(#case)" stroke="url(#gilt)" '
+            'stroke-width="1.6" stroke-linejoin="round"/><path d="M27,47.5 H37" stroke="%s" stroke-width="1.6" '
+            'stroke-linecap="round" opacity="0.6"/>' % d["edge"])
+
+
+def monitor(d):
+    return ('<rect x="5" y="8" width="54" height="36" rx="3" fill="url(#case)" stroke="url(#gilt)" stroke-width="1.8"/>'
+            '<rect x="9" y="12" width="46" height="28" rx="1" fill="%s"/>' % d["ink"] + at(32, 26, 0.55, m_lys(d["edge_hi"])) +
+            '<path d="M27,44 L25,53 H39 L37,44" fill="url(#gilt)"/><path d="M18,55 H46" stroke="url(#gilt)" '
+            'stroke-width="3" stroke-linecap="round"/>')
+
+
+def phone(d):
+    return ('<rect x="17" y="4" width="30" height="56" rx="6" fill="url(#case)" stroke="url(#gilt)" stroke-width="1.8"/>'
+            '<rect x="20.5" y="10" width="23" height="40" rx="1.5" fill="%s"/>' % d["ink"] + at(32, 30, 0.5, m_lys(d["edge_hi"])) +
+            '<rect x="28" y="53.5" width="8" height="2.2" rx="1.1" fill="url(#gilt)"/>')
+
+
+def camera(d):
+    return ('<path d="M8,20 H20 L24,13 H40 L44,20 H56 Q59,20 59,23 V50 Q59,53 56,53 H8 Q5,53 5,50 V23 Q5,20 8,20 Z" '
+            'fill="url(#case)" stroke="url(#gilt)" stroke-width="1.8" stroke-linejoin="round"/>'
+            '<circle cx="32" cy="36" r="12" fill="url(#gilt)"/><circle cx="32" cy="36" r="8.5" fill="%s"/>' % d["ink"] +
+            '<circle cx="29" cy="33" r="2.4" fill="#FFFFFF" opacity="0.7"/>')
+
+
+def printer(d):
+    return ('<rect x="17" y="6" width="30" height="18" rx="1" fill="url(#paper)" stroke="url(#gilt)" stroke-width="1.4"/>'
+            '<rect x="5" y="22" width="54" height="24" rx="4" fill="url(#case)" stroke="url(#gilt)" stroke-width="1.8"/>'
+            '<path d="M17,40 H47 V58 H17 Z" fill="url(#paper)" stroke="url(#gilt)" stroke-width="1.4"/>'
+            '<path d="M22,46 H42 M22,51 H36" stroke="%s" stroke-width="1.8" stroke-linecap="round"/>' % d["mark"] +
+            '<circle cx="51" cy="30" r="2" fill="#6FBF73"/>')
+
+
+def keyboard(d):
+    keys = "".join('<rect x="%.1f" y="%.1f" width="5" height="4.6" rx="0.8" fill="%s" opacity="0.8"/>'
+                   % (10 + i * 6.3, 22 + j * 6.2, d["mark"]) for j in range(3) for i in range(7))
+    return ('<rect x="4" y="16" width="56" height="32" rx="4" fill="url(#case)" stroke="url(#gilt)" stroke-width="1.8"/>'
+            + keys + '<rect x="18" y="40.6" width="28" height="4.4" rx="0.8" fill="%s" opacity="0.8"/>' % d["mark"])
+
+
+def mouse(d):
+    return ('<path d="M32,6 C46,6 50,18 50,32 C50,48 42,58 32,58 C22,58 14,48 14,32 C14,18 18,6 32,6 Z" '
+            'fill="url(#case)" stroke="url(#gilt)" stroke-width="1.8"/>'
+            '<path d="M14.5,26 H49.5 M32,6 V26" stroke="url(#gilt)" stroke-width="1.4"/>'
+            '<rect x="30" y="12" width="4" height="8" rx="2" fill="%s"/>' % d["mark"])
+
+
+def headphones(d):
+    return ('<path d="M12,38 V30 C12,16 21,8 32,8 C43,8 52,16 52,30 V38" fill="none" stroke="url(#gilt)" '
+            'stroke-width="4" stroke-linecap="round"/>'
+            '<rect x="7" y="34" width="13" height="22" rx="5" fill="url(#case)" stroke="url(#gilt)" stroke-width="1.6"/>'
+            '<rect x="44" y="34" width="13" height="22" rx="5" fill="url(#case)" stroke="url(#gilt)" stroke-width="1.6"/>')
+
+
+def speaker(d):
+    return ('<rect x="14" y="4" width="36" height="56" rx="5" fill="url(#case)" stroke="url(#gilt)" stroke-width="1.8"/>'
+            '<circle cx="32" cy="40" r="11" fill="url(#gilt)"/><circle cx="32" cy="40" r="7.5" fill="%s"/>' % d["ink"] +
+            '<circle cx="32" cy="17" r="5" fill="url(#gilt)"/><circle cx="32" cy="17" r="3" fill="%s"/>' % d["ink"])
+
+
+def urn(d, full=False):
+    papers = ('<path d="M20,18 L24,5 L33,8 L30,19 Z" fill="url(#paper)" stroke="url(#gilt)" stroke-width="1"/>'
+              '<path d="M30,18 L38,6 L45,11 L40,20 Z" fill="url(#paper)" stroke="url(#gilt)" stroke-width="1"/>') if full else ""
+    return (papers +
+            '<path d="M14,19 H50 Q52,19 51,22 L46,55 Q45,59 41,59 H23 Q19,59 18,55 L13,22 Q12,19 14,19 Z" '
+            'fill="url(#case)" stroke="url(#gilt)" stroke-width="1.8" stroke-linejoin="round"/>'
+            '<rect x="10" y="15" width="44" height="6" rx="2.5" fill="url(#gilt)"/>'
+            '<path d="M17,30 H47 M19,48 H45" stroke="url(#gilt)" stroke-width="2"/>'
+            + at(32, 39, 0.42, m_lys(d["mark"])))
+
+
+# ---------------------------------------------------------------- the set
+
+FOLDERS = {   # icon name: mark
+    "folder": m_lys, "folder-documents": m_docs, "folder-download": m_download, "folder-music": m_music,
+    "folder-pictures": m_picture, "folder-videos": m_video, "folder-templates": m_templates,
+    "folder-publicshare": m_public, "user-desktop": m_desktop, "user-home": m_home, "folder-remote": m_globe,
+}
+FOLDER_ALIASES = {
+    "folder": ["inode-directory", "folder-blue", "folder-visiting", "folder-drag-accept", "folder-open",
+               "default-folder", "gtk-directory"],
+    "folder-download": ["folder-downloads", "folder-blue-download"],
+    "folder-documents": ["folder-blue-documents", "folder-text"],
+    "folder-pictures": ["folder-images", "folder-photos", "folder-blue-pictures"],
+    "folder-music": ["folder-sound", "folder-blue-music"],
+    "folder-videos": ["folder-video", "folder-blue-videos"],
+    "folder-templates": ["folder-blue-templates"],
+    "folder-publicshare": ["folder-public", "folder-blue-public"],
+    "user-desktop": ["folder-desktop", "desktop", "folder-blue-desktop"],
+    "user-home": ["folder-home", "go-home", "user-home-symbolic-fleuret"],
+    "folder-remote": ["network-workgroup", "folder-network", "network-server"],
+}
+DEVICES = {
+    "drive-harddisk": drive, "drive-removable-media-usb": usb, "media-flash": sdcard, "media-optical": disc,
+    "computer-laptop": laptop, "video-display": monitor, "phone": phone, "camera-photo": camera,
+    "printer": printer, "input-keyboard": keyboard, "input-mouse": mouse, "audio-headphones": headphones,
+    "audio-speakers": speaker,
+}
+DEVICE_ALIASES = {
+    "drive-harddisk": ["drive-harddisk-solidstate", "drive-harddisk-system", "drive-harddisk-usb",
+                       "drive-multidisk", "harddrive", "gnome-dev-harddisk"],
+    "drive-removable-media-usb": ["drive-removable-media", "media-removable", "drive-removable-media-usb-pendrive",
+                                  "media-removable-usb"],
+    "media-flash": ["media-flash-sd-mmc", "media-flash-memory-stick", "drive-removable-media-flash"],
+    "media-optical": ["drive-optical", "media-optical-cd", "media-optical-dvd", "media-optical-bd",
+                      "application-x-cd-image", "media-optical-audio"],
+    "computer-laptop": ["computer", "laptop", "system"],
+    "video-display": ["display", "monitor"],
+    "phone": ["phone-android", "smartphone", "multimedia-player"],
+    "camera-photo": ["camera", "camera-web", "camera-video"],
+    "printer": ["printer-network", "printer-local"],
+    "audio-speakers": ["audio-card", "speaker"],
+}
+FILES = {   # icon name: (mark, tint key or None for the dress's mark colour)
+    "text-x-generic": (m_lines, None), "application-pdf": ("seal", "pdf"), "image-x-generic": (m_picture, "image"),
+    "audio-x-generic": (m_music, "audio"), "video-x-generic": (m_video, "video"),
+    "package-x-generic": (m_box, "archive"), "x-office-document": ("initial", None),
+    "x-office-spreadsheet": (m_grid, "sheet"), "x-office-presentation": (m_bars, "slides"),
+    "text-x-script": (m_code, "code"), "text-html": (m_globe, None),
+    "application-x-executable": (m_gear, "exec"), "font-x-generic": ("font", "font"),
+    "unknown": ("unknown", "unknown"),
+}
+FILE_ALIASES = {
+    "text-x-generic": ["text-plain", "text-x-readme", "text-markdown", "text-x-log", "application-x-zerosize"],
+    "application-pdf": ["application-x-pdf", "x-office-document-pdf"],
+    "image-x-generic": ["image-png", "image-jpeg", "image-webp", "image-gif", "image-svg+xml", "image-bmp",
+                        "image-tiff", "image-x-xcf"],
+    "audio-x-generic": ["audio-flac", "audio-mpeg", "audio-ogg", "audio-x-wav", "audio-x-vorbis+ogg", "audio-aac",
+                        "audio-mp4", "audio-x-opus+ogg"],
+    "video-x-generic": ["video-mp4", "video-x-matroska", "video-webm", "video-quicktime", "video-x-msvideo",
+                        "video-mpeg", "video-ogg"],
+    "package-x-generic": ["application-zip", "application-x-tar", "application-x-compressed-tar",
+                          "application-x-xz-compressed-tar", "application-x-zstd-compressed-tar",
+                          "application-x-7z-compressed", "application-vnd.rar", "application-x-rar",
+                          "application-x-archive", "application-gzip", "application-x-bzip"],
+    "x-office-document": ["application-vnd.oasis.opendocument.text", "application-msword",
+                          "application-vnd.openxmlformats-officedocument.wordprocessingml.document",
+                          "application-rtf", "text-rtf"],
+    "x-office-spreadsheet": ["application-vnd.oasis.opendocument.spreadsheet", "application-vnd.ms-excel",
+                             "application-vnd.openxmlformats-officedocument.spreadsheetml.sheet", "text-csv"],
+    "x-office-presentation": ["application-vnd.oasis.opendocument.presentation", "application-vnd.ms-powerpoint",
+                              "application-vnd.openxmlformats-officedocument.presentationml.presentation"],
+    "text-x-script": ["application-x-shellscript", "text-x-python", "text-x-csrc", "text-x-chdr", "text-x-c++src",
+                      "application-javascript", "application-json", "text-x-makefile", "text-x-qml",
+                      "application-xml", "text-x-patch", "application-toml", "text-x-rust", "text-x-go"],
+    "text-html": ["application-xhtml+xml", "text-html-generic"],
+    "application-x-executable": ["application-x-sharedlib", "application-x-object", "application-x-pie-executable",
+                                 "application-x-appimage"],
+    "font-x-generic": ["font-ttf", "font-otf", "application-x-font-ttf", "application-x-font-otf", "font-woff2"],
+    "unknown": ["application-octet-stream", "application-x-generic"],
+}
+
+
+def file_icon(d, name):
+    mark, tint = FILES[name]
+    # on paper the mark is ink-dark in both dresses: gold on lace would not show
+    c = d["tint"].get(tint, d["sheet_mark"]) if tint else d["sheet_mark"]
+    if mark == "seal":
+        m = m_seal(c, d)
+    elif mark == "initial":
+        m = m_initial(c, d)
+    elif mark == "font":
+        m = m_text(c, "Aa", 15, 5.2)
+    elif mark == "unknown":
+        m = m_text(c, "?", 30, 10)
+    else:
+        m = mark(c)
+    return sheet(d, m)
+
+
+def build():
+    shutil.rmtree(OUT, ignore_errors=True)
+    for key, d in DRESS.items():
+        root = os.path.join(OUT, d["name"])
+        dirs = {"places": {}, "devices": {}, "mimetypes": {}}
+        for n, mk in FOLDERS.items():
+            dirs["places"][n] = folder(d, mk)
+        dirs["places"]["user-trash"] = urn(d)
+        dirs["places"]["user-trash-full"] = urn(d, full=True)
+        for n, fn in DEVICES.items():
+            dirs["devices"][n] = fn(d)
+        for n in FILES:
+            dirs["mimetypes"][n] = file_icon(d, n)
+        aliases = {"places": FOLDER_ALIASES, "devices": DEVICE_ALIASES, "mimetypes": FILE_ALIASES}
+        aliases["places"] = dict(aliases["places"], **{"user-trash": ["trashcan_empty", "emptytrash"],
+                                                       "user-trash-full": ["trashcan_full"]})
+        for ctx, icons in dirs.items():
+            base = os.path.join(root, "scalable", ctx)
+            os.makedirs(base)
+            for n, body in icons.items():
+                with open(os.path.join(base, n + ".svg"), "w") as f:
+                    f.write(svg(d, body))
+            for target, names in aliases[ctx].items():
+                for a in names:
+                    if not os.path.exists(os.path.join(base, a + ".svg")):
+                        os.symlink(target + ".svg", os.path.join(base, a + ".svg"))
+            # inode-directory is a mime type, and lives there too
+            if ctx == "mimetypes":
+                os.symlink("../places/folder.svg", os.path.join(base, "inode-directory.svg"))
+        with open(os.path.join(root, "index.theme"), "w") as f:
+            f.write("[Icon Theme]\nName=%s\nComment=%s\nInherits=Fleuret,Papirus,hicolor\nExample=folder\n"
+                    "Directories=scalable/places,scalable/devices,scalable/mimetypes\n\n" % (d["name"], d["comment"]))
+            for ctx, label in (("places", "Places"), ("devices", "Devices"), ("mimetypes", "MimeTypes")):
+                f.write("[scalable/%s]\nContext=%s\nSize=64\nMinSize=16\nMaxSize=512\nType=Scalable\n\n" % (ctx, label))
+        n = sum(len(v) for v in dirs.values())
+        print("wrote %s: %d drawings" % (d["name"], n))
+
+
+if __name__ == "__main__":
+    build()

@@ -1,0 +1,28 @@
+[Icon Theme]
+Name=Fleuret-Garde
+Comment=Fleuret Linux, La Garde: regimental blue, red facings and gold lace
+Inherits=Fleuret,Papirus,hicolor
+Example=folder
+Directories=scalable/places,scalable/devices,scalable/mimetypes
+
+[scalable/places]
+Context=Places
+Size=64
+MinSize=16
+MaxSize=512
+Type=Scalable
+
+[scalable/devices]
+Context=Devices
+Size=64
+MinSize=16
+MaxSize=512
+Type=Scalable
+
+[scalable/mimetypes]
+Context=MimeTypes
+Size=64
+MinSize=16
+MaxSize=512
+Type=Scalable
+

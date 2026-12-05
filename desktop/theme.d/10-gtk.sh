@@ -11,6 +11,7 @@ for v in 3.0 4.0; do
 	f=$conf/gtk-$v/settings.ini
 	[ -f "$f" ] || printf '[Settings]\n' > "$f"
 	set_key "$f" gtk-theme-name "$name"
+	set_key "$f" gtk-icon-theme-name "$name"     # the icons wear the dress too
 	set_key "$f" gtk-application-prefer-dark-theme "$dark"
 done
 # libadwaita ignores GTK themes; it reads this
@@ -19,6 +20,7 @@ printf '@import url("file:///usr/share/themes/%s/gtk-4.0/libadwaita.css");\n' "$
 # running applications follow these settings
 if command -v gsettings >/dev/null && [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
 	gsettings set org.gnome.desktop.interface gtk-theme "$name" 2>/dev/null
+	gsettings set org.gnome.desktop.interface icon-theme "$name" 2>/dev/null
 	gsettings set org.gnome.desktop.interface color-scheme "$scheme" 2>/dev/null
 fi
 exit 0

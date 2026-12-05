@@ -199,12 +199,19 @@ GTK, the shell, the installer, GRUB, and fontconfig's default serif and
 sans-serif, so Firefox and anything else that asks for a default gets
 it too. The terminal and the text console keep a monospace.
 
-The **Fleuret** icon theme is Papirus dressed for the house, built on
-the target from the Papirus that is installed: folders in bleu de France
-with a bleu roi back, a gilt edge and an old-gold mark, and cream paper
-in documents. Program icons stay as their makers drew them, and the
-start-here logo is the gilt lily. The
-**Fleuret-cursors** theme is old gold edged in ink; links are pointed at
+Fleuret draws its own icons for what you meet everywhere: folders and
+places, drives and devices, and documents by type. One set of shapes,
+two dresses that switch with the rest: in the Cour, cream lacquer and
+gilt with the marks in bleu roi; in the Garde, regimental blue with red
+facings and gold lace. A folder's front is a cartouche edged in gilt,
+a document is a sheet with its corner turned and a gilt rule. Program
+icons stay as their makers drew them, from the **Fleuret** theme
+underneath (Papirus in Fleuret's colours, built on the target from the
+Papirus that is installed), and the start-here logo is the gilt lily.
+
+![](docs/screenshots/icons.png)
+
+The **Fleuret-cursors** theme is old gold edged in ink; links are pointed at
 with the fleur-de-lis, and the busy cursor is a ring of gilt beads.
 
 ![](docs/screenshots/cursors.png)

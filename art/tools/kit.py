@@ -934,3 +934,119 @@ def butterfly(x, y, size, style="gilt", prefix="g", angle=0):
             f'<circle cx="-6.8" cy="-14.8" r="0.8" fill="{dark}"/><circle cx="6.8" cy="-14.8" r="0.8" fill="{dark}"/>')
     return (f'<g transform="translate({fmt(x)},{fmt(y)}) rotate({fmt(angle)}) scale({fmt(s)})">{half}'
             f'<g transform="scale(-1,1)">{half}</g>{body}</g>')
+
+
+# --------------------------------------------------------------------------
+# the unicorn: the distribution's small mark
+# --------------------------------------------------------------------------
+
+def flame(x, y, length, angle, bend, width, style="gilt", prefix="g", flick=0.0):
+    """A pen stroke as calligraphers cut it: thick at the root, swelling,
+    then drawn out to a hair-fine point. `bend` is how far it curves
+    (radians over its length, + turns clockwise), `flick` an extra turn
+    at the very tip."""
+    def kappa(t):
+        return (bend + flick * 6.0 * max(0.0, t - 0.75) / 0.25) / length
+    pts = curl_curve(length, kappa, 80)
+    pts = place(pts, x, y, angle, 1.0, centre=False)
+    n = len(pts)
+    widths = taper(n, width * 0.55, width, 0.15, peak=0.18)
+    return f'<path d="{ribbon(pts, widths)}" {ink(style, prefix, 0.8)}/>'
+
+
+def flame(x, y, length, angle, bend=-1.0, width=4.0, style="gilt", prefix="g", weight=1.0):
+    """One stroke of the mane: a pen stroke that leaves the crest full,
+    sweeps back and thins to a point, its tip turning over like a flame.
+    `bend` is how hard (and which way) the tip turns."""
+    def kappa(t):
+        return bend * (0.15 + 3.6 * t ** 2.4) / length
+    pts = curl_curve(length, kappa, 60)
+    a = math.radians(angle)
+    ca, sa = math.cos(a), math.sin(a)
+    pts = [(x + px * ca - py * sa, y + px * sa + py * ca) for px, py in pts]
+    widths = taper(len(pts), width * 0.55, width, 0.15, peak=0.22)
+    return f'<path d="{ribbon(pts, widths)}" {ink(style, prefix, weight)}/>'
+
+
+def unicorn(style="gilt", prefix="g", detail=True):
+    """A unicorn's head in profile, facing left, on a 200 x 200 box.
+
+    The small mark, where the emblem is too fine to read (fastfetch, a
+    start-here icon). Drawn the way a writing master flourishes: a fine
+    dished head on a high, arched neck, a slender spiral horn, and a mane
+    of long pen strokes that leave the crest full, sweep back and thin to
+    flame-points. The neck ends in a swept cut, as a bust ends, not on a
+    plinth. `detail` adds the chasing that only shows at larger sizes.
+    """
+    dark = G["or_sombre"] if style == "garde" else (
+        C["encre"] if style == "engraved" else C["or_sombre"])
+    out = []
+
+    # the mane, behind the neck: strokes rooted along the crest
+    crest = [(124, 50), (134, 58), (143, 70), (150, 86), (155, 103), (158, 121),
+             (160, 140), (161, 158), (161, 174)]
+    lengths = (42, 58, 48, 64, 50, 58, 42, 48, 34)   # unequal, as rococo likes
+    # a second, shorter rank behind, curling the other way, for depth
+    for i in range(len(crest) - 1):
+        (ax, ay), (bx, by) = crest[i], crest[i + 1]
+        out.append(flame((ax + bx) / 2 - 8, (ay + by) / 2, lengths[i] * 0.7, -2 + i * 11,
+                         bend=1.8, width=4.6, style=style, prefix=prefix))
+    for i, ((cx, cy), ln) in enumerate(zip(crest, lengths)):
+        ang = -16 + i * 11           # the top strokes stream back, the low ones fall
+        out.append(flame(cx - 6, cy, ln, ang, bend=(-2.0, -2.8, -2.2, -3.0, -2.4, -2.6, -2.0, -2.9, -2.2)[i],
+                         width=6.4 - i * 0.3, style=style, prefix=prefix))
+
+    # horn: slender, rising forward from the brow, with its spiral
+    tip = (66, 4)
+    horn = catmull([(98, 62), (88, 44), (77, 24), tip, (80, 20), (93, 38), (110, 56)], closed=True)
+    out.append(f'<path d="{horn}" {ink(style, prefix)}/>')
+    for i in range(1, 9):
+        t = i / 9
+        ax, ay = lerp(98, tip[0], t), lerp(62, tip[1], t)
+        bx, by = lerp(110, tip[0], t), lerp(56, tip[1], t)
+        out.append(f'<path d="M{pt(ax, ay)} Q{pt(lerp(ax, bx, 0.6) + 2, lerp(ay, by, 0.6) + 3.5)} {pt(bx, by)}" '
+                   f'fill="none" stroke="{dark}" stroke-width="{fmt(1.3 - t)}" stroke-linecap="round"/>')
+
+    # ear: a pointed leaf, pricked forward
+    ear = catmull([(114, 54), (113, 34), (120, 16), (128, 32), (127, 52)], closed=True)
+    out.append(f'<path d="{ear}" {ink(style, prefix)}/>')
+
+    # head and neck: dished face, round jowl, high arched crest
+    head = catmull([
+        (122, 46), (106, 58), (92, 70), (80, 86), (70, 102), (60, 118), (50, 130), (45, 139),
+        (48, 147), (57, 151), (68, 150), (82, 148), (96, 146), (108, 140), (116, 132),
+        (120, 140), (124, 154), (130, 170), (138, 186), (144, 194),
+        (152, 189), (160, 193), (164, 184), (164, 164), (162, 140), (157, 112), (149, 86), (138, 64), (130, 52),
+    ], closed=True)
+    out.append(f'<path d="{head}" {ink(style, prefix, 1.2)}/>')
+
+    # forelock: two strokes falling forward over the brow
+    out.append(flame(118, 52, 30, 158, bend=1.4, width=4.6, style=style, prefix=prefix))
+    out.append(flame(122, 56, 24, 140, bend=1.2, width=3.6, style=style, prefix=prefix))
+
+    # eye (an almond along the line of the face), nostril, mouth
+    out.append(f'<path d="M80,98 C85,91 94,89 99,93 C95,99 86,102 80,98 Z" fill="{dark}"/>')
+    out.append(f'<circle cx="93" cy="94.5" r="1.5" fill="#FFF6D6"/>')
+    out.append(f'<path d="M52,132 C49,127 54,123 58,127 C59,130 56,132 54,130" fill="none" '
+               f'stroke="{dark}" stroke-width="1.9" stroke-linecap="round"/>')
+    out.append(f'<path d="M47,143 C53,144 59,143 64,141" fill="none" stroke="{dark}" '
+               f'stroke-width="1.5" stroke-linecap="round"/>')
+
+    if detail:
+        # the jowl: one rocaille curl
+        out.append(f'<path d="M114,132 C110,116 96,110 88,117 C82,123 88,132 95,129 C99,127 97,121 93,122" '
+                   f'fill="none" stroke="{dark}" stroke-width="1.4" stroke-linecap="round"/>')
+        # the dish of the face and the brow
+        out.append(f'<path d="M78,92 C84,86 94,84 102,88" fill="none" stroke="{dark}" stroke-width="1.0" '
+                   f'stroke-linecap="round" opacity="0.75"/>')
+        out.append(f'<path d="M70,108 C62,118 56,124 52,128" fill="none" stroke="{dark}" stroke-width="0.9" '
+                   f'stroke-linecap="round" opacity="0.55"/>')
+        # the throat and the crest's muscle, chased
+        out.append(f'<path d="M121,146 C126,160 132,174 139,186" fill="none" stroke="{dark}" stroke-width="0.9" '
+                   f'stroke-linecap="round" opacity="0.5"/>')
+        out.append(f'<path d="M134,62 C146,82 152,110 155,150" fill="none" stroke="{dark}" stroke-width="0.9" '
+                   f'stroke-linecap="round" opacity="0.5"/>')
+        # the swept cut at the foot of the neck
+        out.append(f'<path d="M144,192 C150,186 156,188 162,192" fill="none" stroke="{dark}" stroke-width="1.0" '
+                   f'stroke-linecap="round" opacity="0.7"/>')
+    return "\n".join(out)

@@ -54,6 +54,13 @@ def emblem_set():
     D = kit.dagger_paths(150)
     dag = "".join(f'<path d="{d}" fill="#2B2118"/>' for d in
                   [D["blade"], D["ricasso"], D["grip"], D["pommel"], D["shell"]] + D["guard"] + D["ferrules"])
+    # the unicorn: the small mark (fastfetch, icons, the shell's corner)
+    uni = '<g transform="translate(8,6) scale(0.9)">%s</g>'
+    put("unicorn-gilt", 200, 200, kit.relief(uni % kit.unicorn("gilt")),
+        renders=(("", 128), ("@2x", 256), ("@4x", 512)))
+    put("unicorn-flat", 200, 200, uni % kit.unicorn("gilt"))
+    flat = kit.recolour(uni % kit.unicorn("gilt", detail=False), "#2B2118", "#2B2118")
+    put("unicorn-symbolic", 200, 200, flat)
     put("emblem-symbolic", EW, EH,
         f'<g transform="translate(0,152) scale(1.2)">{body}</g>'
         f'<g transform="translate(40,6)">{dag}</g>')
@@ -396,6 +403,10 @@ def main(argv):
             subprocess.run(["rsvg-convert", "-w", str(width), "-o", out, path], check=True)
         n += 1
     print("wrote %d pieces into art/src and art/png" % n)
+    if not want or any("unicorn" in x for x in want):
+        import termlogo
+        termlogo.write(os.path.join(PNG, "unicorn-flat@term.png"), os.path.join(SRC, "unicorn-flat.svg"),
+                       os.path.join(ART, "fastfetch", "unicorn.ans"))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,4 @@
+#!/bin/sh
+command -v gtk-update-icon-cache >/dev/null &&
+	gtk-update-icon-cache -qtf /usr/share/icons/Fleuret
+true

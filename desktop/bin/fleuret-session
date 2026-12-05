@@ -14,6 +14,8 @@ export GDK_BACKEND=wayland,x11
 export SDL_VIDEODRIVER=wayland
 export _JAVA_AWT_WM_NONREPARENTING=1
 export ELECTRON_OZONE_PLATFORM_HINT=auto
+export XCURSOR_THEME=Fleuret-cursors
+export XCURSOR_SIZE=24
 
 if [ -z "$XDG_RUNTIME_DIR" ]; then
 	# elogind's PAM module normally sets this; be safe if it did not.

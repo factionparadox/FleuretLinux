@@ -1,0 +1,17 @@
+description="The Fleuret cursor theme: old gold edged in ink, the fleur-de-lis for links"
+url="https://github.com/factionparadox/FleuretLinux"
+packager="Fleuret Linux"
+maintainer="Fleuret Linux"
+
+name=fleuret-cursors
+version=0.1.0
+release=1
+source=()
+
+build() {
+	F=${FLEURET:-/fleuret}
+	# built in the repository by art/tools/cursors.py; nothing to compile
+	install -d $PKG/usr/share/icons
+	cp -a $F/art/cursors/Fleuret-cursors $PKG/usr/share/icons/
+	[ -f $PKG/usr/share/icons/Fleuret-cursors/cursors/default ]
+}

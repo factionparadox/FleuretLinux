@@ -5,9 +5,9 @@ maintainer="Fleuret Linux"
 
 name=fleuret-desktop
 version=0.1.0
-release=7
+release=8
 source=()
-run=(mangowc swaybg fleuret-shell alacritty dbus pipewire fleuret-gtk-theme fleuret-art font-eb-garamond grim slurp wl-clipboard wlr-randr wlopm wlsunset)
+run=(mangowc swaybg fleuret-shell alacritty dbus pipewire fleuret-gtk-theme fleuret-icon-theme fleuret-cursors fleuret-art font-eb-garamond grim slurp wl-clipboard wlr-randr wlopm wlsunset)
 
 build() {
 	F=${FLEURET:-/fleuret}/desktop
@@ -27,6 +27,8 @@ build() {
 	for f in $F/autostart.d/*.sh; do
 		install -Dm755 $f $PKG/usr/share/fleuret/autostart.d/$(basename $f)
 	done
+	install -Dm644 $F/system/60-fleuret-garamond.conf $PKG/etc/fonts/conf.d/60-fleuret-garamond.conf
+	install -Dm644 $F/fastfetch/config.jsonc $PKG/etc/xdg/fastfetch/config.jsonc
 	install -Dm644 $F/system/20-fleuret.conf $PKG/etc/elogind/logind.conf.d/20-fleuret.conf
 	install -Dm644 $F/system/60-fleuret-charge.rules $PKG/usr/lib/udev/rules.d/60-fleuret-charge.rules
 	# defaults for new users

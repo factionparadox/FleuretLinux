@@ -5,7 +5,7 @@ maintainer="Fleuret Linux"
 
 name=fleuret-art
 version=0.1.0
-release=3
+release=4
 source=()
 makedepends=(grub font-eb-garamond)
 
@@ -28,6 +28,11 @@ build() {
 	install -Dm644 $F/art/src/lys-gilt.svg $PKG/usr/share/icons/hicolor/scalable/apps/fleuret.svg
 	install -Dm644 $F/art/src/lys-symbolic.svg $PKG/usr/share/icons/hicolor/symbolic/apps/fleuret-symbolic.svg
 	install -Dm644 $F/art/png/lys-gilt@2x.png $PKG/usr/share/pixmaps/fleuret.png
+
+	# the unicorn: the small mark, and fastfetch's logo
+	install -Dm644 $F/art/src/unicorn-flat.svg $PKG/usr/share/icons/hicolor/scalable/apps/fleuret-unicorn.svg
+	install -Dm644 $F/art/src/unicorn-symbolic.svg $PKG/usr/share/icons/hicolor/symbolic/apps/fleuret-unicorn-symbolic.svg
+	install -Dm644 $F/art/fastfetch/unicorn.ans $A/unicorn.ans
 
 	# GRUB theme: fonts are cut from EB Garamond at build time
 	G=$PKG/usr/share/grub/themes/fleuret

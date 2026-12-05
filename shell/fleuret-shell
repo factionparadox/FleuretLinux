@@ -27,7 +27,7 @@ conf=${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/fleuret
 # seconds is patience enough, and costs a machine that is quick nothing.
 export QT_WAYLAND_FRAME_CALLBACK_TIMEOUT=${QT_WAYLAND_FRAME_CALLBACK_TIMEOUT:-2000}
 # tray programs name their icons; draw them from the icon theme Fleuret ships
-export QS_ICON_THEME=${QS_ICON_THEME:-Papirus}
+export QS_ICON_THEME=${QS_ICON_THEME:-Fleuret}
 call() { exec qs -p "$conf" ipc call "$@"; }
 case ${1:-} in
 	"")                  exec qs -p "$conf" ;;

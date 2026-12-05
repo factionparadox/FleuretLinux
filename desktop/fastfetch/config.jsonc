@@ -1,0 +1,41 @@
+// Fleuret Linux — fastfetch. The unicorn is drawn in half blocks because
+// Alacritty draws no pictures; art/tools/termlogo.py makes it from the
+// same vector as every other unicorn.
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+  "logo": {
+    "type": "file-raw",
+    "source": "/usr/share/fleuret/art/unicorn.ans",
+    "padding": { "top": 1, "left": 1, "right": 3 }
+  },
+  "display": {
+    "separator": "  ",
+    "color": { "keys": "38;2;176;141;58", "title": "38;2;176;141;58" }
+  },
+  "modules": [
+    "title",
+    { "type": "separator", "string": "─" },
+    { "type": "os", "key": "Système" },
+    { "type": "custom", "key": "Base", "format": "NuTyX · cards · FleurInit" },
+    { "type": "host", "key": "Machine" },
+    { "type": "kernel", "key": "Noyau" },
+    { "type": "uptime", "key": "Éveillé" },
+    { "type": "packages", "key": "Paquets" },
+    { "type": "shell", "key": "Shell" },
+    { "type": "display", "key": "Écran" },
+    { "type": "wm", "key": "Compositeur" },
+    { "type": "theme", "key": "Habit" },
+    { "type": "icons", "key": "Icônes" },
+    { "type": "cursor", "key": "Curseur" },
+    { "type": "font", "key": "Police" },
+    { "type": "terminal", "key": "Terminal" },
+    { "type": "cpu", "key": "Processeur" },
+    { "type": "gpu", "key": "Graphique" },
+    { "type": "memory", "key": "Mémoire" },
+    { "type": "disk", "key": "Disque", "folders": "/" },
+    { "type": "battery", "key": "Batterie" },
+    { "type": "locale", "key": "Langue" },
+    "break",
+    "colors"
+  ]
+}

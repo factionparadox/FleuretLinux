@@ -8,7 +8,9 @@ maintainer="systemd; Liberated systemd by Jeffrey Sardina"
 # fleuret-upgrade does both for you on an installed system.
 name=systemd
 version=262.2
-release=1
+release=2
+# as NuTyX splits it: the units stay in systemd itself, not a .service half
+PKGMK_GROUPS=(devel man doc)
 source=(https://github.com/systemd/systemd/archive/v$version/systemd-$version.tar.gz
         liberate-birthdate.patch)
 makedepends=(meson ninja gperf python-jinja python-markupsafe libcap util-linux libxcrypt pam kmod
@@ -18,10 +20,12 @@ makedepends=(meson ninja gperf python-jinja python-markupsafe libcap util-linux 
 build() {
 	cd systemd-$version
 	patch -p1 -i ../liberate-birthdate.patch
-	# As NuTyX builds it (no systemd-boot, ukify or kernel-install), and
+	# As NuTyX builds it (everything in /usr/bin, no /usr/sbin; no
+	# systemd-boot, ukify or kernel-install), and
 	# with the two services that would ever act on a user record's
 	# personal fields left out altogether: homed and userdbd.
 	meson setup build --prefix=/usr --buildtype=release -Dmode=release \
+		-Dsplit-bin=false \
 		-Dhomed=disabled -Duserdb=false \
 		-Dbootloader=disabled -Dukify=disabled -Dkernel-install=false \
 		-Dtests=false -Dinstall-tests=false -Dman=disabled -Dhtml=disabled

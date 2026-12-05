@@ -5,7 +5,7 @@ maintainer="DreamMaoMao"
 
 name=mangowc
 version=0.19.6
-release=1
+release=2
 source=(https://github.com/DreamMaoMao/mangowc/archive/$version/mangowc-$version.tar.gz)
 makedepends=(meson ninja wlroots scenefx wayland wayland-protocols libinput libxkbcommon
              pcre2 cjson pango cairo mesa xorg-libdrm libxcb xcb-util-wm)
@@ -16,7 +16,9 @@ makedepends=(meson ninja wlroots scenefx wayland wayland-protocols libinput libx
 run=(xorg-xkeyboard-config xorg-xwayland xorg-xkbcomp)
 
 build() {
-	cd mangowc-$version
+	# the project has moved on GitHub (mangowc -> mango), and the
+	# tarball's folder is named after wherever it lives now
+	cd mango*-$version
 	meson setup build --prefix=/usr --sysconfdir=/etc --buildtype=release
 	ninja -C build
 	DESTDIR=$PKG ninja -C build install

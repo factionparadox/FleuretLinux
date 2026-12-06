@@ -1,0 +1,5 @@
+# /etc/pam.d/fleuret-lock-finger — the lock screen listens for a finger
+# on the reader while it waits for the password (fleuret-lock). Only
+# asked when fprintd has a finger enrolled for you (fleuret-empreinte).
+auth      required    pam_fprintd.so max-tries=3 timeout=3600
+account   include     system-account

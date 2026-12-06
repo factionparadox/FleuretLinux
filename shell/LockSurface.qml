@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// One monitor's lock screen. The plate (art/lock-*.png) carries the
+// One monitor's lock screen (and the login screen's: greeter.qml). The plate (art/lock-*.png) carries the
 // emblem, the motto and a tablet either side; this writes the hour in
 // the left tablet and the date in the right, and under the ribbon sets
 // one small lily for each character typed.
@@ -150,7 +150,10 @@ Item {
     Text {
         anchors.horizontalCenter: parent.horizontalCenter
         y: root.at(0.868)
-        text: root.lock.busy ? Lang.t("Un instant…", "One moment…") : root.lock.note !== "" ? root.lock.note : Lang.t("Votre mot de passe", "Your password")
+        text: root.lock.busy ? Lang.t("Un instant…", "One moment…")
+            : root.lock.note !== "" ? root.lock.note
+            : root.lock.prompt ? root.lock.prompt
+            : Lang.t("Votre mot de passe", "Your password")
         font.family: Theme.serif
         font.pixelSize: 24 * root.k
         font.italic: true
@@ -170,6 +173,10 @@ Item {
                 return;
             if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                 root.lock.submit();
+            } else if (typeof root.lock.otherUser === "function"
+                       && (event.key === Qt.Key_Tab || event.key === Qt.Key_Right || event.key === Qt.Key_Left)) {
+                // the login screen: the next person, or the one before
+                root.lock.otherUser(event.key === Qt.Key_Left ? -1 : 1);
             } else if (event.key === Qt.Key_Escape) {
                 root.lock.typed = "";
             } else if (event.key === Qt.Key_Backspace) {

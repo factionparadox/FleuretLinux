@@ -1,0 +1,49 @@
+/* Fleuret — Firefox in the Garde. Imported by your profile's
+   chrome/userChrome.css (fleuret-theme writes the line); your own rules
+   there come after it and win. */
+:root {
+  --fleuret-gold: #C29A44;
+  --fleuret-gold-light: #E8D08E;
+  --toolbar-bgcolor: #1B2A55 !important;
+  --toolbar-color: #F6F2E8 !important;
+  --toolbar-field-background-color: #111B38 !important;
+  --toolbar-field-focus-background-color: #111B38 !important;
+  --toolbar-field-color: #F6F2E8 !important;
+  --toolbar-field-focus-color: #F6F2E8 !important;
+  --toolbar-field-border-color: #C29A44 !important;
+  --toolbar-field-focus-border-color: #C29A44 !important;
+  --lwt-accent-color: #111B38 !important;
+  --lwt-accent-color-inactive: #0B1328 !important;
+  --lwt-text-color: #F6F2E8 !important;
+  --tab-selected-bgcolor: #1B2A55 !important;
+  --tab-selected-textcolor: #F6F2E8 !important;
+  --tab-hover-background-color: rgba(232,208,142,0.12) !important;
+  --arrowpanel-background: #14204A !important;
+  --arrowpanel-color: #F6F2E8 !important;
+  --arrowpanel-border-color: #C29A44 !important;
+  --panel-separator-color: #C29A44 !important;
+  --urlbarView-highlight-background: rgba(232,208,142,0.18) !important;
+  --urlbarView-highlight-color: #F6F2E8 !important;
+  --focus-outline-color: #C29A44 !important;
+  --toolbarbutton-hover-background: rgba(232,208,142,0.12) !important;
+  --toolbarbutton-active-background: rgba(232,208,142,0.18) !important;
+  --button-primary-bgcolor: #E8D08E !important;
+  --button-primary-color: #111B38 !important;
+  --sidebar-background-color: #172449 !important;
+  --sidebar-text-color: #F6F2E8 !important;
+  color-scheme: dark;
+}
+/* EB Garamond for everything Firefox draws itself */
+* { font-family: "EB Garamond", serif !important; }
+.tab-label, #urlbar-input, .urlbarView-title { font-size: 1.08em !important; }
+/* a gilt rule under the tabs and under the toolbar */
+#TabsToolbar { border-bottom: 1px solid var(--fleuret-gold) !important; }
+#nav-bar { border-bottom: 1px solid var(--fleuret-gold) !important; box-shadow: none !important; }
+/* the open tab: a gilt line along its top */
+.tabbrowser-tab[selected] .tab-background {
+  border-top: 2px solid var(--fleuret-gold-light) !important;
+  outline: 1px solid var(--fleuret-gold) !important;
+  outline-offset: -1px;
+}
+#urlbar-background { border: 1px solid var(--fleuret-gold) !important; }
+menupopup, panel { --panel-border-color: #C29A44 !important; }

@@ -1,0 +1,14 @@
+{
+  "policies": {
+    "Preferences": {
+      "toolkit.legacyUserProfileCustomizations.stylesheets": {
+        "Value": true,
+        "Status": "default"
+      },
+      "browser.theme.toolbar-theme": {
+        "Value": 2,
+        "Status": "default"
+      }
+    }
+  }
+}

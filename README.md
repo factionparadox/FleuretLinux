@@ -116,7 +116,7 @@ is one file.
 | `Super`+`Escape`, or the power key | the session menu: lock, sleep, hibernate (where the machine can), log out, restart, power off. The power key asks; it does not act. Held down, it still cuts the power |
 | `Super`+`V` | what has been copied, text and pictures, the last forty: `Enter` puts one back on the clipboard, `Delete` forgets it. Anything a password manager marks as secret is never kept |
 | `Print` | a picture of the screen; `Shift`+`Print` or `Super`+`Shift`+`S`, of a part you drag out. Saved in your pictures folder under `Captures` and put on the clipboard |
-| `Super`+`L` | the lock screen. One lily for each character typed. An unattended screen locks itself after five minutes (the Énergie page changes that), and the screen is locked before any sleep, a closed lid included |
+| `Super`+`L` | the lock screen. One lily for each character typed, or a finger on the reader once one is enrolled (`fleuret-empreinte`, or the cabinet's Réglages). An unattended screen locks itself after five minutes (the Énergie page changes that), and the screen is locked before any sleep, a closed lid included |
 | `Super`+`T` or `Super`+`Return` | a terminal (foot). `Super`+`E`, the files (Thunar); `Super`+`B`, Firefox; `Super`+`C`, Vesktop |
 | `Super`+`Shift`+`T` | the other dress, everywhere at once |
 | volume, brightness and media keys | change them, with a gauge on the screen |
@@ -124,6 +124,50 @@ is one file.
 
 The shell is also the polkit agent (it asks for the administrator's
 password when a program needs it) and the notification server.
+
+The **login screen** is the lock screen's plate, run by greetd as its own
+user in a Mango with no keys bound: the name of the last person to log
+in (Tab or the arrows for another), the password, and the session.
+Autologin, if you chose it in Salut, logs you in once after each boot.
+
+Things happen to the sound of a harpsichord: a message, the volume keys,
+the charger, a picture of the screen, a rolled chord as the desktop
+comes up. **Les sons** in the cabinet's Réglages turns them off. Each
+dress has three wallpapers; **Un autre tableau**, or `fleuret-tableau
+next`, goes to the next, and each dress remembers its own.
+
+Firefox and Vesktop wear the dress too: Firefox through a line
+`fleuret-theme` puts at the top of each profile's `userChrome.css`
+(your own rules there stay, after it), Vesktop through a Vencord theme
+it switches on once (switch it off in Vencord and it stays off). Both
+change with `Super`+`Shift`+`T`; Firefox at its next start. Writer sets
+new documents in EB Garamond.
+
+## Keeping it
+
+    fleuret-upgrade
+
+does everything, in this order: a snapshot of the system as it is; NuTyX's
+packages through cards (with Fleuret's liberated systemd built first
+when NuTyX moves systemd on); Fleuret's own ports, rebuilt from its
+repository where they have changed since they were built
+(`fleuret-salle`, which keeps a copy in `/var/lib/fleuret/source`); and
+the boot image's changes put back (`fleuret-initrd`).
+
+On Btrfs (Salut's default) the system is the subvolume `@`, beside
+`@home`, `@snapshots` and `@swap`, so going back never touches your
+files. The last eight snapshots taken before upgrades are kept.
+
+    fleuret-retour                     list them, and go back to one
+    fleuret-retour take before ...     take one now
+    fleuret-retour /dev/nvme0n1p2      the same from the live USB, for a Fleuret that will not start
+
+The system you leave is kept as `@old-DATE` until `fleuret-retour`
+asks, next time, whether to delete it.
+
+Hibernation wakes from the swap partition, or from the swap file:
+Salut puts `resume=` (and `resume_offset=`) on the kernel's command
+line, and `fleuret-initrd` teaches NuTyX's initramfs to act on it.
 
 ## French, or English
 
@@ -218,14 +262,22 @@ htop a gauge, Bluetooth a medallion, Vesktop a painted fan, the network settings
 telegraph. LibreOffice is one bound set, a colour of morocco for each
 program with its mark on the cover. The launcher shows them beside each
 name. A program Fleuret does not ship keeps the icon it came with:
-nothing falls back to Papirus's program icons. Toolbar glyphs and status
-icons come from the **Fleuret** theme underneath (Papirus in Fleuret's
-colours, built on the target from the Papirus that is installed), and
-the start-here logo is the gilt lily.
+nothing falls back to Papirus's program icons. The toolbar and status
+glyphs are Fleuret's as well: 94 drawings under 152 names (close, menu,
+search, back, volume, network, the padlock...), a pen 1.5 wide with
+lozenges for dots, taking the dress's ink from GTK
+(`art/tools/glyphs.py`). The few a program asks for that Fleuret has
+not drawn come from the **Fleuret** theme underneath (Papirus in
+Fleuret's colours, built on the target from the Papirus that is
+installed), and the start-here logo is the gilt lily.
 
 ![](docs/screenshots/icons.png)
 
 ![](docs/screenshots/icons-apps.png)
+
+![](docs/screenshots/glyphs.png)
+
+![](docs/screenshots/wallpapers.png)
 
 The **Fleuret-cursors** theme is old gold edged in ink; links are pointed at
 with the fleur-de-lis, and the busy cursor is a ring of gilt beads.

@@ -46,4 +46,10 @@ Singleton {
         : charging && battery.timeToFull > 0 ? Lang.t("Pleine dans ", "Full in ") + span(battery.timeToFull)
         : !charging && battery.timeToEmpty > 0 ? Lang.t("Encore ", "Left: ") + span(battery.timeToEmpty)
         : battery.state === UPowerDeviceState.FullyCharged ? Lang.t("Pleine", "Full") : ""
+
+    // the charger, coming and going
+    Connections {
+        target: UPower
+        function onOnBatteryChanged() { Chime.play(UPower.onBattery ? "power-unplug" : "power-plug") }
+    }
 }

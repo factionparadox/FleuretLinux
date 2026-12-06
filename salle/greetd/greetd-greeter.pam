@@ -1,0 +1,7 @@
+# /etc/pam.d/greetd-greeter — the login screen's own session, as the
+# user 'greeter'. Nobody is authenticated; it gets a seat, so the screen
+# and keyboard are its to use.
+auth      required  pam_permit.so
+account   required  pam_permit.so
+password  required  pam_deny.so
+session   include   login

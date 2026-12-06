@@ -1,0 +1,28 @@
+description="greetd, the login manager behind Fleuret's login screen (NuTyX carries none)"
+url="https://sr.ht/~kennylevinsen/greetd/"
+packager="Fleuret Linux"
+maintainer="Kenny Levinsen"
+
+# The source is bundled (git archive of the 0.10.3 tag): sourcehut's
+# archive downloads are not always there.
+name=greetd
+version=0.10.3
+release=1
+source=(greetd-$version.tar.gz greetd.pam greetd-greeter.pam)
+makedepends=(rustc pam)
+run=(pam)
+PKGMK_GROUPS=()
+
+build() {
+	cd greetd-$version
+	export CARGO_HOME=$SRC/cargo
+	cargo build --release --locked -p greetd -p agreety
+	install -Dm755 target/release/greetd  $PKG/usr/bin/greetd
+	install -Dm755 target/release/agreety $PKG/usr/bin/agreety
+	cd ..
+	# the logins take the console's own PAM stack; the greeter's session
+	# authenticates nobody
+	install -Dm644 greetd.pam         $PKG/etc/pam.d/greetd
+	install -Dm644 greetd-greeter.pam $PKG/etc/pam.d/greetd-greeter
+	install -d $PKG/etc/greetd $PKG/var/lib/greeter
+}

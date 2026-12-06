@@ -1,0 +1,8 @@
+[Sound Theme]
+Name=Fleuret
+Comment=A harpsichord, plucked
+Inherits=freedesktop
+Directories=stereo
+
+[stereo]
+OutputProfile=stereo

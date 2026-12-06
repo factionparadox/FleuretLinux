@@ -1,0 +1,24 @@
+description="fprintd: the fingerprint service, and the PAM module the lock screen asks (NuTyX carries none)"
+url="https://fprint.freedesktop.org/"
+packager="Fleuret Linux"
+maintainer="the libfprint developers"
+
+name=fprintd
+version=1.94.5
+release=1
+source=(https://gitlab.freedesktop.org/libfprint/fprintd/-/archive/v$version/fprintd-v$version.tar.gz)
+makedepends=(meson ninja glib polkit dbus pam libfprint python)
+run=(libfprint polkit dbus pam)
+
+build() {
+	cd fprintd-v$version
+	# no systemd units: D-Bus starts fprintd when it is first asked; the
+	# PAM module talks to it through sd-bus, from Fleuret's systemd
+	meson setup build --prefix=/usr --libexecdir=/usr/lib --sysconfdir=/etc --buildtype=release \
+		-Dpam=true -Dman=false -Dsystemd=false -Dlibsystemd=libsystemd -Dgtk_doc=false \
+		-Dpam_modules_dir=/usr/lib/security \
+		-Ddbus_service_dir=/usr/share/dbus-1/system-services
+	meson compile -C build
+	DESTDIR=$PKG meson install -C build
+	[ -f $PKG/usr/lib/security/pam_fprintd.so ]
+}

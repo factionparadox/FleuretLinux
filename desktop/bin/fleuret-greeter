@@ -1,0 +1,17 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# fleuret-greeter — Fleuret's login screen, as greetd starts it (as the
+# user 'greeter'). Mango with nothing in it but the screen: no key does
+# anything but type, and no program can be started from it. When a login
+# succeeds the screen tells greetd what to start and closes; Mango is
+# then told to end, and greetd starts the session.
+export XDG_SESSION_TYPE=wayland
+export QT_QPA_PLATFORM=wayland
+export QT_WAYLAND_DISABLE_WINDOWDECORATION=1
+export XCURSOR_THEME=Fleuret-cursors XCURSOR_SIZE=24
+export QT_WAYLAND_FRAME_CALLBACK_TIMEOUT=2000
+export FLEURET_GREETER=$$          # this process becomes Mango
+mkdir -p "$HOME/.cache"
+# Mango reads its configuration from here: the login screen's own
+export XDG_CONFIG_HOME=/usr/share/fleuret/greeter
+exec mango >"$HOME/.cache/greeter.log" 2>&1

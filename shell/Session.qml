@@ -133,6 +133,7 @@ Singleton {
             const name = file.slice(file.lastIndexOf("/") + 1);
             Notes.keep(Lang.t("Capture", "Screenshot"), name, file);
             root.say(Lang.t("Capture prise", "Screenshot taken"), name);
+            Chime.play("screen-capture");
         }
     }
     IpcHandler {
@@ -168,8 +169,8 @@ Singleton {
     }
     IpcHandler {
         target: "sound"
-        function up(): void { Sound.step(0.05); root.show("sound") }
-        function down(): void { Sound.step(-0.05); root.show("sound") }
+        function up(): void { Sound.step(0.05); root.show("sound"); Chime.play("audio-volume-change") }
+        function down(): void { Sound.step(-0.05); root.show("sound"); Chime.play("audio-volume-change") }
         function mute(): void { Sound.mute(); root.show("sound") }
     }
     IpcHandler {

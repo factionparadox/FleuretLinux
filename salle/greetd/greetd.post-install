@@ -1,0 +1,11 @@
+#!/bin/sh
+# the user the login screen runs as: no password, no shell, its own home
+# (where it keeps the dress and the language it shows)
+if ! getent passwd greeter >/dev/null; then
+	groupadd -r greeter 2>/dev/null || true
+	useradd -r -g greeter -G video,input,audio -d /var/lib/greeter -s /usr/bin/nologin -c "Login screen" greeter
+fi
+mkdir -p /var/lib/greeter/.config/fleuret /var/lib/greeter/.cache
+chown -R greeter:greeter /var/lib/greeter
+chmod 755 /var/lib/greeter
+true

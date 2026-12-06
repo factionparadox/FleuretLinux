@@ -19,6 +19,8 @@
 //   Display        the screen's scale, night light, sleep and thrift
 //   Prefs          what the user chose, kept between sessions
 //   Idle           locks an unattended screen, and may put the machine to sleep
+//   Chime          Fleuret's sounds
+// The login screen is greeter.qml, its own root (fleuret-greeter runs it).
 // Shared parts: Cabinet, Gauge, Bouton, Label, Fleuron, Shade.
 import Quickshell
 

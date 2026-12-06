@@ -25,6 +25,8 @@ Singleton {
         onNotification: n => {
             root.keep(n.appName, n.summary, n.body);
             n.tracked = true;
+            if (!root.silence && !Session.locked && n.urgency !== NotificationUrgency.Low)
+                Chime.play(n.urgency === NotificationUrgency.Critical ? "dialog-warning" : "message-new-instant");
         }
     }
 }

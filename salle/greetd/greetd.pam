@@ -1,0 +1,6 @@
+# /etc/pam.d/greetd — a login at Fleuret's login screen: the same as a
+# login at the console.
+auth      include   login
+account   include   login
+password  include   login
+session   include   login

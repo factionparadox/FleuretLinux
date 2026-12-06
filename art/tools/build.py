@@ -258,6 +258,68 @@ def wallpaper_garde(w, h):
     return "".join(b)
 
 
+def scaled_fill(w, h, pid, k, opacity=1.0):
+    """a pattern laid at k times its size, whatever the plate's size"""
+    return (f'<g transform="scale({fmt(k)})" opacity="{opacity}">'
+            f'<rect width="{fmt(w / k + 1)}" height="{fmt(h / k + 1)}" fill="url(#{pid})"/></g>')
+
+
+def vignette(w, h, colour, strength=0.85, vid="vign"):
+    return (f'<radialGradient id="{vid}" cx="0.5" cy="0.45" r="0.78">'
+            f'<stop offset="0.5" stop-color="#000" stop-opacity="0"/>'
+            f'<stop offset="1" stop-color="{colour}" stop-opacity="{strength}"/></radialGradient>'
+            f'<rect width="{w}" height="{h}" fill="url(#{vid})"/>')
+
+
+def wallpaper_cour_seme(w, h):
+    """Cream powdered with small gilt lilies, like the endpapers of a
+    royal binding; a cartouche with the motto low down."""
+    b = [paper(w, h, C["creme"], seed=17)]
+    b.append(scaled_fill(w, h, "seme-cour", h / 540, 0.5))
+    b.append(f'<rect width="{w}" height="{h}" fill="{C["creme"]}" filter="url(#p-grain)" opacity="0.45"/>')
+    b.append(plate_rules(w, h, h * 0.035, C["or_sombre"]))
+    b.append(cp.text(w / 2, h * 0.935, "La beauté est une force", h * 0.018, C["encre_douce"], italic=True))
+    return "".join(b)
+
+
+def wallpaper_cour_azur(w, h):
+    """Azure, semé de lis or: the old arms of France as a ground, the gilt
+    emblem lit above a quiet motto."""
+    b = [f'<rect width="{w}" height="{h}" fill="{C["bleu_roi"]}"/>']
+    b.append(scaled_fill(w, h, "seme-azur", h / 600, 0.9))
+    b.append(vignette(w, h, "#0B1736", 0.8, "vign-azur"))
+    b.append(plate_rules(w, h, h * 0.035, C["or_vieux"]))
+    b.append(lit_emblem(w / 2, h * 0.46, h * 0.36))
+    b.append(cp.text(w / 2, h * 0.9, "La beauté est une force", h * 0.02, C["or_clair"], italic=True))
+    return "".join(b)
+
+
+def wallpaper_garde_parement(w, h):
+    """The regiment's red facings, woven, under a gilt rule; the motto in
+    gold."""
+    b = [f'<rect width="{w}" height="{h}" fill="{G["parement"]}"/>']
+    b.append(scaled_fill(w, h, "brocart-parement", h / 700))
+    b.append(vignette(w, h, "#3A0A10", 0.85, "vign-parement"))
+    b.append(plate_rules(w, h, h * 0.035, G["or_vieux"]))
+    b.append(cp.text(w / 2, h * 0.94, "Qui ose gagne", h * 0.02, G["or_clair"], spacing=h * 0.006, caps=True))
+    return "".join(b)
+
+
+def wallpaper_garde_nuit(w, h):
+    """The camp at night: the deepest blue, a powdering of lilies, and the
+    emblem lit as if by a lantern."""
+    b = [f'<rect width="{w}" height="{h}" fill="{G["habit_profond"]}"/>']
+    b.append(scaled_fill(w, h, "seme-garde", h / 520, 0.3))
+    b.append(f'<radialGradient id="lantern" cx="0.5" cy="0.42" r="0.4">'
+             f'<stop offset="0" stop-color="{G["or_clair"]}" stop-opacity="0.16"/>'
+             f'<stop offset="1" stop-color="{G["or_clair"]}" stop-opacity="0"/></radialGradient>'
+             f'<rect width="{w}" height="{h}" fill="url(#lantern)"/>')
+    b.append(vignette(w, h, "#05080F", 0.9, "vign-nuit"))
+    b.append(lit_emblem(w / 2, h * 0.42, h * 0.42))
+    b.append(cp.text(w / 2, h * 0.9, "Qui ose gagne", h * 0.02, G["or_vieux"], spacing=h * 0.006, caps=True))
+    return "".join(b)
+
+
 def tablets(w, h, name, style):
     """The lock screen's two tablets, one either side of the emblem like
     the supporters of a shield: the shell writes the hour in the left
@@ -359,6 +421,10 @@ def plate_set():
     pdefs += cp.pattern_def("brocart-garde", None, 96,
                             cp.brocade_tile(96, ground=G["habit"], figure="#22346A"))
     pdefs += cp.pattern_def("seme-garde", None, 60, cp.seme_tile(60))
+    pdefs += cp.pattern_def("seme-cour", None, 60, cp.seme_tile(60, ground=C["creme"], style="gilt"))
+    pdefs += cp.pattern_def("seme-azur", None, 60, cp.seme_tile(60, ground=C["bleu_roi"], style="gilt"))
+    pdefs += cp.pattern_def("brocart-parement", None, 96,
+                            cp.brocade_tile(96, ground=G["parement"], figure="#8A1B26"))
     for name, _style, ground, figure in DRESS:
         pdefs += cp.pattern_def("damas-" + name, None, 96, cp.damask_tile(96, ground=ground, figure=figure))
         pdefs += cubes_def("cubes-" + name, name)
@@ -375,6 +441,11 @@ def plate_set():
         put(f"plate-saint-michel-grand-{tag}", w, h, saint_michel(w, h, True), pdefs, renders=(("", w),))
         put(f"wallpaper-cour-{tag}", w, h, wallpaper_cour(w, h), pdefs, renders=(("", w),))
         put(f"wallpaper-garde-{tag}", w, h, wallpaper_garde(w, h), pdefs, renders=(("", w),))
+        # more to choose from (fleuret-tableau, or the cabinet's Réglages)
+        put(f"wallpaper-cour-2-{tag}", w, h, wallpaper_cour_seme(w, h), pdefs, renders=(("", w),))
+        put(f"wallpaper-cour-3-{tag}", w, h, wallpaper_cour_azur(w, h), pdefs, renders=(("", w),))
+        put(f"wallpaper-garde-2-{tag}", w, h, wallpaper_garde_parement(w, h), pdefs, renders=(("", w),))
+        put(f"wallpaper-garde-3-{tag}", w, h, wallpaper_garde_nuit(w, h), pdefs, renders=(("", w),))
         put(f"lock-garde-{tag}", w, h, lock_garde(w, h), pdefs, renders=(("", w),))
         put(f"lock-cour-{tag}", w, h, lock_cour(w, h), pdefs, renders=(("", w),))
 

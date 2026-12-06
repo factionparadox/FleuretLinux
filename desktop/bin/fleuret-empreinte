@@ -1,0 +1,39 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# fleuret-empreinte — teach the fingerprint reader one of your fingers,
+# so the lock screen opens to it as well as to your password.
+#
+#   fleuret-empreinte            the right forefinger
+#   fleuret-empreinte FINGER     another (left-index-finger, right-thumb...)
+#   fleuret-empreinte forget     forget every finger you have taught it
+en=no
+grep -qs '"langue": *"en"' "${XDG_CONFIG_HOME:-$HOME/.config}/fleuret/shell.json" && en=yes
+t() { if [ $en = yes ]; then echo "$2"; else echo "$1"; fi; }
+
+key() {
+	old=$(stty -g); stty -icanon -echo min 1
+	k=$(dd bs=1 count=1 2>/dev/null); stty "$old"; echo "$k"
+}
+done_() { printf '\n%s ' "$(t 'Une touche pour fermer.' 'Any key to close.')"; key >/dev/null; }
+
+if ! command -v fprintd-enroll >/dev/null; then
+	t "fprintd n'est pas installé." "fprintd is not installed."; done_; exit 1
+fi
+if ! fprintd-list "$USER" >/dev/null 2>&1 || fprintd-list "$USER" 2>&1 | grep -qi 'no devices'; then
+	t "Aucun lecteur d'empreintes n'est là." "There is no fingerprint reader here."; done_; exit 1
+fi
+if [ "${1:-}" = forget ]; then
+	printf '%s [y/N] ' "$(t 'Oublier tous vos doigts ?' 'Forget all your fingers?')"
+	k=$(key); echo "$k"
+	[ "$k" = y ] || [ "$k" = Y ] || exit 0
+	fprintd-delete "$USER"; done_; exit 0
+fi
+finger=${1:-right-index-finger}
+echo "⚜ $(t "Posez le doigt sur le lecteur, levez-le, reposez-le, jusqu'à ce qu'il soit appris." \
+             'Touch the reader, lift, touch again, until it is learnt.')"
+echo
+fprintd-enroll -f "$finger" "$USER"
+echo
+fprintd-list "$USER" 2>/dev/null | grep ' - #' >/dev/null &&
+	t "Le verrou s'ouvrira désormais à ce doigt." "The lock will open to that finger from now on."
+done_

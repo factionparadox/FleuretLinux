@@ -1,0 +1,84 @@
+/**
+ * @name Fleuret — Cour
+ * @author Fleuret Linux
+ * @description Discord in Fleuret's Cour: EB Garamond, cream and old gold. fleuret-theme changes it with the dress.
+ */
+:root, .theme-dark, .theme-light, .theme-darker, .theme-midnight, .visual-refresh {
+  --font-primary: "EB Garamond", serif;
+  --font-display: "EB Garamond", serif;
+  --font-headline: "EB Garamond", serif;
+  --font-code: "DejaVu Sans Mono", monospace;
+
+  /* the grounds, from the outermost in */
+  --background-base-lowest: #E6D8B8;
+  --background-base-lower: #F1E7D0;
+  --background-base-low: #F1E7D0;
+  --background-surface-high: #FFFDF7;
+  --background-surface-higher: #FFFDF7;
+  --background-surface-highest: #FFFDF7;
+  --background-tertiary: #E6D8B8;
+  --background-secondary: #F1E7D0;
+  --background-secondary-alt: #E6D8B8;
+  --background-primary: #FBF6EA;
+  --background-floating: #FFFDF7;
+  --background-mobile-primary: #FBF6EA;
+  --chat-background: #FBF6EA;
+  --chat-background-default: #FBF6EA;
+  --channeltextarea-background: #FBF6EA;
+  --input-background: #FBF6EA;
+  --modal-background: #FFFDF7;
+  --modal-footer-background: #F1E7D0;
+  --bg-overlay-chat: #FBF6EA;
+  --bg-overlay-app-frame: #E6D8B8;
+  --app-frame-background: #E6D8B8;
+
+  /* the inks */
+  --text-default: #2B2118;
+  --text-normal: #2B2118;
+  --text-strong: #2B2118;
+  --text-primary: #2B2118;
+  --text-secondary: #5A4A38;
+  --text-muted: #5A4A38;
+  --text-link: #1F3A7A;
+  --header-primary: #2B2118;
+  --header-secondary: #5A4A38;
+  --channels-default: #5A4A38;
+  --channel-icon: #5A4A38;
+  --interactive-normal: #5A4A38;
+  --interactive-hover: #2B2118;
+  --interactive-active: #2B2118;
+  --interactive-muted: #5A4A3888;
+  --icon-default: #5A4A38;
+  --icon-strong: #2B2118;
+
+  /* the gold, where Discord puts its blue */
+  --brand-500: #B08D3A;
+  --brand-560: #6E5420;
+  --brand-600: #6E5420;
+  --brand-experiment: #B08D3A;
+  --brand-experiment-560: #6E5420;
+  --control-brand-foreground: #B08D3A;
+  --mention-foreground: #1F3A7A;
+  --mention-background: rgba(176,141,58,0.16);
+  --background-mentioned: rgba(176,141,58,0.16);
+  --background-mentioned-hover: rgba(31,58,122,0.12);
+  --info-warning-foreground: #B4543A;
+  --status-danger: #B4543A;
+
+  --background-modifier-hover: rgba(176,141,58,0.16);
+  --background-modifier-selected: rgba(31,58,122,0.12);
+  --background-modifier-active: rgba(31,58,122,0.12);
+  --background-modifier-accent: #B08D3A55;
+  --border-subtle: #B08D3A55;
+  --border-faint: #B08D3A33;
+  --border-normal: #B08D3A88;
+  --border-strong: #B08D3A;
+  --scrollbar-thin-thumb: #B08D3A;
+  --scrollbar-auto-thumb: #B08D3A;
+  --scrollbar-auto-track: transparent;
+}
+/* names a little larger, so the Garamond reads at Discord's sizes */
+[class*="username_"], [class*="name_"] { font-weight: 600; }
+[class*="messageContent_"] { font-size: 1.06rem; line-height: 1.45; }
+/* a gilt rule under the channel's title */
+section[class*="title_"] { border-bottom: 1px solid #B08D3A !important; box-shadow: none !important; }

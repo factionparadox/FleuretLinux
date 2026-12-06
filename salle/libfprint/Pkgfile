@@ -1,0 +1,22 @@
+description="libfprint: fingerprint readers, the Framework's Goodix among them (NuTyX carries none)"
+url="https://fprint.freedesktop.org/"
+packager="Fleuret Linux"
+maintainer="the libfprint developers"
+
+name=libfprint
+version=1.94.10
+release=1
+source=(https://gitlab.freedesktop.org/libfprint/libfprint/-/archive/v$version/libfprint-v$version.tar.gz)
+makedepends=(meson ninja glib libgusb libgudev xorg-pixman nss openssl cairo)
+run=(glib libgusb libgudev xorg-pixman nss openssl)
+
+build() {
+	cd libfprint-v$version
+	meson setup build --prefix=/usr --libexecdir=/usr/lib --buildtype=release \
+		-Dintrospection=false -Ddoc=false -Dgtk-examples=false -Dinstalled-tests=false \
+		-Dudev_rules=enabled -Dudev_rules_dir=/usr/lib/udev/rules.d \
+		-Dudev_hwdb=enabled -Dudev_hwdb_dir=/usr/lib/udev/hwdb.d
+	meson compile -C build
+	DESTDIR=$PKG meson install -C build
+	ls $PKG/usr/lib/libfprint-2.so* >/dev/null
+}

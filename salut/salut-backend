@@ -419,6 +419,12 @@ def configure(cfg, plan):
     langue = "en" if cfg.get("langue") == "en" else "fr"
     chroot("runuser -u %s -- env HOME=%s USER=%s fleuret-langue %s >/dev/null 2>&1"
            % (u["name"], home, u["name"], langue), check=False)
+    # the login screen shows the same dress and speaks the same language,
+    # and has the new account's name ready
+    write("/var/lib/greeter/.config/fleuret/theme", theme + "\n")
+    write("/var/lib/greeter/.config/fleuret/shell.json", json.dumps({"langue": langue}) + "\n")
+    write("/var/lib/greeter/.cache/fleuret-last-user", u["name"] + "\n")
+    chroot("chown -R greeter:greeter /var/lib/greeter 2>/dev/null || true", check=False)
 
     progress(0.84, "Removing the live session's helpers")
     for pkg in LIVE_ONLY:        # pkgrm takes one package at a time

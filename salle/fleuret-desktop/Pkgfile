@@ -5,21 +5,24 @@ maintainer="Fleuret Linux"
 
 name=fleuret-desktop
 version=0.1.0
-release=12
+release=13
 source=()
-run=(mangowc swaybg fleuret-shell foot fastfetch mpv vesktop xdg-desktop-portal-wlr dbus pipewire fleuret-gtk-theme fleuret-icon-theme fleuret-cursors fleuret-art font-eb-garamond grim slurp wl-clipboard wlr-randr wlopm wlsunset)
+run=(mangowc swaybg fleuret-shell greetd fprintd foot fastfetch mpv vesktop xdg-desktop-portal-wlr dbus pipewire fleuret-gtk-theme fleuret-icon-theme fleuret-cursors fleuret-art font-eb-garamond grim slurp wl-clipboard wlr-randr wlopm wlsunset)
 
 build() {
 	F=${FLEURET:-/fleuret}/desktop
-	for b in fleuret-session fleuret-autostart fleuret-theme fleuret-capture fleuret-clip fleuret-display fleuret-mount fleuret-langue; do
+	for b in fleuret-session fleuret-autostart fleuret-theme fleuret-capture fleuret-clip fleuret-display fleuret-mount fleuret-langue fleuret-greeter fleuret-tableau fleuret-empreinte; do
 		install -Dm755 $F/bin/$b $PKG/usr/bin/$b
 	done
 	install -Dm644 $F/mango/config.conf  $PKG/etc/mango/config.conf
+	install -Dm644 $F/greeter/mango/config.conf $PKG/usr/share/fleuret/greeter/mango/config.conf
 	install -Dm644 $F/fleuret.gschema.override $PKG/usr/share/glib-2.0/schemas/90_fleuret.gschema.override
 	install -Dm644 $F/mango/fleuret.conf $PKG/usr/share/fleuret/mango/config.conf
 	for t in cour garde; do
 		install -Dm644 $F/mango/$t.conf     $PKG/usr/share/fleuret/mango/$t.conf
 		install -Dm644 $F/foot/$t.ini $PKG/usr/share/fleuret/foot/$t.ini
+		install -Dm644 $F/firefox/$t.css $PKG/usr/share/fleuret/firefox/$t.css
+		install -Dm644 $F/vesktop/$t.css $PKG/usr/share/fleuret/vesktop/$t.css
 	done
 	for f in $F/theme.d/*.sh; do
 		install -Dm755 $f $PKG/usr/share/fleuret/theme.d/$(basename $f)
@@ -29,6 +32,11 @@ build() {
 	done
 	install -Dm644 $F/system/60-fleuret-garamond.conf $PKG/etc/fonts/conf.d/60-fleuret-garamond.conf
 	install -Dm644 $F/system/mimeapps.list $PKG/etc/xdg/mimeapps.list
+	# lets Firefox read a profile's userChrome.css, where fleuret-theme
+	# puts the line that dresses it
+	install -Dm644 $F/firefox/policies.json $PKG/etc/firefox/policies/policies.json
+	# LibreOffice's Writer sets new documents in EB Garamond
+	install -Dm644 $F/libreoffice/fleuret.xcd $PKG/usr/lib/libreoffice/share/registry/fleuret.xcd
 	install -Dm644 $F/xfce4/helpers.rc $PKG/etc/xdg/xfce4/helpers.rc
 	install -Dm644 $F/xfce4/foot.desktop $PKG/usr/share/xfce4/helpers/foot.desktop
 	install -Dm644 $F/fastfetch/fr.jsonc $PKG/etc/xdg/fastfetch/config.jsonc

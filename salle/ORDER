@@ -28,6 +28,9 @@ xdg-desktop-portal-wlr
 vesktop
 cli11
 quickshell
+greetd
+libfprint
+fprintd
 fleuret-art
 fleuret-gtk-theme
 fleuret-icon-theme

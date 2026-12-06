@@ -7,6 +7,7 @@
 //   screenOffAfter  minutes left alone before the screen sleeps (0: never)
 //   nightLight   warm the screen's colours in the evening
 //   langue       the shell's voice: "fr" or "en" (see Lang.qml)
+//   sons         Fleuret's sounds (see Chime.qml)
 pragma Singleton
 import Quickshell
 import Quickshell.Io
@@ -19,6 +20,7 @@ Singleton {
     property alias screenOffAfter: store.screenOffAfter
     property alias nightLight: store.nightLight
     property alias langue: store.langue
+    property alias sons: store.sons
 
     FileView {
         path: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/fleuret/shell.json"
@@ -34,6 +36,7 @@ Singleton {
             property int screenOffAfter: 10
             property bool nightLight: false
             property string langue: "fr"
+            property bool sons: true
         }
     }
 }

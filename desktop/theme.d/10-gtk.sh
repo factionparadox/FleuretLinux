@@ -13,6 +13,7 @@ for v in 3.0 4.0; do
 	set_key "$f" gtk-theme-name "$name"
 	set_key "$f" gtk-icon-theme-name "$name"     # the icons wear the dress too
 	set_key "$f" gtk-application-prefer-dark-theme "$dark"
+	set_key "$f" gtk-sound-theme-name fleuret
 done
 # libadwaita ignores GTK themes; it reads this
 printf '@import url("file:///usr/share/themes/%s/gtk-4.0/libadwaita.css");\n' "$name" > "$conf/gtk-4.0/gtk.css"

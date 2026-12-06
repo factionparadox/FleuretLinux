@@ -158,6 +158,9 @@ PanelWindow {
                         Bouton { text: Lang.t("Veilleuse", "Night light"); on: Prefs.nightLight; onClicked: Prefs.nightLight = !Prefs.nightLight }
                         Bouton { text: Theme.garde ? "La Garde" : "La Cour"; onClicked: Quickshell.execDetached(["fleuret-theme", "toggle"]) }
                         Bouton { text: Lang.en ? "Français" : "English"; onClicked: Quickshell.execDetached(["fleuret-langue", "toggle"]) }
+                        Bouton { text: Lang.t("Un autre tableau", "Another wallpaper"); onClicked: Quickshell.execDetached(["fleuret-tableau", "next"]) }
+                        Bouton { text: Lang.t("Les sons", "Sounds"); on: Prefs.sons; onClicked: { Prefs.sons = !Prefs.sons; Chime.play("bell") } }
+                        Bouton { text: Lang.t("Une empreinte", "A fingerprint"); onClicked: Quickshell.execDetached(["foot", "-T", "Fleuret", "fleuret-empreinte"]) }
                     }
                     Heading { text: Lang.t("La musique", "Music") }
                     Note { visible: !Session.player; text: Lang.t("Rien ne joue.", "Nothing is playing.") }

@@ -5,7 +5,7 @@ maintainer="Fleuret Linux"
 
 name=fleuret-shell
 version=0.1.0
-release=10
+release=11
 source=()
 run=(quickshell mangowc fleuret-art font-eb-garamond polkit networkmanager bluez upower power-profiles-daemon pipewire)
 
@@ -16,4 +16,5 @@ build() {
 	done
 	install -Dm755 $F/fleuret-shell $PKG/usr/bin/fleuret-shell
 	install -Dm644 $F/pam/fleuret-lock $PKG/etc/pam.d/fleuret-lock
+	install -Dm644 $F/pam/fleuret-lock-finger $PKG/etc/pam.d/fleuret-lock-finger
 }

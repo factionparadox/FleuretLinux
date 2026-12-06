@@ -1,9 +1,26 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# /usr/lib/fleuret/getty TTY — agetty, logging a user straight in when
-# /run/fleuret/autologin (the live session) or /etc/fleuret/autologin
-# (chosen in the installer) names one.
+# /usr/lib/fleuret/getty TTY — what FleurInit keeps on the first console.
+#
+# On an installed Fleuret: greetd, with Fleuret's login screen, logging
+# the user named in /etc/fleuret/autologin (chosen in the installer)
+# straight in the first time after a boot. Without greetd, or in the
+# live session (/run/fleuret/autologin), agetty as before, logging that
+# user in.
 TTY=${1:-tty1}
+if [ -x /usr/bin/greetd ] && [ -x /usr/bin/fleuret-greeter ] && [ ! -s /run/fleuret/autologin ] &&
+   [ ! -e /etc/fleuret/no-greeter ]; then
+	conf=/run/fleuret/greetd.toml
+	mkdir -p /run/fleuret
+	{
+		printf '[terminal]\nvt = %s\n\n' "${TTY#tty}"
+		printf '[default_session]\ncommand = "fleuret-greeter"\nuser = "greeter"\n\n'
+		if [ -s /etc/fleuret/autologin ]; then
+			printf '[initial_session]\ncommand = "fleuret-session"\nuser = "%s"\n' "$(head -n1 /etc/fleuret/autologin)"
+		fi
+	} > "$conf"
+	exec /usr/bin/greetd --config "$conf"
+fi
 for f in /run/fleuret/autologin /etc/fleuret/autologin; do
 	if [ -s "$f" ]; then
 		exec /usr/bin/agetty --autologin "$(head -n1 "$f")" --noclear "$TTY" linux

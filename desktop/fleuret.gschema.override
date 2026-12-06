@@ -10,3 +10,7 @@ monospace-font-name='DejaVu Sans Mono 10'
 color-scheme='prefer-light'
 cursor-theme='Fleuret-cursors'
 cursor-size=24
+
+[org.gnome.desktop.sound]
+theme-name='fleuret'
+event-sounds=true

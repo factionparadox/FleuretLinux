@@ -5,9 +5,9 @@ maintainer="Fleuret Linux"
 
 name=fleuret-rc
 version=0.1.0
-release=6
+release=7
 source=()
-run=(fleurinit elogind piquet dbus util-linux procps-ng kbd)
+run=(fleurinit elogind piquet dbus util-linux procps-ng kbd git btrfs-progs zstd cpio)
 
 build() {
 	F=${FLEURET:-/fleuret}
@@ -27,7 +27,9 @@ build() {
 	install -Dm644 $F/rootfs/etc/fleuret/pkgadd.rules $PKG/usr/share/fleuret/pkgadd.rules
 	install -Dm755 $F/rc/getty $PKG/usr/lib/fleuret/getty
 	install -Dm755 $F/rc/fleuret-plate $PKG/usr/bin/fleuret-plate
-	install -Dm755 $F/rc/fleuret-upgrade $PKG/usr/bin/fleuret-upgrade
+	for b in fleuret-upgrade fleuret-retour fleuret-salle fleuret-initrd; do
+		install -Dm755 $F/rc/$b $PKG/usr/bin/$b
+	done
 	# the liberated systemd's port, for fleuret-upgrade to rebuild it
 	for f in Pkgfile liberate-birthdate.patch HELD; do
 		install -Dm644 $F/salle/systemd/$f $PKG/usr/share/fleuret/salle/systemd/$f

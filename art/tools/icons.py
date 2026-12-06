@@ -831,12 +831,15 @@ def build():
                 os.symlink("../places/folder.svg", os.path.join(base, "inode-directory.svg"))
         with open(os.path.join(root, "index.theme"), "w") as f:
             f.write("[Icon Theme]\nName=%s\nComment=%s\nInherits=Fleuret,hicolor\nExample=folder\n"
-                    "Directories=scalable/apps,scalable/places,scalable/devices,scalable/mimetypes\n\n" % (d["name"], d["comment"]))
+                    "Directories=scalable/apps,scalable/places,scalable/devices,scalable/mimetypes,symbolic/actions\n\n" % (d["name"], d["comment"]))
             for ctx, label in (("apps", "Applications"), ("places", "Places"), ("devices", "Devices"), ("mimetypes", "MimeTypes")):
                 f.write("[scalable/%s]\nContext=%s\nSize=64\nMinSize=16\nMaxSize=512\nType=Scalable\n\n" % (ctx, label))
+            f.write("[symbolic/actions]\nContext=Actions\nSize=16\nMinSize=8\nMaxSize=512\nType=Scalable\n\n")
         n = sum(len(v) for v in dirs.values())
         print("wrote %s: %d drawings" % (d["name"], n))
 
 
 if __name__ == "__main__":
     build()
+    import glyphs          # the toolbar glyphs, in the same themes
+    glyphs.main()

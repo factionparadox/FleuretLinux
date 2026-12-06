@@ -1,0 +1,92 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# fleuret-initrd — Fleuret's two changes to NuTyX's initramfs.
+#
+# NuTyX's kernel package makes /boot/initrd-* from /usr/share/nutyx/init.in
+# (its mkinitramfs). Fleuret changes two things, and puts them back each
+# time an upgrade brings either of those anew (fleuret-upgrade runs this):
+#
+#   resume    NuTyX's /init does not wake a machine from hibernation. This
+#             adds it: with resume=UUID=... (and resume_offset= for a swap
+#             file) on the kernel's command line, /init tells the kernel
+#             where the image is before anything is mounted, and the kernel
+#             takes it from there. Without them, nothing changes.
+#   libgcc_s  NuTyX's udev needs it to cancel a thread; without it something
+#             aborts at every boot and the root device is found only late.
+#
+# Each initrd is unpacked, changed only where it lacks the change, and
+# packed again. Run it by hand after anything that rebuilds an initrd.
+[ "$(id -u)" -eq 0 ] || exec sudo "$0" "$@"
+set -e
+
+INIT_IN=${INIT_IN:-/usr/share/nutyx/init.in}
+BOOT=${BOOT:-/boot}
+MARK='# fleuret: resume'
+
+# the part added to /init, before the root is mounted (and after LVM, so
+# a swap volume there is found too)
+resume_part() {
+	cat <<'EOF'
+# fleuret: resume — wake from hibernation, when resume= names where
+do_fleuret_resume() {
+  [ -n "$resume" ] || return 0
+  local dev="$resume" i=0 name
+  case $dev in
+    UUID=*)     dev=/dev/disk/by-uuid/${dev#UUID=} ;;
+    PARTUUID=*) dev=/dev/disk/by-partuuid/${dev#PARTUUID=} ;;
+    LABEL=*)    dev=/dev/disk/by-label/${dev#LABEL=} ;;
+  esac
+  while [ ! -e "$dev" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+  [ -e "$dev" ] || return 0
+  name=$(readlink -f "$dev"); name=${name##*/}
+  [ -r /sys/class/block/$name/dev ] || return 0
+  [ -n "$resume_offset" ] && echo "$resume_offset" > /sys/power/resume_offset 2>/dev/null
+  # if an image is there, the kernel resumes it now and this never returns
+  cat /sys/class/block/$name/dev > /sys/power/resume 2>/dev/null
+  return 0
+}
+resume=
+resume_offset=
+for param in $(cat /proc/cmdline); do
+  case $param in
+    resume=*)        resume=${param#resume=} ;;
+    resume_offset=*) resume_offset=${param#resume_offset=} ;;
+    noresume)        resume= ;;
+  esac
+done
+do_fleuret_resume
+EOF
+}
+
+# put the resume part into an init script, just before 'mkdir /.root'
+patch_init() {
+	grep -qF "$MARK" "$1" && return 1
+	grep -q '^mkdir /\.root$' "$1" || { echo "fleuret-initrd: $1 has changed shape; resume not added" >&2; return 1; }
+	part=$(mktemp)
+	resume_part > "$part"
+	awk -v f="$part" '/^mkdir \/\.root$/ { while ((getline l < f) > 0) print l } { print }' "$1" > "$1.new"
+	cat "$1.new" > "$1"; rm -f "$1.new" "$part"
+	return 0
+}
+
+[ -f "$INIT_IN" ] && patch_init "$INIT_IN" && echo "resume added to $INIT_IN"
+
+for ird in "$BOOT"/initrd-*; do
+	[ -f "$ird" ] || continue
+	case $ird in *.new|*.old) continue ;; esac
+	zstd -t -q "$ird" 2>/dev/null || continue
+	d=$(mktemp -d /var/tmp/initrd.XXXXXX)
+	( cd "$d" && zstd -dc "$ird" | cpio -id --quiet 2>/dev/null ) || { rm -rf "$d"; continue; }
+	changed=
+	if [ ! -e "$d/usr/lib/libgcc_s.so.1" ] && [ -e /usr/lib/libgcc_s.so.1 ]; then
+		cp /usr/lib/libgcc_s.so.1 "$d/usr/lib/"; changed="$changed libgcc_s"
+	fi
+	[ -f "$d/init" ] && patch_init "$d/init" && changed="$changed resume"
+	if [ -n "$changed" ]; then
+		( cd "$d" && find . | cpio -o -H newc --quiet | zstd -17 -q -T0 > "$ird.new" )
+		mv "$ird.new" "$ird"
+		echo "${ird##*/}:$changed"
+	fi
+	rm -rf "$d"
+done

@@ -3,10 +3,17 @@
 #
 # fleuret-upgrade — bring the system up to date.
 #
-# It is 'cards sync' and 'cards upgrade', and then Fleuret's own builds
-# of the packages it shares a name with NuTyX for are put back (see
-# /etc/rc.d/held). cards will list Fleuret's ports as "unmaintained":
-# that only means NuTyX does not carry them. It does not remove them.
+#   1. a snapshot of the system as it is, on Btrfs (fleuret-retour goes
+#      back to it if the upgrade goes wrong)
+#   2. 'cards sync' and 'cards upgrade': NuTyX's packages; then Fleuret's
+#      own builds of the packages it shares a name with NuTyX for are put
+#      back (see /etc/rc.d/held)
+#   3. fleuret-salle: Fleuret's own ports, rebuilt from its repository
+#      where they have changed
+#   4. fleuret-initrd: the boot image keeps Fleuret's changes
+#
+# cards will list Fleuret's ports as "unmaintained": that only means
+# NuTyX does not carry them. It does not remove them.
 #
 # systemd is one of those, and it is the one that has to keep pace:
 # Fleuret's has the birthDate field patched out, and other NuTyX packages
@@ -16,6 +23,8 @@
 [ "$(id -u)" -eq 0 ] || exec sudo "$0" "$@"
 
 PORT=/usr/share/fleuret/salle/systemd
+# the newest port, when fleuret-salle has fetched Fleuret
+[ -f /var/lib/fleuret/source/salle/systemd/Pkgfile ] && PORT=/var/lib/fleuret/source/salle/systemd
 HELD=/usr/share/fleuret/held
 WORK=/var/tmp/salle/systemd       # pkgmk names the collection after the parent: 'salle'
 
@@ -79,6 +88,8 @@ liberate_systemd() {
 }
 
 cards sync || exit 1
+fleuret-retour take before upgrade || warn "no snapshot could be taken."
+fleuret-salle fetch || warn "Fleuret's own updates could not be fetched; NuTyX's still can be."
 if ! liberate_systemd; then
 	# NuTyX's newer systemd would go in and then be swapped back for the
 	# older liberated one, under packages built against the newer. Stop
@@ -90,4 +101,6 @@ fi
 cards upgrade "$@"
 status=$?
 service held onestart 2>/dev/null || /etc/rc.d/held onestart
+fleuret-salle || status=1
+fleuret-initrd >/dev/null || warn "fleuret-initrd failed: hibernation may not wake until it is run again."
 exit $status

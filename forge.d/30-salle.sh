@@ -90,6 +90,10 @@ salle_sources() {
 salle_install() {
 	local port=$1 f
 	mkdir -p "$ROOTFS/var/tmp/salle-pkgs"
+	# what the installed port was built from, for fleuret-salle to compare
+	# with Fleuret's repository and rebuild only what has changed
+	mkdir -p "$ROOTFS/var/lib/fleuret/stamps"
+	bash "$REPO/salle/stamp" "$REPO" "$port" > "$ROOTFS/var/lib/fleuret/stamps/$port"
 	for f in "$SALLE_OUT/$port"/*.cards-*; do
 		[ -f "$f" ] || continue
 		cp "$f" "$ROOTFS/var/tmp/salle-pkgs/"

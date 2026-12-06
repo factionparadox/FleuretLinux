@@ -244,7 +244,7 @@ class Salut(Gtk.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title=T("Salut — installer Fleuret"))
         self.set_default_size(980, 680)
-        self.cfg = {"mode": "erase", "filesystem": "ext4", "swap_gb": 0, "theme": "cour"}
+        self.cfg = {"mode": "erase", "filesystem": "btrfs", "swap_gb": 0, "theme": "cour"}
         self.disks = list_disks()
 
         hb = Gtk.HeaderBar()
@@ -456,8 +456,9 @@ class Salut(Gtk.ApplicationWindow):
         self.fill_parts()
 
         opts = Gtk.Box(spacing=24)
-        self.fs_dd = dropdown([("ext4", "ext4 — sure and simple"), ("btrfs", "btrfs — compressed"),
-                               ("xfs", "XFS — quick with big files")])
+        self.fs_dd = dropdown([("btrfs", "btrfs — a snapshot before each upgrade"),
+                               ("ext4", "ext4 — sure and simple, no snapshots"),
+                               ("xfs", "XFS — quick with big files, no snapshots")])
         self.fs_dd.connect("notify::selected", lambda *_: self.cfg.update(
             filesystem=self.fs_dd.pairs[self.fs_dd.get_selected()][0]))
         opts.append(field("File system for what is formatted", self.fs_dd))

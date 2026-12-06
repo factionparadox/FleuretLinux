@@ -1,0 +1,115 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# fleuret-retour — put the system back as it was.
+#
+#   fleuret-retour            list the snapshots and go back to one
+#   fleuret-retour take WHY   take a snapshot now (fleuret-upgrade does,
+#                             before it changes anything)
+#   fleuret-retour DEVICE     the same list, for a Fleuret that will not
+#                             start: run it from the live USB, naming the
+#                             partition Fleuret is on (/dev/nvme0n1p2)
+#
+# Only on Btrfs, as Salut lays it out: the system is the subvolume @,
+# and the snapshots are in @snapshots, mounted at /.snapshots. Going
+# back keeps the system you leave, as @old-DATE, until you say to delete
+# it; /home is its own subvolume and never goes back with the system.
+[ "$(id -u)" -eq 0 ] || exec sudo "$0" "$@"
+
+KEEP=8                         # snapshots fleuret-upgrade keeps
+TOP=/run/fleuret-top
+
+say()  { printf '⚜ %s\n' "$*"; }
+warn() { printf '⚠ %s\n' "$*" >&2; }
+die()  { warn "$*"; exit 1; }
+
+key() {         # one keypress, no Enter
+	if [ -t 0 ]; then
+		old=$(stty -g); stty -icanon -echo min 1
+		k=$(dd bs=1 count=1 2>/dev/null); stty "$old"
+	else
+		k=n
+	fi
+	echo "$k"
+}
+yes_no() { printf '%s [y/N] ' "$1"; k=$(key); [ "$k" = y ] || [ "$k" = Y ]; }
+
+on_btrfs() {
+	[ "$(findmnt -no FSTYPE /)" = btrfs ] && findmnt -no OPTIONS / | grep -q 'subvol=/@\(,\|$\)'
+}
+
+take() {
+	on_btrfs && mountpoint -q /.snapshots || return 0   # nothing to do on ext4 or XFS
+	why=$(printf '%s' "${1:-by hand}" | tr -c 'A-Za-z0-9\n' '-' | tr -s '-')
+	name=$(date +%Y-%m-%d_%H%M)_$why
+	btrfs subvolume snapshot -r / "/.snapshots/$name" >/dev/null || return 1
+	say "snapshot taken: $name (fleuret-retour goes back to it)"
+	# keep the newest $KEEP taken before upgrades; the rest go
+	ls -1 /.snapshots | grep '_before-upgrade$' | sort -r | tail -n +$((KEEP + 1)) |
+	while read -r old; do
+		btrfs subvolume delete "/.snapshots/$old" >/dev/null && say "an old snapshot let go: $old"
+	done
+	return 0
+}
+
+if [ "${1:-}" = take ]; then
+	shift; take "$*"; exit $?
+fi
+
+# the partition: the one / is on, or the one named
+if [ -n "${1:-}" ]; then
+	dev=$1
+	[ -b "$dev" ] || die "$dev is not a disk partition."
+	running=no
+else
+	on_btrfs || die "This Fleuret is not on Btrfs subvolumes, so it keeps no snapshots. From the live USB: fleuret-retour /dev/PARTITION"
+	dev=$(findmnt -no SOURCE / | sed 's/\[.*//')
+	running=yes
+fi
+
+mkdir -p "$TOP"
+mountpoint -q "$TOP" && umount "$TOP"
+mount -o subvolid=5 "$dev" "$TOP" || die "could not open $dev."
+trap 'cd /; umount "$TOP" 2>/dev/null' EXIT
+[ -d "$TOP/@" ] && [ -d "$TOP/@snapshots" ] || die "$dev does not hold a Fleuret laid out for snapshots."
+
+# what was left behind by an earlier going-back
+for old in "$TOP"/@old-*; do
+	[ -d "$old" ] || continue
+	if yes_no "The system you left on ${old##*/@old-} is still kept. Delete it now?"; then
+		btrfs subvolume delete "$old" >/dev/null && say "deleted."
+	fi
+done
+
+list=$(ls -1 "$TOP/@snapshots" 2>/dev/null | sort -r | head -9)
+[ -n "$list" ] || die "There are no snapshots yet. fleuret-upgrade takes one before each upgrade."
+
+echo
+say "The system as it was:"
+i=0
+echo "$list" | while read -r s; do
+	i=$((i + 1))
+	when=${s%%_*}; rest=${s#*_}; hour=${rest%%_*}; why=$(echo "${rest#*_}" | tr '-' ' ')
+	printf '   %d  %s at %s:%s  —  %s\n' "$i" "$when" "$(echo "$hour" | cut -c1-2)" "$(echo "$hour" | cut -c3-4)" "$why"
+done
+echo
+printf 'Which one? (1-%d, anything else to leave) ' "$(echo "$list" | wc -l)"
+n=$(key)
+case $n in [1-9]) ;; *) echo; exit 0 ;; esac
+pick=$(echo "$list" | sed -n "${n}p")
+[ -n "$pick" ] || { echo; exit 0; }
+echo
+yes_no "Go back to $pick? Your files in /home stay as they are." || exit 0
+
+stamp=$(date +%Y%m%d-%H%M%S)
+mv "$TOP/@" "$TOP/@old-$stamp" || die "could not set the present system aside."
+if ! btrfs subvolume snapshot "$TOP/@snapshots/$pick" "$TOP/@" >/dev/null; then
+	mv "$TOP/@old-$stamp" "$TOP/@"
+	die "could not make the snapshot the system; nothing has changed."
+fi
+say "Done. The system is $pick again from the next start."
+say "The one you left is kept as @old-$stamp; fleuret-retour offers to delete it next time."
+if [ "$running" = yes ] && yes_no "Restart now?"; then
+	cd /; umount "$TOP"; trap - EXIT
+	exec reboot
+fi

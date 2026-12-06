@@ -224,9 +224,37 @@ def probe(dev):
     return 0
 
 
-def mount_target(plan, fs):
+# On Btrfs the system lives in subvolumes: @ is /, and what must not go
+# back in time with it sits beside it rather than inside: @home (unless
+# /home has a partition of its own), @snapshots (/.snapshots, where
+# fleuret-upgrade keeps the system as it was before each upgrade) and
+# @swap (a swap file cannot be in a subvolume that is snapshotted).
+# fleuret-retour puts @ back to one of those snapshots.
+def subvolumes(cfg, plan):
+    subs = [("@", ""), ("@snapshots", ".snapshots")]
+    if not plan["home"]:
+        subs.append(("@home", "home"))
+    if int(cfg.get("swap_gb", 0)) > 0:
+        subs.append(("@swap", "swap"))
+    return subs
+
+
+def mount_target(plan, fs, cfg):
     os.makedirs(TARGET, exist_ok=True)
-    run(["mount", "-o", OPTS[fs], plan["root"]["path"], TARGET])
+    dev = plan["root"]["path"]
+    if fs == "btrfs":
+        progress(0.09, "Making the subvolumes")
+        run(["mount", dev, TARGET])
+        for sub, _ in subvolumes(cfg, plan):
+            run(["btrfs", "subvolume", "create", TARGET + "/" + sub])
+        run(["umount", TARGET])
+        for sub, where in subvolumes(cfg, plan):
+            path = os.path.join(TARGET, where).rstrip("/")
+            if where and not DRY:
+                os.makedirs(path, exist_ok=True)
+            run(["mount", "-o", "%s,subvol=%s" % (OPTS[fs], sub), dev, path])
+    else:
+        run(["mount", "-o", OPTS[fs], dev, TARGET])
     if plan["esp"]:
         if not DRY:
             os.makedirs(TARGET + "/boot/efi", exist_ok=True)
@@ -296,8 +324,14 @@ def write(path, text, mode=0o644):
 def configure(cfg, plan):
     fs = cfg.get("filesystem", "ext4")
     progress(0.72, "Writing the file system table")
-    lines = ["# /etc/fstab — written by salut, the Fleuret installer",
-             "UUID=%s  /  %s  %s  0 1" % (uuid_of(plan["root"]["path"]), fs, OPTS[fs])]
+    root_uuid = uuid_of(plan["root"]["path"])
+    lines = ["# /etc/fstab — written by salut, the Fleuret installer"]
+    if fs == "btrfs":
+        for sub, where in subvolumes(cfg, plan):
+            lines.append("UUID=%s  /%s  btrfs  %s,subvol=%s  0 %d"
+                         % (root_uuid, where, OPTS[fs], sub, 0 if where else 1))
+    else:
+        lines.append("UUID=%s  /  %s  %s  0 1" % (root_uuid, fs, OPTS[fs]))
     if plan["esp"]:
         lines.append("UUID=%s  /boot/efi  vfat  umask=0077,noatime  0 2"
                      % uuid_of(plan["esp"]["path"]))
@@ -308,18 +342,27 @@ def configure(cfg, plan):
     if plan["swap"]:
         lines.append("UUID=%s  none  swap  defaults  0 0" % uuid_of(plan["swap"]["path"]))
     swap = int(cfg.get("swap_gb", 0))
+    resume = None              # what the machine wakes from after hibernating
+    if plan["swap"]:
+        resume = "resume=UUID=%s" % uuid_of(plan["swap"]["path"])
     if swap > 0:
         progress(0.74, "Making a %d GB swap file" % swap)
+        swapfile = "/swap/swapfile" if fs == "btrfs" else "/swapfile"
         if fs == "btrfs":
             run(["btrfs", "filesystem", "mkswapfile", "--size", "%dg" % swap,
-                 TARGET + "/swapfile"])
+                 TARGET + swapfile])
+            off = run(["btrfs", "inspect-internal", "map-swapfile", "-r", TARGET + swapfile]).strip()
         else:
-            run(["fallocate", "-l", "%dG" % swap, TARGET + "/swapfile"])
-            run(["chmod", "600", TARGET + "/swapfile"])
-            run(["mkswap", TARGET + "/swapfile"])
-        lines.append("/swapfile  none  swap  defaults  0 0")
+            run(["fallocate", "-l", "%dG" % swap, TARGET + swapfile])
+            run(["chmod", "600", TARGET + swapfile])
+            run(["mkswap", TARGET + swapfile])
+            off = swap_offset_ext(TARGET + swapfile)
+        lines.append("%s  none  swap  defaults  0 0" % swapfile)
+        if not resume:         # a partition is the better place to wake from
+            resume = "resume=UUID=%s resume_offset=%s" % (root_uuid, off or "0")
     lines.append("tmpfs  /tmp  tmpfs  nosuid,nodev,mode=1777  0 0")
     write("/etc/fstab", "\n".join(lines) + "\n")
+    plan["resume"] = resume
 
     progress(0.76, "Setting the place and the hour")
     host = cfg.get("hostname", "fleuret")
@@ -383,6 +426,19 @@ def configure(cfg, plan):
     chroot("rm -f /etc/sudoers.d/90-live /etc/polkit-1/rules.d/00-live.rules /etc/machine-id /var/lib/dbus/machine-id")
 
 
+def swap_offset_ext(path):
+    """The first physical block of a swap file on ext4 or XFS, which is
+    what resume_offset wants (in pages, and filefrag counts 4 KiB blocks)."""
+    if DRY:
+        return "0"
+    out = run(["filefrag", "-v", path], quiet=True)
+    for line in out.splitlines():
+        m = re.match(r"\s*0:\s+0\.\.\s*\d+:\s+(\d+)\.\.", line)
+        if m:
+            return m.group(1)
+    return "0"
+
+
 def shq(s):
     return "'" + s.replace("'", "'\\''") + "'"
 
@@ -399,6 +455,11 @@ def bootloader(cfg, plan):
     chroot("mkdir -p /boot/grub/themes && rm -rf /boot/grub/themes/fleuret && "
            "cp -a /usr/share/grub/themes/fleuret /boot/grub/themes/fleuret")
     chroot("fleuret-plate boot || true", check=False)
+    if plan.get("resume"):
+        progress(0.92, "Teaching the machine to wake from hibernation")
+        chroot("sed -i 's|^GRUB_CMDLINE_LINUX=\"\\(.*\\)\"|GRUB_CMDLINE_LINUX=\"\\1 %s\"|' /etc/default/grub"
+               % plan["resume"])
+        chroot("fleuret-initrd >/dev/null", check=False)
     progress(0.94, "Writing the boot menu")
     chroot("grub-mkconfig -o /boot/grub/grub.cfg")
     # a module GRUB no longer has; asking for it stops the boot on an error
@@ -407,7 +468,7 @@ def bootloader(cfg, plan):
 
 def unmount():
     for m in ("sys/firmware/efi/efivars", "run", "sys", "proc", "dev/pts", "dev",
-              "boot/efi", "home", ""):
+              "boot/efi", "home", ".snapshots", "swap", ""):
         path = os.path.join(TARGET, m).rstrip("/")
         if DRY or os.path.ismount(path):
             run(["umount", "-l", path], check=False)
@@ -436,7 +497,7 @@ def main():
     try:
         fs = cfg.get("filesystem", "ext4")
         plan = partition(cfg)
-        mount_target(plan, fs)
+        mount_target(plan, fs, cfg)
         copy_system()
         mount_home(plan)
         bind_mounts()

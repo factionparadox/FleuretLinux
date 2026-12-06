@@ -5,7 +5,7 @@ maintainer="Fleuret Linux"
 
 name=fleuret-icon-theme
 version=0.1.0
-release=3
+release=4
 source=()
 makedepends=(papirus-icon-theme python)
 run=(papirus-icon-theme)

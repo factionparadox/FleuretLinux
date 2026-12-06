@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# salle/stamp REPO PORT — a hash of everything a port is built from.
+# fleuret-salle compares it with the one the installed port was built
+# from, to know what has changed in Fleuret since. (forge keeps its own,
+# in the build's work directory, for the same purpose.)
+export LC_ALL=C
+REPO=$1 port=$2
+dirs=("$REPO/salle/$port")
+case $port in
+	fleurinit)          dirs+=("$REPO/fleurinit") ;;
+	piquet)             dirs+=("$REPO/piquet/piquet") ;;
+	fleuret-rc)         dirs+=("$REPO/rc" "$REPO/rootfs" "$REPO/salle/systemd" "$REPO/salle/stamp") ;;
+	fleuret-art)        dirs+=("$REPO/art/png" "$REPO/art/src" "$REPO/art/grub" "$REPO/art/palette.json" "$REPO/art/sounds") ;;
+	fleuret-gtk-theme)  dirs+=("$REPO/theme" "$REPO/art/palette.json") ;;
+	fleuret-icon-theme) dirs+=("$REPO/art/icons" "$REPO/theme/build-icons.py" "$REPO/art/src/lys-gilt.svg" "$REPO/art/src/lys-symbolic.svg") ;;
+	fleuret-cursors)    dirs+=("$REPO/art/cursors") ;;
+	fleuret-shell)      dirs+=("$REPO/shell") ;;
+	fleuret-desktop)    dirs+=("$REPO/desktop") ;;
+	salut)              dirs+=("$REPO/salut") ;;
+	fleuret-live)       dirs+=("$REPO/live") ;;
+esac
+existing=()
+for d in "${dirs[@]}"; do [ -e "$d" ] && existing+=("$d"); done
+find "${existing[@]}" -type f ! -path '*/tests/*' -print0 | sort -z | xargs -0 cat | sha256sum | cut -c1-16

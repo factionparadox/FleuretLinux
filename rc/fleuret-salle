@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# fleuret-salle — Fleuret's own updates.
+#
+#   fleuret-salle          fetch Fleuret, then rebuild what has changed
+#   fleuret-salle fetch    only fetch it
+#   fleuret-salle list     only say what would be rebuilt
+#
+# NuTyX's packages come from NuTyX, through cards. Fleuret's ports (the
+# shell, the art, the icons, FleurInit, the installer, and the programs
+# NuTyX carries none of) come from Fleuret's repository: a copy of it is
+# kept in /var/lib/fleuret/source, and each port is rebuilt here when
+# anything it is made from has changed since it was built, in the order
+# salle/ORDER gives. fleuret-upgrade runs this after cards upgrade.
+# The repository is the one in /etc/fleuret/source if you have written
+# another there.
+[ "$(id -u)" -eq 0 ] || exec sudo "$0" "$@"
+
+SRC=/var/lib/fleuret/source
+STAMPS=/var/lib/fleuret/stamps
+HELD=/usr/share/fleuret/held
+URL=https://github.com/factionparadox/FleuretLinux
+[ -s /etc/fleuret/source ] && URL=$(head -n1 /etc/fleuret/source)
+# the kernel headers come with NuTyX's kernel; systemd is rebuilt by
+# fleuret-upgrade at NuTyX's version; the live session's parts are gone
+# from an installed system
+SKIP=" linux-headers systemd fleuret-live salut "
+
+say()  { printf '⚜ %s\n' "$*"; }
+warn() { printf '⚠ %s\n' "$*" >&2; }
+
+fetch() {
+	if [ -d "$SRC/.git" ]; then
+		git -C "$SRC" fetch -q --depth 1 origin HEAD && git -C "$SRC" reset -q --hard FETCH_HEAD
+	else
+		rm -rf "$SRC"; mkdir -p "${SRC%/*}"
+		git clone -q --depth 1 "$URL" "$SRC"
+	fi || { warn "could not fetch Fleuret from $URL."; return 1; }
+	say "Fleuret fetched: $(git -C "$SRC" log -1 --format='%h, %cs: %s')"
+}
+
+changed() {
+	local port stamp
+	grep -v '^\s*#' "$SRC/salle/ORDER" | grep -v '^\s*$' | while read -r port; do
+		case $SKIP in *" $port "*) continue ;; esac
+		[ -f "$SRC/salle/$port/Pkgfile" ] || continue
+		stamp=$(bash "$SRC/salle/stamp" "$SRC" "$port")
+		[ "$(cat "$STAMPS/$port" 2>/dev/null)" = "$stamp" ] || echo "$port"
+	done
+}
+
+in_repo() { grep -qs "^@$1\.cards-" /var/lib/pkg/depot/*/.REPO; }
+
+build() {
+	local port=$1 work=/var/tmp/salle/$1 deps todo= d f n
+	say "building $port"
+	deps=$(bash -c '. "$1"; echo "${makedepends[*]:-} ${run[*]:-}"' _ "$SRC/salle/$port/Pkgfile")
+	for d in $deps; do
+		[ -d "/var/lib/pkg/DB/$d" ] || ! in_repo "$d" || todo="$todo $d"
+		in_repo "$d.devel" && [ ! -d "/var/lib/pkg/DB/$d.devel" ] && todo="$todo $d.devel"
+	done
+	[ -z "$todo" ] || cards install $todo || { warn "could not install what $port builds with."; return 1; }
+	rm -rf "$work"; mkdir -p "${work%/*}"; cp -a "$SRC/salle/$port" "$work"
+	(cd "$work" && FLEURET=$SRC pkgmk -d -if -cf /etc/pkgmk.conf) || { warn "$port did not build."; return 1; }
+	for f in "$work"/*.cards-*; do
+		[ -f "$f" ] || continue
+		n=${f##*/}; n=${n%%.cards-*}
+		case $n in
+			*.devel|*.doc|*.man) [ -d "/var/lib/pkg/DB/$n" ] || continue ;;
+		esac
+		if [ -d "/var/lib/pkg/DB/$n" ]; then pkgadd -u -f "$f"; else pkgadd -f "$f"; fi ||
+			{ warn "could not install $f"; return 1; }
+		if [ -e "$SRC/salle/$port/HELD" ]; then
+			case $n in *.devel|*.doc|*.man) ;; *)
+				mkdir -p "$HELD"; rm -f "$HELD/$n".cards-*; cp "$f" "$HELD/" ;;
+			esac
+		fi
+	done
+	mkdir -p "$STAMPS"
+	bash "$SRC/salle/stamp" "$SRC" "$port" > "$STAMPS/$port"
+	rm -rf "$work"
+}
+
+case ${1:-} in
+	fetch) fetch; exit $? ;;
+	list)  fetch || exit 1; changed; exit 0 ;;
+	"")    ;;
+	*)     sed -n '4,8p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+esac
+
+fetch || exit 1
+todo=$(changed)
+if [ -z "$todo" ]; then
+	say "Fleuret's own ports are up to date."
+	exit 0
+fi
+say "Fleuret has changed: $(echo $todo)"
+cards install cards.devel python pkgconf make patch >/dev/null || { warn "could not install the build tools."; exit 1; }
+for port in $todo; do
+	build "$port" || exit 1
+done
+say "Fleuret's own ports are up to date."
